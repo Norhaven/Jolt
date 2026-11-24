@@ -42,3 +42,10 @@ test('an escaped quote within a string literal does not end it', () => {
 
 	assert.equal(getMethodReferenceAt(literal, literal.indexOf('count')), undefined);
 });
+
+test('finds a piped method written without its "#"', () => {
+	const piped = `{ "a": "#valueOf($.a)?->toUpperCase()" }`;
+	const start = piped.indexOf('toUpperCase');
+
+	assert.deepEqual(getMethodReferenceAt(piped, start + 2), { name: 'toUpperCase', start, end: start + 'toUpperCase'.length });
+});

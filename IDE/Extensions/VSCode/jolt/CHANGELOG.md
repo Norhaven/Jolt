@@ -2,6 +2,11 @@
 
 All notable changes to the Jolt Language extension will be documented in this file.
 
+### Unreleased
+
+- Semantic highlighting for methods and variables, which tells custom methods apart from standard library methods (updating when a `methods.json` file is saved), and lambda parameters, loop items, aliases, and pattern captures apart from declared variables. It keeps the contributed colors in the default themes, and also colors Jolt in other themes that support semantic highlighting
+- Hover, Go to Definition, and semantic highlighting recognize piped methods written without their `#` (e.g. `->toUpperCase()`)
+
 ### 2.0.0
 
 - Uses Jolt 3.0.0

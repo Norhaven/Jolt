@@ -213,7 +213,47 @@
         "url": "./schemas/jolt-preview-input.schema.json"
       }
     ],
+    "semanticTokenModifiers": [
+      {
+        "id": "unsafe",
+        "description": "A library method that only works when the host application explicitly enables it, such as #eval."
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "jolt",
+        "scopes": {
+          "function": [
+            "entity.name.function.jolt"
+          ],
+          "function.defaultLibrary": [
+            "support.function.builtin.jolt"
+          ],
+          "function.defaultLibrary.unsafe": [
+            "support.function.unsafe.jolt"
+          ],
+          "keyword": [
+            "keyword.control.jolt"
+          ],
+          "variable": [
+            "variable.other.jolt"
+          ],
+          "variable.declaration": [
+            "variable.other.declaration.jolt"
+          ],
+          "variable.defaultLibrary": [
+            "variable.language.params.jolt"
+          ],
+          "parameter": [
+            "variable.parameter.jolt"
+          ]
+        }
+      }
+    ],
     "configurationDefaults": {
+      "[jolt]": {
+        "editor.semanticHighlighting.enabled": true
+      },
       "editor.tokenColorCustomizations": {
         "[Dark 2026][Dark Modern][Dark+][Default Dark Modern][Default Dark+][Visual Studio Dark]": {
           "textMateRules": [

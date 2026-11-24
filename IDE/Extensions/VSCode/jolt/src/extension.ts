@@ -6,6 +6,7 @@ import { getFormattingEdits, OffsetRange } from './language/formatting';
 import { getMethodReferenceAt } from './language/hover';
 import { formatDocumentation, formatParameters, formatSignature, getMethodCompletions } from './language/methodCompletions';
 import { getCallContext } from './language/signatureHelp';
+import { getSemanticTokens, tokenModifiers, tokenTypes } from './language/semanticTokens';
 import { getPropertyPosition, statementSnippets } from './language/statementSnippets';
 import { getDocumentSymbols, JoltSymbol, JoltSymbolKind } from './language/symbols';
 import { LibraryMethod } from './language/library';
@@ -30,6 +31,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const server = new LanguageServerController(context, methods);
 	const selector: vscode.DocumentSelector = { language: 'jolt' };
 	const formatter = new JoltFormattingProvider();
+	const semanticTokens = new JoltSemanticTokensProvider(methods);
 
 	languageServer = server;
 
@@ -53,7 +55,9 @@ export function activate(context: vscode.ExtensionContext): void {
 			{ triggerCharacters: ['('], retriggerCharacters: [','] }),
 		vscode.languages.registerDocumentFormattingEditProvider(selector, formatter),
 		vscode.languages.registerDocumentRangeFormattingEditProvider(selector, formatter),
-		vscode.languages.registerDocumentSymbolProvider(selector, new JoltDocumentSymbolProvider()));
+		vscode.languages.registerDocumentSymbolProvider(selector, new JoltDocumentSymbolProvider()),
+		semanticTokens,
+		vscode.languages.registerDocumentSemanticTokensProvider(selector, semanticTokens, JoltSemanticTokensProvider.legend));
 
 	// Completions and hover don't depend on the language server, so they work while it starts (or if it can't).
 	void languageServer.update();
@@ -433,5 +437,45 @@ class JoltDocumentSymbolProvider implements vscode.DocumentSymbolProvider {
 		};
 
 		return getDocumentSymbols(document.getText()).map(toDocumentSymbol);
+	}
+}
+
+class JoltSemanticTokensProvider implements vscode.DocumentSemanticTokensProvider, vscode.Disposable {
+	static readonly legend = new vscode.SemanticTokensLegend([...tokenTypes], [...tokenModifiers]);
+
+	private readonly changed = new vscode.EventEmitter<void>();
+	private readonly subscription: vscode.Disposable;
+
+	readonly onDidChangeSemanticTokens = this.changed.event;
+
+	constructor(private readonly methods: CustomMethodsService) {
+		// Whether a name is a custom method depends on the methods files, so a change to them can recolor a transformer.
+		this.subscription = methods.onDidChange(() => this.changed.fire());
+	}
+
+	async provideDocumentSemanticTokens(document: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.SemanticTokens | undefined> {
+		const methods = await this.methods.getMethodsFor(document);
+
+		if (token.isCancellationRequested) {
+			return undefined;
+		}
+
+		const builder = new vscode.SemanticTokensBuilder(JoltSemanticTokensProvider.legend);
+
+		for (const semanticToken of getSemanticTokens(document.getText(), methods)) {
+			const range = toRange(document, semanticToken);
+
+			// Tokens can't span lines. Jolt expressions are within JSON strings, which can't either, so this is a safeguard.
+			if (range.isSingleLine) {
+				builder.push(range, semanticToken.type, semanticToken.modifiers);
+			}
+		}
+
+		return builder.build();
+	}
+
+	dispose(): void {
+		this.subscription.dispose();
+		this.changed.dispose();
 	}
 }

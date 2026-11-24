@@ -1,4 +1,12 @@
-Welcome to the Jolt language extension! This provides syntax coloring, method completion, and variable completion for your Jolt transformers when using the `*.jolt.json` file extension to make reading and managing your transforms a bit easier. The Jolt language interpreter is written in C# and published to NuGet. Please see the project's [GitHub repository](https://github.com/Norhaven/Jolt) for further information and complete documentation.
+Welcome to the Jolt language extension! It helps you write, check, and try out your Jolt transformers (files using the `*.jolt.json` extension) without leaving the editor:
+
+* **[Syntax coloring](#syntax-coloring)** for the Jolt expressions embedded in your JSON.
+* **[Completions](#method--variable-completion)**, **[snippets](#code-snippets)**, **[hover documentation](#method-information-on-hover)**, and **[signature help](#signature-help)** for library methods, your [custom methods](#custom-method-completions), and the variables in scope.
+* **[Validation](#validation)** by the Jolt library itself as you type, with **[quick fixes](#quick-fixes)** for misspelled methods and variables.
+* **[Live preview](#preview)** of a transformer's output for your sample input files, with mocks for your custom methods.
+* **[Go to Definition, Rename, and Find All References](#variable-navigation)** for variables, plus **[formatting and the Outline view](#formatting--outline)**.
+
+The Jolt language interpreter is written in C# and published to [NuGet](https://www.nuget.org/packages/Jolt). Please see the project's [GitHub repository](https://github.com/Norhaven/Jolt) for further information and complete documentation.
 
 ## Disambiguation
 
@@ -9,6 +17,8 @@ This is _not_ part of the much older and unrelated Java-based JSON transformatio
 ### Syntax Coloring
 
 The Jolt language is embedded inside JSON strings, and editing transforms with the default JSON coloring can make it more difficult to develop and maintain. This language extension provides syntax coloring to make that easier.
+
+Coloring also takes into account what each name refers to (semantic highlighting): custom methods from your `methods.json` files are told apart from standard library methods, and loop items, aliases, pattern captures, and lambda parameters are told apart from the variables declared with `"@name"` or `into @name`. It updates when you save a `methods.json` file, and works in any theme that supports semantic highlighting.
 
 ![Match Expression](images/match-with-test-colorization.png)
 
@@ -62,7 +72,7 @@ After creating the file, it would then be accessible to a transformer within tha
 
 ![Custom Methods Completion](images/custom-method-completions.gif)
 
-It's also important to note that any updates to the `methods.json` file will only be picked up when by this extension when the file is saved. Unsaved definitions will not be loaded. Additionally, transformers opened from outside the workspace will only check their own folder and that file isn't watched for changes, meaning that any changes there will need to reload the VSCode window to be applied. As a last caveat, any custom methods whose name collides with a defined Jolt standard library method will be ignored (as per Jolt's execution rules) and will not be available in your transformer completions or on-hover behavior.
+It's also important to note that any updates to the `methods.json` file will only be picked up by this extension when the file is saved. Unsaved definitions will not be loaded. Additionally, transformers opened from outside the workspace will only check their own folder and that file isn't watched for changes, meaning that any changes there will need to reload the VSCode window to be applied. As a last caveat, any custom methods whose name collides with a defined Jolt standard library method will be ignored (as per Jolt's execution rules) and will not be available in your transformer completions or on-hover behavior.
 
 ### Validation
 
@@ -114,9 +124,15 @@ The preview runs transformers with the language server, so it needs validation t
 
 The language status area of the status bar (the `{ }` next to "Jolt") shows whether validation is running, starting, turned off, or has failed (and why), along with the `methods.json` files that apply to the current transformer, which you can open from there. It also shows the version of Jolt that this extension's completions, hover and validation are based on.
 
-> NOTE: This extension currently includes its own copy of the Jolt library, so if your application uses a different version of the Jolt NuGet package, its standard library methods may not match what's offered here. The included version is also shown at the end of each standard library method's hover documentation. If the language server can't be started, the warning offers to show its output, retry, or turn validation off.
+If the language server can't be started, the warning offers to show its output, retry, or turn validation off. The included Jolt version is also shown at the end of each standard library method's hover documentation (see [Known Issues](#known-issues)).
 
-The following commands are also available from the Command Palette:
+## Commands
+
+The following commands are available from the Command Palette:
+* **Jolt: Open Preview to the Side**: shows the output of the current transformer for an input file beside it. Also available as a button in a transformer's title bar.
+* **Jolt: Choose Preview Input**: switches the preview to another of the transformer's input files. Also available as a button in the preview's title bar.
+* **Jolt: Open Preview Input File**: opens the input file that the preview is using. Also available as a button in the preview's title bar.
+* **Jolt: New Preview Input File**: creates a new input file for the transformer, with a mock to fill in for each custom method that it calls (in a trusted workspace).
 * **Jolt: Restart Language Server**: stops and restarts validation, e.g. after installing .NET.
 * **Jolt: Show Language Server Output**: shows the language server's log, which is kept across restarts.
 
@@ -136,6 +152,76 @@ It also contributes the following settings:
 * `jolt.completion.includeUnsafeMethods`: include unsafe library methods (such as `#eval`) in completions. Defaults to false.
 * `jolt.validation.enabled`: validate transformers as you edit them. Defaults to true.
 * `jolt.validation.allowUnsafeMethods`: don't report the use of unsafe library methods, for when your application enables them. Defaults to false.
+
+### Customizing Colors
+
+Other themes still color Jolt expressions using their general rules for keywords, functions, variables, and so on, but you can choose your own colors for any theme (or change the defaults above) in your `editor.tokenColorCustomizations` setting. For example:
+
+```json
+"editor.tokenColorCustomizations": {
+    "[One Dark Pro]": {
+        "textMateRules": [
+            { "scope": "support.function.builtin.jolt", "settings": { "foreground": "#61AFEF" } },
+            { "scope": "variable.other.jolt", "settings": { "foreground": "#E06C75" } }
+        ]
+    }
+}
+```
+
+The main scopes used by Jolt expressions are:
+
+| Scope | Colors |
+| --- | --- |
+| `keyword.control.jolt` | Control statements, such as `#foreach`, `#match`, and `#using` |
+| `support.function.builtin.jolt` | Standard library methods |
+| `support.function.unsafe.jolt` | Unsafe standard library methods (underlined by default) |
+| `entity.name.function.jolt` | Custom methods |
+| `variable.other.jolt`, `variable.other.declaration.jolt` | Variable references and declarations |
+| `variable.parameter.jolt` | Lambda parameters, `#foreach` loop items and indexes, `#using` and `#match` aliases, and `#is` pattern captures |
+| `variable.language.root.jolt` | The `$` root of a path |
+| `support.type.property-name.jolt` | Property names within a path |
+| `string.quoted.single.jolt` | String literals |
+| `constant.numeric.jolt` | Number literals |
+| `constant.language.jolt` | Literals such as `true`, `false`, and `null` |
+| `keyword.operator.pipe.jolt` | The pipe operators `->` and `?->` |
+
+To see the scope of any part of a transformer, place the cursor on it and run **Developer: Inspect Editor Tokens and Scopes** from the Command Palette.
+
+Methods and variables are also given semantic tokens, which you can color with the `editor.semanticTokenColorCustomizations` setting instead. When a theme has no color for a semantic token, the token is colored using the scope in the table below, so the scopes above still apply:
+
+| Semantic token | Colors | Scope |
+| --- | --- | --- |
+| `keyword` | Control statements | `keyword.control.jolt` |
+| `function.defaultLibrary` | Standard library methods | `support.function.builtin.jolt` |
+| `function.defaultLibrary.unsafe` | Unsafe standard library methods | `support.function.unsafe.jolt` |
+| `function` | Custom methods | `entity.name.function.jolt` |
+| `variable`, `variable.declaration` | Variable references and declarations | `variable.other.jolt`, `variable.other.declaration.jolt` |
+| `variable.defaultLibrary` | `@params` | `variable.language.params.jolt` |
+| `parameter`, `parameter.declaration` | Lambda parameters, loop items, aliases, and pattern captures | `variable.parameter.jolt` |
+
+For example, this colors custom methods orange in every theme:
+
+```json
+"editor.semanticTokenColorCustomizations": {
+    "rules": { "function:jolt": "#FF8800" }
+}
+```
+
+Only methods that are known to be available are given semantic tokens, so method names that aren't in the standard library or an applicable `methods.json` file (or any custom method, in an untrusted workspace) keep their `entity.name.function.jolt` coloring, as do references to undeclared variables. To use only the scopes above, set `"[jolt]": { "editor.semanticHighlighting.enabled": false }`.
+
+> NOTE: Your rules are combined with this extension's defaults, but a `textMateRules` list that isn't inside a theme's brackets replaces this extension's own (which underlines unsafe methods). If you add one, include the `support.function.unsafe.jolt` rule from above in it to keep that underline.
+
+## Known Issues
+
+* This extension includes its own copy of the Jolt library, so if your application uses a different version of the Jolt NuGet package, its standard library methods may not match what's offered here. The included version is shown in the [language status](#language-status) and at the end of each standard library method's hover documentation.
+* The preview can't call your custom methods, so it uses the values from the input file's `mocks` instead, which return the same value whatever the arguments.
+* Transformers that take longer than 10 seconds to run in the preview are reported as timed out.
+* Jolt test files (with a `testGroups` array) can't be previewed.
+* Changes to a `methods.json` file are only picked up when it's saved, and a `methods.json` file next to a transformer opened from outside the workspace isn't watched for changes.
+
+## Release Notes
+
+See the [CHANGELOG](CHANGELOG.md) for the changes in each version.
 
 ---
 

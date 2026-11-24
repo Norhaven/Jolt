@@ -21,7 +21,15 @@ export interface Span {
 	end: number;
 }
 
+/**
+ * How a variable comes to exist: declared by a property name ("@x", or "into @x"), bound for use within a property's
+ * value (a #foreach loop item or index, a #using or #match alias, or a #match pattern capture), a lambda parameter, or
+ * the implicit @params variable.
+ */
+export type VariableKind = 'declared' | 'bound' | 'lambdaParameter' | 'params';
+
 export interface VariableBinding extends ScopeVariable {
+	kind: VariableKind;
 	/** Where the variable's name is declared (without its "@"), or undefined for the implicit @params variable. */
 	declaration?: Span;
 	/** The raw text of the JSON string that declares the variable, or undefined for the implicit @params variable. */
@@ -53,7 +61,7 @@ const foreachBinding = /#foreach\s*\(\s*@(\w+)(?:\s*;\s*@(\w+))?\s+in\b/d;
 const aliasBinding = /#(using|match)\s*\(.*?\bas\s+@(\w+)/d;
 const patternStart = /#is\s*\(/;
 
-const params: VariableBinding = { name: 'params', description: 'transformer parameters (from #transform)' };
+const params: VariableBinding = { name: 'params', kind: 'params', description: 'transformer parameters (from #transform)' };
 
 // Positions where a new variable is being named, so offering existing variables would not make sense.
 const declarationKeyPosition = /^\s*@\w*$/;
@@ -146,6 +154,31 @@ export function getVariableOccurrences(text: string, binding: VariableBinding): 
 	visit(root);
 
 	return occurrences;
+}
+
+/**
+ * Gets every variable reference within a transformer document, including declarations, along with the variable that
+ * each refers to (undefined when no variable of that name is in scope). The document is parsed once for all of them.
+ */
+export function getAllVariableReferences(text: string): VariableReference[] {
+	const root = parseTree(text, [], { allowTrailingComma: true });
+	const references: VariableReference[] = [];
+
+	const visit = (node: Node) => {
+		if (node.type === 'string') {
+			for (const token of findVariableTokens(text, node)) {
+				references.push({ name: token.name, span: { start: token.start, end: token.end }, binding: resolveBinding(text, node, token) });
+			}
+		}
+
+		node.children?.forEach(visit);
+	};
+
+	if (root) {
+		visit(root);
+	}
+
+	return references;
 }
 
 /**
@@ -272,17 +305,17 @@ function addKeyBindings(key: string, start: number, add: AddBinding): void {
 	const foreach = foreachBinding.exec(key);
 
 	if (foreach) {
-		add(bind(foreach, 1, 'loop item (#foreach)', start, key));
+		add(bind(foreach, 1, 'bound', 'loop item (#foreach)', start, key));
 
 		if (foreach[2]) {
-			add(bind(foreach, 2, 'loop index (#foreach)', start, key));
+			add(bind(foreach, 2, 'bound', 'loop index (#foreach)', start, key));
 		}
 	}
 
 	const alias = aliasBinding.exec(key);
 
 	if (alias) {
-		add(bind(alias, 2, `#${alias[1]} variable`, start, key));
+		add(bind(alias, 2, 'bound', `#${alias[1]} variable`, start, key));
 	}
 }
 
@@ -293,13 +326,13 @@ function addDeclarations(key: string, start: number, add: AddBinding): void {
 	const declaration = declarationKey.exec(key);
 
 	if (declaration) {
-		add(bind(declaration, 1, 'variable', start, key));
+		add(bind(declaration, 1, 'declared', 'variable', start, key));
 	}
 
 	const into = intoVariable.exec(key);
 
 	if (into) {
-		add(bind(into, 1, `result of #${keyMethod.exec(key)?.[1] ?? 'method'}`, start, key));
+		add(bind(into, 1, 'declared', `result of #${keyMethod.exec(key)?.[1] ?? 'method'}`, start, key));
 	}
 }
 
@@ -318,7 +351,7 @@ function addPatternCaptures(text: string, start: number, source: string, add: Ad
 	for (const match of text.slice(patternIndex).matchAll(variableReference)) {
 		if (!captured.has(match[1])) {
 			captured.add(match[1]);
-			add(declaredAt(match[1], 'pattern capture (#is)', start + patternIndex + match.index + 1, source));
+			add(declaredAt(match[1], 'bound', 'pattern capture (#is)', start + patternIndex + match.index + 1, source));
 		}
 	}
 }
@@ -375,7 +408,7 @@ function scanExpression(
 
 				if (parameters) {
 					on.lambda([...parameters[1].matchAll(variableReference)]
-						.map(x => declaredAt(x[1], 'lambda parameter', start + i + x.index + 1, source)));
+						.map(x => declaredAt(x[1], 'lambdaParameter', 'lambda parameter', start + i + x.index + 1, source)));
 
 					return lambdaParameters.lastIndex - 1;
 				}
@@ -407,10 +440,17 @@ function findVariableTokens(text: string, node: Node): (Span & { name: string })
 	return tokens;
 }
 
-function bind(match: RegExpExecArray, group: number, description: string, start: number, source: string): VariableBinding {
-	return declaredAt(match[group], description, start + match.indices![group]![0], source);
+function bind(
+	match: RegExpExecArray,
+	group: number,
+	kind: VariableKind,
+	description: string,
+	start: number,
+	source: string): VariableBinding {
+
+	return declaredAt(match[group], kind, description, start + match.indices![group]![0], source);
 }
 
-function declaredAt(name: string, description: string, offset: number, source: string): VariableBinding {
-	return { name, description, declaration: { start: offset, end: offset + name.length }, declaredIn: source };
+function declaredAt(name: string, kind: VariableKind, description: string, offset: number, source: string): VariableBinding {
+	return { name, kind, description, declaration: { start: offset, end: offset + name.length }, declaredIn: source };
 }

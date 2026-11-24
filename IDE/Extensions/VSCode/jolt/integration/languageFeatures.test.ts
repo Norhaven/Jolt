@@ -144,3 +144,60 @@ suite('Formatting', () => {
 		assert.equal(document.getText().replace(/\r\n/g, '\n'), '{\n    "name": "@x.name  ->  #toUpperCase()"\n}');
 	});
 });
+
+suite('Semantic tokens', () => {
+	teardown(closeAllEditors);
+
+	/** Decodes a document's semantic tokens as "text: type[.modifier...]". */
+	async function getTokens(document: vscode.TextDocument): Promise<string[]> {
+		const legend = await vscode.commands.executeCommand<vscode.SemanticTokensLegend>('vscode.provideDocumentSemanticTokensLegend', document.uri);
+		const tokens = await vscode.commands.executeCommand<vscode.SemanticTokens>('vscode.provideDocumentSemanticTokens', document.uri);
+		const decoded: string[] = [];
+		let line = 0;
+		let character = 0;
+
+		for (let i = 0; i < tokens.data.length; i += 5) {
+			const [deltaLine, deltaStart, length, type, modifierBits] = tokens.data.slice(i, i + 5);
+
+			line += deltaLine;
+			character = deltaLine === 0 ? character + deltaStart : deltaStart;
+
+			const modifiers = legend.tokenModifiers.filter((_, bit) => modifierBits & (1 << bit));
+			const text = document.getText(new vscode.Range(line, character, line, character + length));
+
+			decoded.push(`${text}: ${[legend.tokenTypes[type], ...modifiers].join('.')}`);
+		}
+
+		return decoded;
+	}
+
+	test('methods and variables are classified', async () => {
+		const { document } = await openTransformer([
+			'{',
+			'    "@total": "#greet($.name)",',
+			'    "#foreach(@x in $.items) into \'items\'": [ { "v": "#select(@x, @y: @y + @total)->toUpperCase()" } ],',
+			'    "e": "#eval(\'1\')"',
+			'}'
+		].join('\n'));
+
+		assert.deepEqual(await getTokens(document), [
+			'@total: variable.declaration',
+			'#greet: function',
+			'#foreach: keyword',
+			'@x: parameter.declaration',
+			'#select: function.defaultLibrary',
+			'@x: parameter',
+			'@y: parameter.declaration',
+			'@y: parameter',
+			'@total: variable',
+			'toUpperCase: function.defaultLibrary',
+			'#eval: function.defaultLibrary.unsafe'
+		]);
+	});
+
+	test('semantic highlighting is turned on for transformers', async () => {
+		const { document } = await openTransformer('{}');
+
+		assert.equal(vscode.workspace.getConfiguration('editor', document).get('semanticHighlighting.enabled'), true);
+	});
+});
