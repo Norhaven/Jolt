@@ -89,6 +89,11 @@
         "category": "Jolt"
       },
       {
+        "command": "jolt.validateWorkspace",
+        "title": "Validate All Transformers",
+        "category": "Jolt"
+      },
+      {
         "command": "jolt.openPreview",
         "title": "Open Preview to the Side",
         "category": "Jolt",
@@ -175,6 +180,11 @@
           "type": "boolean",
           "default": true,
           "description": "Validate transformers with the Jolt library as you edit them. This runs the Jolt language server, which needs .NET 8 or later and installs it through the .NET Install Tool when none is found."
+        },
+        "jolt.validation.allTransformers": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Validate every transformer in the workspace, including those that aren't open, and keep their problems up to date as they change. Without this, closed transformers are only validated by the **Jolt: Validate All Transformers** command."
         },
         "jolt.validation.allowUnsafeMethods": {
           "type": "boolean",

@@ -89,6 +89,8 @@ Validation also uses your `.jolt/methods.json` files in a trusted workspace. Cal
 }
 ```
 
+Only open transformers are validated as you edit them. To find the problems in every transformer in the workspace (every `*.jolt.json` file not excluded by `files.exclude`), run **Jolt: Validate All Transformers**, which lists them in the Problems panel and shows a summary when it's done. After that, those problems are kept up to date: a transformer is validated again when it changes on disk or is closed, and they all are when a `methods.json` file or a validation setting changes. While a transformer is open, its problems come from the edits you're making, saved or not. To have every transformer validated without running the command, turn on the `jolt.validation.allTransformers` setting, which takes effect once the extension starts (when a transformer is opened, or a Jolt command is run).
+
 Transformer names from all of the applicable `methods.json` files are combined, and when none of them have a `transformers` property, `#transformWith()` calls aren't checked.
 
 ### Quick Fixes
@@ -105,7 +107,7 @@ You can see what a transformer produces without leaving the editor. Use the **Op
 
 A transformer's input files are kept in a folder named after it, inside a `.jolt` folder next to it. For `orders.jolt.json`, they'd be in `.jolt/orders/`, such as `.jolt/orders/multi-item-order.input.json`. When a transformer has no input files yet, the preview offers to create one, asking for its name. Otherwise it runs against the input file you last chose for it, or the first one by name. The code lenses at the top of the preview show the current input file: click it to switch to another one (or to open it, when it's the only one), or click **New Input File** to create another. The **Choose Preview Input** and **Open Preview Input File** buttons in the preview's title bar do the same.
 
-An input file holds the source document in its `input` property. Since your custom methods are part of your application, the preview can't call them, so `mocks` gives the value that each one returns instead, whatever its arguments:
+An input file holds the source document in its `input` property. Since your custom methods are part of your application, the preview can't call them, so `mocks` gives the value that each one returns instead. With just `returns`, a mock returns the same value whatever its arguments:
 
 ```json
 {
@@ -115,6 +117,20 @@ An input file holds the source document in its `input` property. Since your cust
     }
 }
 ```
+
+To return a value for particular arguments, give a mock `cases`, each with the `args` that a call must have and the value that it `returns`. The first case that matches a call gives its value, and the `returns` beside the cases is used when none of them match:
+
+```json
+"lookupRegion": {
+    "cases": [
+        { "args": ["DE"], "returns": "EMEA" },
+        { "args": ["US"], "returns": "AMER" }
+    ],
+    "returns": "Unknown"
+}
+```
+
+Arguments are compared as JSON, so numbers match by value (`2` matches `2.0`) and objects match in any property order, and a call must have the same number of arguments as the case. A missing value (e.g. `$.missing`) is `null`. A lambda argument matches anything, since a mock never calls it, so you can put `null` in its place. When no case matches and there's no `returns` beside the cases, the preview reports the call's arguments, ready to copy into a new case.
 
 New input files include a mock to fill in for each custom method that the transformer calls (from your `.jolt/methods.json` files, in a trusted workspace). Calling a custom method from a `methods.json` file that has no mock is reported in the preview. A mock for a standard library method is ignored, since Jolt always calls the standard library method, and the preview warns about it.
 
@@ -133,6 +149,7 @@ The following commands are available from the Command Palette:
 * **Jolt: Choose Preview Input**: switches the preview to another of the transformer's input files. Also available as a button in the preview's title bar.
 * **Jolt: Open Preview Input File**: opens the input file that the preview is using. Also available as a button in the preview's title bar.
 * **Jolt: New Preview Input File**: creates a new input file for the transformer, with a mock to fill in for each custom method that it calls (in a trusted workspace).
+* **Jolt: Validate All Transformers**: validates every transformer in the workspace, including those that aren't open, and keeps their problems up to date afterwards.
 * **Jolt: Restart Language Server**: stops and restarts validation, e.g. after installing .NET.
 * **Jolt: Show Language Server Output**: shows the language server's log, which is kept across restarts.
 
@@ -151,6 +168,7 @@ Older versions of VS Code name these themes `Default Dark Modern`, `Default Dark
 It also contributes the following settings:
 * `jolt.completion.includeUnsafeMethods`: include unsafe library methods (such as `#eval`) in completions. Defaults to false.
 * `jolt.validation.enabled`: validate transformers as you edit them. Defaults to true.
+* `jolt.validation.allTransformers`: validate every transformer in the workspace, including those that aren't open, as **Jolt: Validate All Transformers** does. Defaults to false.
 * `jolt.validation.allowUnsafeMethods`: don't report the use of unsafe library methods, for when your application enables them. Defaults to false.
 
 ### Customizing Colors
@@ -214,7 +232,7 @@ Only methods that are known to be available are given semantic tokens, so method
 ## Known Issues
 
 * This extension includes its own copy of the Jolt library, so if your application uses a different version of the Jolt NuGet package, its standard library methods may not match what's offered here. The included version is shown in the [language status](#language-status) and at the end of each standard library method's hover documentation.
-* The preview can't call your custom methods, so it uses the values from the input file's `mocks` instead, which return the same value whatever the arguments.
+* The preview can't call your custom methods, so it uses the values from the input file's `mocks` instead. A mock can return a value for particular arguments, but it can't compute one from them, and it never calls the lambdas that it's given.
 * Transformers that take longer than 10 seconds to run in the preview are reported as timed out.
 * Jolt test files (with a `testGroups` array) can't be previewed.
 * Changes to a `methods.json` file are only picked up when it's saved, and a `methods.json` file next to a transformer opened from outside the workspace isn't watched for changes.

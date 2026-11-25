@@ -138,6 +138,28 @@ namespace Jolt.LanguageServer.Tests
             Assert.Empty(NextPublished().Diagnostics);
         }
 
+        [Fact]
+        public async Task Validate_ReturnsTheDiagnosticsWithoutPublishingThem()
+        {
+            const string text = "{ \"a\": \"#reverseString($.a)\", \"b\": \"@missing\" }";
+
+            await _client.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+
+            // Without a context, what the host provides is unknown, so only the undeclared variable is reported.
+            var withoutContext = await _client.InvokeWithParameterObjectAsync<JsonElement>(JoltLanguageServer.ValidateRequest, new { textDocument = new { uri = Uri }, text });
+
+            Assert.Equal(1, withoutContext.GetArrayLength());
+
+            var withContext = await _client.InvokeWithParameterObjectAsync<JsonElement>(JoltLanguageServer.ValidateRequest, new { textDocument = new { uri = Uri }, text, methods = new object[0] });
+
+            Assert.Equal(2, withContext.GetArrayLength());
+            Assert.Equal(0, withContext[0].GetProperty("range").GetProperty("start").GetProperty("line").GetInt32());
+            Assert.Equal("Jolt", withContext[0].GetProperty("source").GetString());
+
+            // The request's context is only used for it, and nothing is published for a document that isn't open.
+            Assert.False(_published.TryTake(out _, TimeSpan.FromMilliseconds(200)));
+        }
+
         private Task<JsonElement> TransformAsync(string transformer, string revision, string? inputText) =>
             _client.InvokeWithParameterObjectAsync<JsonElement>(JoltLanguageServer.TransformRequest, new
             {

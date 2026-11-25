@@ -73,7 +73,7 @@ export class CustomMethodsService implements vscode.Disposable {
 	 * Gets the custom methods and transformers that the host application provides to the given transformer document,
 	 * or undefined when they are not known because the workspace is not trusted.
 	 */
-	async getContextFor(document: vscode.TextDocument): Promise<MethodsContext | undefined> {
+	async getContextFor(document: Pick<vscode.TextDocument, 'uri'>): Promise<MethodsContext | undefined> {
 		if (!vscode.workspace.isTrusted) {
 			return undefined;
 		}

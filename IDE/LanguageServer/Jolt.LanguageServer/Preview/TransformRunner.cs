@@ -18,7 +18,8 @@ namespace Jolt.LanguageServer.Preview
 {
     /// <summary>
     /// Runs a transformer against a preview input file. Custom methods aren't available to the language server, so
-    /// each one returns the value that the input file's mocks give it, and calling one without a mock is an error.
+    /// each one returns the value that the input file's mock gives it for its arguments, and calling one without a
+    /// mock is an error.
     /// </summary>
     internal static class TransformRunner
     {
@@ -176,16 +177,16 @@ namespace Jolt.LanguageServer.Preview
 
         private sealed class MockedMethod
         {
-            private readonly string _returns;
+            private readonly PreviewMock _mock;
 
-            public MockedMethod(string returns)
+            public MockedMethod(PreviewMock mock)
             {
-                _returns = returns;
+                _mock = mock;
             }
 
-            // A params array accepts the arguments of any call, lambdas included, which are ignored. A new token is
-            // returned for each call, since a token can only be placed in one location of the output.
-            public object? Invoke(params object?[] arguments) => JsonToken.Parse(_returns);
+            // A params array accepts the arguments of any call, lambdas included, which are never called. A new token
+            // is returned for each call, since a token can only be placed in one location of the output.
+            public object? Invoke(params object?[] arguments) => JsonToken.Parse(_mock.GetReturnsFor(arguments));
         }
 
         private sealed class UnmockedMethod

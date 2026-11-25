@@ -13,14 +13,14 @@ namespace Jolt.LanguageServer.Preview
     ///   "mocks": { "lookupRegion": { "returns": "EMEA" } }
     /// }
     /// </code>
+    /// A mock may also return a value for particular arguments (see <see cref="PreviewMock"/>).
     /// </summary>
     internal sealed class PreviewInput
     {
         public const string InputProperty = "input";
         public const string MocksProperty = "mocks";
-        public const string ReturnsProperty = "returns";
 
-        private PreviewInput(string? source, IReadOnlyDictionary<string, string> mocks, string? error)
+        private PreviewInput(string? source, IReadOnlyDictionary<string, PreviewMock> mocks, string? error)
         {
             Source = source;
             Mocks = mocks;
@@ -33,9 +33,9 @@ namespace Jolt.LanguageServer.Preview
         public string? Source { get; }
 
         /// <summary>
-        /// Gets the JSON that each mocked method returns, by method name.
+        /// Gets the mock for each mocked method, by method name.
         /// </summary>
-        public IReadOnlyDictionary<string, string> Mocks { get; }
+        public IReadOnlyDictionary<string, PreviewMock> Mocks { get; }
 
         /// <summary>
         /// Gets why the file can't be used, or null when it can.
@@ -61,7 +61,7 @@ namespace Jolt.LanguageServer.Preview
                     return Invalid("The input file has no \"input\" property with the source document to transform.");
                 }
 
-                var mocks = new Dictionary<string, string>(StringComparer.Ordinal);
+                var mocks = new Dictionary<string, PreviewMock>(StringComparer.Ordinal);
 
                 if (root.TryGetProperty(MocksProperty, out var mocksElement))
                 {
@@ -72,12 +72,15 @@ namespace Jolt.LanguageServer.Preview
 
                     foreach (var mock in mocksElement.EnumerateObject())
                     {
-                        if (mock.Value.ValueKind != JsonValueKind.Object || !mock.Value.TryGetProperty(ReturnsProperty, out var returns))
+                        var name = mock.Name.TrimStart('#');
+                        var parsed = PreviewMock.Parse(name, mock.Value, out var error);
+
+                        if (parsed is null)
                         {
-                            return Invalid($"The mock for '{mock.Name}' must be an object with a \"returns\" property, e.g. {{ \"returns\": true }}.");
+                            return Invalid(error!);
                         }
 
-                        mocks[mock.Name.TrimStart('#')] = returns.GetRawText();
+                        mocks[name] = parsed;
                     }
                 }
 
@@ -91,6 +94,6 @@ namespace Jolt.LanguageServer.Preview
             }
         }
 
-        private static PreviewInput Invalid(string error) => new PreviewInput(null, new Dictionary<string, string>(), error);
+        private static PreviewInput Invalid(string error) => new PreviewInput(null, new Dictionary<string, PreviewMock>(), error);
     }
 }

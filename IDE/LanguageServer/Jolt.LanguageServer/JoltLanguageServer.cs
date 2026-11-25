@@ -20,6 +20,7 @@ namespace Jolt.LanguageServer
     {
         public const string DocumentContextNotification = "jolt/didChangeDocumentContext";
         public const string TransformRequest = "jolt/transform";
+        public const string ValidateRequest = "jolt/validate";
 
         private static readonly TimeSpan DefaultValidationDelay = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan DefaultTransformTimeout = TimeSpan.FromSeconds(10);
@@ -173,15 +174,31 @@ namespace Jolt.LanguageServer
 
             lock (_lock)
             {
-                _contexts[uri] = new DocumentContext(
-                    parameters.Methods?.Select(x => x.Name).Where(x => !string.IsNullOrEmpty(x)).ToArray(),
-                    parameters.Transformers?.Where(x => !string.IsNullOrEmpty(x)).ToArray());
+                _contexts[uri] = ToDocumentContext(parameters.Methods, parameters.Transformers);
 
                 if (_documents.ContainsKey(uri))
                 {
                     ScheduleValidation(uri, TimeSpan.Zero);
                 }
             }
+        }
+
+        /// <summary>
+        /// Validates a transformer that isn't open, returning its diagnostics rather than publishing them, so that the
+        /// client can report problems in files that it hasn't opened.
+        /// </summary>
+        [JsonRpcMethod(ValidateRequest, UseSingleObjectParameterDeserialization = true)]
+        public Task<List<Diagnostic>> ValidateAsync(ValidateParams parameters, CancellationToken cancellation)
+        {
+            var context = ToDocumentContext(parameters.Methods, parameters.Transformers);
+            ValidationSettings settings;
+
+            lock (_lock)
+            {
+                settings = _settings;
+            }
+
+            return Task.Run(() => DocumentValidator.Validate(parameters.Text, context, settings), cancellation);
         }
 
         /// <summary>
@@ -322,6 +339,11 @@ namespace Jolt.LanguageServer
                 // The client has gone away, so there is no one to publish to.
             }
         }
+
+        private static DocumentContext ToDocumentContext(List<ExternalMethod>? methods, List<string>? transformers) =>
+            new DocumentContext(
+                methods?.Select(x => x.Name).Where(x => !string.IsNullOrEmpty(x)).ToArray(),
+                transformers?.Where(x => !string.IsNullOrEmpty(x)).ToArray());
 
         private static ValidationSettings ReadSettings(JsonElement? settings, ValidationSettings current)
         {

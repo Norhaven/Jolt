@@ -6,6 +6,8 @@ All notable changes to the Jolt Language extension will be documented in this fi
 
 - Semantic highlighting for methods and variables, which tells custom methods apart from standard library methods (updating when a `methods.json` file is saved), and lambda parameters, loop items, aliases, and pattern captures apart from declared variables. It keeps the contributed colors in the default themes, and also colors Jolt in other themes that support semantic highlighting
 - Hover, Go to Definition, and semantic highlighting recognize piped methods written without their `#` (e.g. `->toUpperCase()`)
+- Preview mocks can return a value for particular arguments, with a `cases` list of `args` and the value that each `returns`, falling back to the mock's own `returns`. A call that no case matches reports its arguments, ready to copy into a new case
+- **Jolt: Validate All Transformers** lists the problems in every transformer in the workspace, including those that aren't open, and keeps them up to date as they change. The `jolt.validation.allTransformers` setting does this without the command
 
 ### 2.0.0
 

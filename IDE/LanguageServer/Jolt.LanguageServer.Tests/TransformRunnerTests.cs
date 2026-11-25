@@ -41,6 +41,82 @@ namespace Jolt.LanguageServer.Tests
         }
 
         [Fact]
+        public void Run_WithMockCases_ReturnsTheValueOfTheFirstMatchingCase()
+        {
+            const string transformer = "{ \"de\": \"#lookupRegion($.country)\", \"us\": \"#lookupRegion('US')\", \"other\": \"#lookupRegion('JP')\" }";
+            const string inputFile = @"{
+                ""input"": { ""country"": ""DE"" },
+                ""mocks"": {
+                    ""lookupRegion"": {
+                        ""cases"": [
+                            { ""args"": [""DE""], ""returns"": ""EMEA"" },
+                            { ""args"": [""US""], ""returns"": ""AMER"" },
+                            { ""args"": [""US""], ""returns"": ""not this one"" }
+                        ],
+                        ""returns"": ""Unknown""
+                    }
+                }
+            }";
+
+            var output = Output(Run(transformer, inputFile));
+
+            Assert.Equal("EMEA", output.GetProperty("de").GetString());
+            Assert.Equal("AMER", output.GetProperty("us").GetString());
+            Assert.Equal("Unknown", output.GetProperty("other").GetString());
+        }
+
+        [Fact]
+        public void Run_WithMockCases_ComparesArgumentsAsJson()
+        {
+            // Numbers match by value, objects and arrays by their contents (in any property order), and every
+            // argument must match, so a call with a different number of arguments doesn't.
+            const string transformer = "{ \"number\": \"#price(2)\", \"object\": \"#price($.item)\", \"array\": \"#price($.tags, true)\", \"extra\": \"#price(2, 3)\", \"none\": \"#price($.missing)\" }";
+            const string inputFile = @"{
+                ""input"": { ""item"": { ""id"": 7, ""name"": ""pen"" }, ""tags"": [""a"", ""b""] },
+                ""mocks"": {
+                    ""price"": {
+                        ""cases"": [
+                            { ""args"": [2.0], ""returns"": ""number"" },
+                            { ""args"": [{ ""name"": ""pen"", ""id"": 7 }], ""returns"": ""object"" },
+                            { ""args"": [[""a"", ""b""], true], ""returns"": ""array"" },
+                            { ""args"": [null], ""returns"": ""none"" }
+                        ],
+                        ""returns"": ""default""
+                    }
+                }
+            }";
+
+            var output = Output(Run(transformer, inputFile));
+
+            Assert.Equal("number", output.GetProperty("number").GetString());
+            Assert.Equal("object", output.GetProperty("object").GetString());
+            Assert.Equal("array", output.GetProperty("array").GetString());
+            Assert.Equal("default", output.GetProperty("extra").GetString());
+            Assert.Equal("none", output.GetProperty("none").GetString());
+        }
+
+        [Fact]
+        public void Run_WithMockCases_MatchesAnyLambdaArgument()
+        {
+            const string inputFile = "{ \"input\": { \"items\": [] }, \"mocks\": { \"tagsFor\": { \"cases\": [{ \"args\": [[], null], \"returns\": [\"empty\"] }] } } }";
+
+            var output = Output(Run("{ \"tags\": \"#tagsFor($.items, @x: @x.id)\" }", inputFile));
+
+            Assert.Equal("empty", output.GetProperty("tags")[0].GetString());
+        }
+
+        [Fact]
+        public void Run_WithNoMatchingMockCase_ReportsTheArgumentsToAddACaseFor()
+        {
+            const string inputFile = "{ \"input\": { \"country\": \"FR\" }, \"mocks\": { \"lookupRegion\": { \"cases\": [{ \"args\": [\"DE\"], \"returns\": \"EMEA\" }] } } }";
+
+            var result = Run("{ \"a\": \"#lookupRegion($.country, 1)\" }", inputFile);
+
+            Assert.Equal(TransformOutcome.Error, result.Outcome);
+            Assert.Contains(new[] { result.Error! }.Concat(result.Error!.InnerErrors), x => x.Message.Contains("\"args\": [\"FR\",1]"));
+        }
+
+        [Fact]
         public void Run_WithMockForUnlistedMethod_ValidatesAsKnown()
         {
             // The methods.json files don't list the mocked method, which would otherwise be reported as unknown.
@@ -105,6 +181,10 @@ namespace Jolt.LanguageServer.Tests
         [InlineData("{ \"mocks\": {} }", "no \"input\" property")]
         [InlineData("{ \"input\": {}, \"mocks\": [] }", "\"mocks\" property must be an object")]
         [InlineData("{ \"input\": {}, \"mocks\": { \"a\": true } }", "mock for 'a' must be an object with a \"returns\" property")]
+        [InlineData("{ \"input\": {}, \"mocks\": { \"a\": {} } }", "mock for 'a' must be an object with a \"returns\" property")]
+        [InlineData("{ \"input\": {}, \"mocks\": { \"a\": { \"cases\": {} } } }", "\"cases\" of the mock for 'a' must be an array")]
+        [InlineData("{ \"input\": {}, \"mocks\": { \"a\": { \"cases\": [{ \"returns\": 1 }] } } }", "Case 1 of the mock for 'a' must be an object with an \"args\" array")]
+        [InlineData("{ \"input\": {}, \"mocks\": { \"a\": { \"cases\": [{ \"args\": [] }] } } }", "Case 1 of the mock for 'a' must be an object with an \"args\" array and a \"returns\"")]
         public void Run_WithInvalidInputFile_ReportsWhy(string inputFile, string expected)
         {
             var result = Run("{ \"a\": 1 }", inputFile);

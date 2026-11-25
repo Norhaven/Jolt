@@ -167,4 +167,20 @@ namespace Jolt.LanguageServer.Protocol
     {
         public string Name { get; set; } = string.Empty;
     }
+
+    /// <summary>
+    /// Parameters of the Jolt-specific "jolt/validate" request, which validates a transformer that isn't open (e.g.
+    /// one found in the workspace) and returns its diagnostics, rather than publishing them. The context is given in
+    /// the same way as <see cref="DocumentContextParams"/>, and is used for this request only.
+    /// </summary>
+    internal sealed class ValidateParams
+    {
+        public TextDocumentIdentifier TextDocument { get; set; } = new TextDocumentIdentifier();
+
+        public string Text { get; set; } = string.Empty;
+
+        public List<ExternalMethod>? Methods { get; set; }
+
+        public List<string>? Transformers { get; set; }
+    }
 }

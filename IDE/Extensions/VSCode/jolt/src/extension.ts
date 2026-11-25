@@ -23,6 +23,7 @@ import {
 import { LanguageServerController } from './languageServer';
 import { PreviewController } from './preview';
 import { JoltStatus, restartCommand, showOutputCommand } from './status';
+import { WorkspaceValidator } from './workspaceValidation';
 
 let languageServer: LanguageServerController | undefined;
 
@@ -40,6 +41,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		server,
 		new JoltStatus(server, methods),
 		new PreviewController(context, server, methods),
+		// Created before the server starts, so that it sees the server start and can validate the workspace then.
+		new WorkspaceValidator(server, methods),
 		vscode.commands.registerCommand(restartCommand, () => server.restart()),
 		vscode.commands.registerCommand(showOutputCommand, () => server.output.show()),
 		vscode.languages.registerCompletionItemProvider(selector, new JoltCompletionProvider(methods), '#', '>', '@'),

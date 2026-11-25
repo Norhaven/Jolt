@@ -18,10 +18,34 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["returns"],
+        "anyOf": [
+          { "required": ["returns"] },
+          { "required": ["cases"] }
+        ],
         "properties": {
           "returns": {
-            "description": "The value that every call to the method returns, whatever its arguments."
+            "description": "The value that the method returns, whatever its arguments. With \"cases\", the value returned when none of them match the arguments, and without it, such a call is an error."
+          },
+          "cases": {
+            "type": "array",
+            "description": "The values that the method returns for particular arguments. The first case whose arguments match a call's gives the value that it returns.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["args", "returns"],
+              "properties": {
+                "args": {
+                  "type": "array",
+                  "description": "The arguments that a call must have, in order, to return this case's value. Each is compared as JSON (numbers by value, and objects in any property order), and a call must have the same number of arguments. A lambda argument matches any value here, such as null."
+                },
+                "returns": {
+                  "description": "The value that a call with these arguments returns."
+                }
+              },
+              "defaultSnippets": [
+                { "label": "New case", "body": { "args": ["$1"], "returns": "$2" } }
+              ]
+            }
           }
         }
       },

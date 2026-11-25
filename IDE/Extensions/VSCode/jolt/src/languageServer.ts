@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
-import { LanguageClient, LanguageClientOptions, ServerOptions, State, TransportKind } from 'vscode-languageclient/node';
+import { Diagnostic as ProtocolDiagnostic, LanguageClient, LanguageClientOptions, ServerOptions, State, TransportKind } from 'vscode-languageclient/node';
 import { CustomMethodsService } from './customMethodsService';
 import { TransformResult } from './language/preview';
 
@@ -19,6 +19,9 @@ const documentContextNotification = 'jolt/didChangeDocumentContext';
 
 /** The language server's request that runs a transformer against a preview input file. */
 const transformRequest = 'jolt/transform';
+
+/** The language server's request that validates a transformer that isn't open, returning its diagnostics. */
+const validateRequest = 'jolt/validate';
 
 /** A preview input file to send with a transform request, leaving out its text when the server already has it. */
 export interface TransformInput {
@@ -96,6 +99,33 @@ export class LanguageServerController implements vscode.Disposable {
 			transformer: { uri: client.code2ProtocolConverter.asUri(transformer.uri), text: transformer.getText() },
 			input: { uri: client.code2ProtocolConverter.asUri(input.uri), revision: input.revision, text: input.text }
 		}, token);
+	}
+
+	/**
+	 * Validates a transformer that isn't open from the given text, or returns undefined when the server isn't running.
+	 * Open transformers are validated by the server as they change, and their diagnostics are published for them.
+	 */
+	async validate(uri: vscode.Uri, text: string, token?: vscode.CancellationToken): Promise<vscode.Diagnostic[] | undefined> {
+		const client = this.client;
+
+		if (!client || this.currentStatus.state !== 'running') {
+			return undefined;
+		}
+
+		const context = await this.methods.getContextFor({ uri });
+		const parameters = {
+			textDocument: { uri: client.code2ProtocolConverter.asUri(uri) },
+			text,
+			methods: context?.methods?.map(x => ({ name: x.name })),
+			transformers: context?.transformers
+		};
+
+		// An undefined token would be sent as a second parameter, making the parameters an array that the server rejects.
+		const diagnostics = await (token
+			? client.sendRequest<ProtocolDiagnostic[]>(validateRequest, parameters, token)
+			: client.sendRequest<ProtocolDiagnostic[]>(validateRequest, parameters));
+
+		return client.protocol2CodeConverter.asDiagnostics(diagnostics);
 	}
 
 	async stop(): Promise<void> {
