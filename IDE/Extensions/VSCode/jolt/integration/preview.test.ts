@@ -112,10 +112,11 @@ suite('Preview', () => {
 		const lensesOf = async () => (await codeLenses()).map(x => ({ title: x.command?.title, command: x.command?.command }));
 
 		// The lenses go above a blank first line, so that they have space below them.
-		assert.deepEqual((await codeLenses()).map(x => x.range.start.line), [0, 0]);
+		assert.deepEqual((await codeLenses()).map(x => x.range.start.line), [0, 0, 0]);
 		assert.deepEqual(await lensesOf(), [
 			{ title: '$(go-to-file) Input: example', command: 'jolt.openPreviewInput' },
-			{ title: '$(add) New Input File', command: 'jolt.newPreviewInput' }
+			{ title: '$(add) New Input File', command: 'jolt.newPreviewInput' },
+			{ title: '$(save) Save as Expected', command: 'jolt.saveExpectedOutput' }
 		]);
 
 		await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(inputUri, '..', 'another.input.json'), new TextEncoder().encode('{ "input": {} }'));
@@ -123,5 +124,43 @@ suite('Preview', () => {
 		await waitFor(async () => (await lensesOf())[0]?.command === 'jolt.choosePreviewInput', 'the lens to switch between the input files');
 
 		assert.deepEqual((await lensesOf())[0], { title: '$(list-selection) Input: example $(chevron-down)', command: 'jolt.choosePreviewInput' });
+	});
+
+	test('the output can be saved as the expected one, and is compared with it as it changes', async () => {
+		const { transformer, inputUri } = await openWithInput('{ "total": "#valueOf($.a)" }', { input: { a: 1 } });
+		const expectedUri = vscode.Uri.joinPath(inputUri, '..', 'example.expected.json');
+
+		await vscode.commands.executeCommand('jolt.openPreview', transformer.uri);
+		await waitForPreview(transformer, x => x.includes('Ran in'), 'the first run');
+
+		const lensTitles = async () => (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', findPreview(transformer)!.uri))
+			.map(x => x.command?.title);
+
+		await vscode.commands.executeCommand('jolt.saveExpectedOutput', findPreview(transformer)!.uri);
+
+		assert.deepEqual(JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(expectedUri))), { total: 1 });
+		await waitForPreview(transformer, x => x.includes('// Matches the expected output in'), 'the output to match the expected one');
+		await waitFor(async () => (await lensTitles()).includes('$(pass) Matches Expected'), 'the lens to show that it matches');
+
+		// A change to the input changes the output, which then differs from the expected one.
+		const input = await vscode.workspace.openTextDocument(inputUri);
+
+		await replaceAll(input, JSON.stringify({ input: { a: 2 } }));
+		await waitForPreview(transformer, x => x.includes('// Differs from the expected output in'), 'the output to differ from the expected one');
+		await waitFor(async () => (await lensTitles()).includes('$(diff) Differs from Expected'), 'the lens to compare them');
+
+		await vscode.commands.executeCommand('jolt.compareWithExpectedOutput', findPreview(transformer)!.uri);
+
+		const diff = await waitFor(
+			() => vscode.window.tabGroups.all.flatMap(x => x.tabs).find(x => x.input instanceof vscode.TabInputTextDiff),
+			'the comparison to be opened');
+		const diffInput = diff.input as vscode.TabInputTextDiff;
+
+		assert.equal(diffInput.original.toString(), expectedUri.toString());
+		assert.deepEqual(JSON.parse((await vscode.workspace.openTextDocument(diffInput.modified)).getText()), { total: 2 });
+
+		// Changing the expected output (in any formatting) is compared again.
+		await vscode.workspace.fs.writeFile(expectedUri, new TextEncoder().encode('{"total":2.0}'));
+		await waitForPreview(transformer, x => x.includes('// Matches the expected output in'), 'the output to match the changed expected one');
 	});
 });

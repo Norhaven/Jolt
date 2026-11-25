@@ -1,3 +1,5 @@
+import { parse, ParseError } from 'jsonc-parser';
+
 /**
  * The file name ending of transformers, whose name before it (the prefix) names the folder of their preview inputs.
  */
@@ -7,6 +9,12 @@ export const transformerSuffix = '.jolt.json';
  * The file name ending of preview input files, e.g. .jolt/orders/multi-item-order.input.json for orders.jolt.json.
  */
 export const inputSuffix = '.input.json';
+
+/**
+ * The file name ending of the output expected from a preview input file, kept beside it, e.g.
+ * .jolt/orders/multi-item-order.expected.json for .jolt/orders/multi-item-order.input.json.
+ */
+export const expectedSuffix = '.expected.json';
 
 /**
  * The folder, next to a transformer, that holds a folder of preview inputs for each transformer (along with the
@@ -52,6 +60,66 @@ export function getInputName(fileName: string): string | undefined {
 	}
 
 	return fileName.substring(0, fileName.length - inputSuffix.length);
+}
+
+/**
+ * Gets the file name of the output expected from an input file, e.g. "multi-item-order.expected.json" for
+ * "multi-item-order.input.json", or undefined when it isn't an input file.
+ */
+export function getExpectedFileName(inputFileName: string): string | undefined {
+	const name = getInputName(inputFileName);
+
+	return name === undefined ? undefined : name + expectedSuffix;
+}
+
+/**
+ * How a transformer's output compares with the output expected from its input file: the same JSON, different JSON,
+ * or an expected file that isn't valid JSON (so it can't be compared).
+ */
+export type ExpectedComparison = 'matches' | 'differs' | 'invalid';
+
+/**
+ * Compares a transformer's output with the text of its expected output file as JSON, so that formatting and the order
+ * of properties don't matter, and numbers are compared by value (1 matches 1.0).
+ */
+export function compareWithExpected(expectedText: string, output: string): ExpectedComparison {
+	const expected = parseJson(expectedText);
+
+	if (!expected.isValid) {
+		return 'invalid';
+	}
+
+	const actual = parseJson(output);
+
+	return actual.isValid && jsonEquals(expected.value, actual.value) ? 'matches' : 'differs';
+}
+
+function parseJson(text: string): { isValid: true; value: unknown } | { isValid: false } {
+	const errors: ParseError[] = [];
+	const value: unknown = parse(text, errors, { allowTrailingComma: true });
+
+	// An empty file parses as undefined without an error, but it has no JSON to compare.
+	return errors.length === 0 && value !== undefined ? { isValid: true, value } : { isValid: false };
+}
+
+function jsonEquals(expected: unknown, actual: unknown): boolean {
+	if (Array.isArray(expected)) {
+		return Array.isArray(actual) && expected.length === actual.length && expected.every((x, i) => jsonEquals(x, actual[i]));
+	}
+
+	if (typeof expected === 'object' && expected !== null) {
+		if (typeof actual !== 'object' || actual === null || Array.isArray(actual)) {
+			return false;
+		}
+
+		const expectedKeys = Object.keys(expected);
+		const actualObject = actual as Record<string, unknown>;
+
+		return expectedKeys.length === Object.keys(actualObject).length
+			&& expectedKeys.every(x => Object.hasOwn(actualObject, x) && jsonEquals((expected as Record<string, unknown>)[x], actualObject[x]));
+	}
+
+	return expected === actual;
 }
 
 /**
@@ -126,14 +194,26 @@ export function createInputTemplate(mockedMethodNames: readonly string[], eol = 
 export interface PreviewLens {
 	readonly title: string;
 	readonly tooltip: string;
-	readonly action: 'choose' | 'open' | 'create';
+	readonly action: 'choose' | 'open' | 'create' | 'saveExpected' | 'compareExpected' | 'openExpected';
+}
+
+/**
+ * What's known about the output expected from the preview's input file, for its lenses: whether the latest run has an
+ * output (to compare, or to save as the expected one), whether there's an expected file, and if there's both, how they
+ * compare.
+ */
+export interface ExpectedLensState {
+	readonly hasOutput: boolean;
+	readonly hasExpected: boolean;
+	readonly comparison?: ExpectedComparison;
 }
 
 /**
  * Gets the code lenses for a preview that's running against the given input file, out of the given number of input
- * files that the transformer has: switching to another of them (or opening the only one), and creating a new one.
+ * files that the transformer has: switching to another of them (or opening the only one), creating a new one, and
+ * saving or comparing with the output expected from it.
  */
-export function getPreviewLenses(inputName: string | undefined, inputCount: number): PreviewLens[] {
+export function getPreviewLenses(inputName: string | undefined, inputCount: number, expected?: ExpectedLensState): PreviewLens[] {
 	if (inputName === undefined) {
 		return [];
 	}
@@ -142,7 +222,38 @@ export function getPreviewLenses(inputName: string | undefined, inputCount: numb
 		? { title: `$(list-selection) Input: ${inputName} $(chevron-down)`, tooltip: `Choose another of this transformer's ${inputCount} input files`, action: 'choose' }
 		: { title: `$(go-to-file) Input: ${inputName}`, tooltip: 'Open the input file', action: 'open' };
 
-	return [input, { title: '$(add) New Input File', tooltip: 'Create another input file for this transformer and preview it', action: 'create' }];
+	return [
+		input,
+		{ title: '$(add) New Input File', tooltip: 'Create another input file for this transformer and preview it', action: 'create' },
+		...getExpectedLenses(expected)
+	];
+}
+
+function getExpectedLenses(expected: ExpectedLensState | undefined): PreviewLens[] {
+	if (!expected) {
+		return [];
+	}
+
+	if (!expected.hasExpected) {
+		return expected.hasOutput
+			? [{ title: '$(save) Save as Expected', tooltip: 'Save this output as the one expected from this input file, to be told when it changes', action: 'saveExpected' }]
+			: [];
+	}
+
+	switch (expected.hasOutput ? expected.comparison : undefined) {
+		case undefined:
+			// The expected output is only compared with a successful run.
+			return [{ title: '$(file) Expected Output', tooltip: 'Open the output expected from this input file', action: 'openExpected' }];
+		case 'matches':
+			return [{ title: '$(pass) Matches Expected', tooltip: 'The output is the one expected from this input file. Open the expected output', action: 'openExpected' }];
+		case 'differs':
+			return [
+				{ title: '$(diff) Differs from Expected', tooltip: 'Compare the output with the one expected from this input file', action: 'compareExpected' },
+				{ title: '$(save) Update Expected', tooltip: 'Replace the expected output with this one', action: 'saveExpected' }
+			];
+		case 'invalid':
+			return [{ title: '$(warning) Expected Output Isn\'t Valid JSON', tooltip: 'Open the expected output to fix it', action: 'openExpected' }];
+	}
 }
 
 /** What the preview document shows, besides a transform result. */
@@ -162,6 +273,8 @@ export interface PreviewContent {
 	lastOutput?: string;
 	/** Whether the preview shows code lenses, which get a blank line below them to stand out. */
 	hasLenses?: boolean;
+	/** How the output of a successful run compares with the expected output file, and that file's path. */
+	expected?: { comparison: ExpectedComparison; path: string };
 }
 
 /**
@@ -203,6 +316,10 @@ export function renderPreview(content: PreviewContent, eol = '\n'): string {
 			break;
 		case 'result':
 			output = describeResult(state.result, comments);
+
+			if (state.result.outcome === 'success' && content.expected) {
+				comments.push(describeExpected(content.expected.comparison, content.expected.path));
+			}
 			break;
 	}
 
@@ -247,6 +364,17 @@ function describeResult(result: TransformResult, comments: string[]): string | u
 	}
 
 	return result.outcome === 'success' ? result.output ?? 'null' : undefined;
+}
+
+function describeExpected(comparison: ExpectedComparison, path: string): string {
+	switch (comparison) {
+		case 'matches':
+			return `Matches the expected output in ${path}.`;
+		case 'differs':
+			return `Differs from the expected output in ${path}. Use "Differs from Expected" above to compare them.`;
+		case 'invalid':
+			return `The expected output in ${path} isn't valid JSON, so it can't be compared.`;
+	}
 }
 
 function formatError(error: TransformError | undefined): string {

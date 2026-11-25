@@ -116,6 +116,24 @@
         "title": "New Preview Input File",
         "category": "Jolt",
         "icon": "$(add)"
+      },
+      {
+        "command": "jolt.saveExpectedOutput",
+        "title": "Save Preview Output as Expected",
+        "category": "Jolt",
+        "icon": "$(save)"
+      },
+      {
+        "command": "jolt.compareWithExpectedOutput",
+        "title": "Compare Preview Output with Expected",
+        "category": "Jolt",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "jolt.openExpectedOutput",
+        "title": "Open Expected Preview Output",
+        "category": "Jolt",
+        "icon": "$(file)"
       }
     ],
     "menus": {
@@ -151,6 +169,18 @@
         },
         {
           "command": "jolt.newPreviewInput",
+          "when": "editorLangId == jolt || resourceScheme == jolt-preview"
+        },
+        {
+          "command": "jolt.saveExpectedOutput",
+          "when": "editorLangId == jolt || resourceScheme == jolt-preview"
+        },
+        {
+          "command": "jolt.compareWithExpectedOutput",
+          "when": "editorLangId == jolt || resourceScheme == jolt-preview"
+        },
+        {
+          "command": "jolt.openExpectedOutput",
           "when": "editorLangId == jolt || resourceScheme == jolt-preview"
         }
       ]
@@ -190,6 +220,11 @@
           "type": "boolean",
           "default": false,
           "description": "Don't report the use of unsafe library methods (such as #eval) when the host application explicitly enables them."
+        },
+        "jolt.preview.reportMissingPaths": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Point out the JSON Paths of a transformer that none of its preview input files have a value at, as information in the Problems panel. Paths that can rightly select nothing, such as those with a wildcard or filter, or in an expression with `#exists`, `#isMissing`, `??` or `?->`, aren't checked."
         }
       }
     },

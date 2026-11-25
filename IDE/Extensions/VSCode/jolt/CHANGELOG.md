@@ -8,6 +8,8 @@ All notable changes to the Jolt Language extension will be documented in this fi
 - Hover, Go to Definition, and semantic highlighting recognize piped methods written without their `#` (e.g. `->toUpperCase()`)
 - Preview mocks can return a value for particular arguments, with a `cases` list of `args` and the value that each `returns`, falling back to the mock's own `returns`. A call that no case matches reports its arguments, ready to copy into a new case
 - **Jolt: Validate All Transformers** lists the problems in every transformer in the workspace, including those that aren't open, and keeps them up to date as they change. The `jolt.validation.allTransformers` setting does this without the command
+- The preview's output can be saved as the one expected from its input file (`.jolt/<transformer>/<name>.expected.json`), after which the preview says whether each run matches it, compared as JSON, and can show the differences side by side
+- JSON Paths are completed with the properties found in the transformer's input files, hovering over a path shows its value in each of them, and a path that none of them have a value at is pointed out (which the `jolt.preview.reportMissingPaths` setting turns off)
 
 ### 2.0.0
 

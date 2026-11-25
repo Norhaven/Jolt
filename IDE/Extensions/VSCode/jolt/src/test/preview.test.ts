@@ -1,7 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
+	compareWithExpected,
 	createInputTemplate,
+	getExpectedFileName,
 	getCalledMethodNames,
 	getInputName,
 	getPreviewLenses,
@@ -131,4 +133,47 @@ test('without an input file or a running server, the preview says why', () => {
 	assert.match(renderPreview({ state: { kind: 'noInput' } }), /Choose Preview Input/);
 	assert.match(renderPreview({ state: { kind: 'validationDisabled' } }), /jolt\.validation\.enabled/);
 	assert.match(renderPreview({ state: { kind: 'serverFailed', message: 'No .NET.' } }), /isn't running: No \.NET\./);
+});
+
+test('an input file\'s expected output is kept beside it', () => {
+	assert.equal(getExpectedFileName('multi-item-order.input.json'), 'multi-item-order.expected.json');
+	assert.equal(getExpectedFileName('methods.json'), undefined);
+});
+
+test('the output is compared with the expected one as JSON', () => {
+	assert.equal(compareWithExpected('{ "a": 1, "b": [true, null] }', '{\n  "b": [true, null],\n  "a": 1.0\n}'), 'matches');
+	assert.equal(compareWithExpected('{ "a": 1 }', '{ "a": 2 }'), 'differs');
+	assert.equal(compareWithExpected('{ "a": 1 }', '{ "a": 1, "b": 2 }'), 'differs');
+	assert.equal(compareWithExpected('[1, 2]', '[2, 1]'), 'differs');
+	assert.equal(compareWithExpected('{ "a": [] }', '{ "a": {} }'), 'differs');
+	assert.equal(compareWithExpected('"1"', '1'), 'differs');
+	assert.equal(compareWithExpected('null', 'null'), 'matches');
+	assert.equal(compareWithExpected('{ "a": ', '{}'), 'invalid');
+	assert.equal(compareWithExpected('', '{}'), 'invalid');
+});
+
+test('the preview\'s lenses save, compare with, or open the expected output', () => {
+	const actions = (hasOutput: boolean, hasExpected: boolean, comparison?: 'matches' | 'differs' | 'invalid') =>
+		getPreviewLenses('only', 1, { hasOutput, hasExpected, comparison }).slice(2).map(x => x.action);
+
+	assert.deepEqual(actions(true, false), ['saveExpected']);
+	assert.deepEqual(actions(false, false), []);
+	assert.deepEqual(actions(true, true, 'matches'), ['openExpected']);
+	assert.deepEqual(actions(true, true, 'differs'), ['compareExpected', 'saveExpected']);
+	assert.deepEqual(actions(true, true, 'invalid'), ['openExpected']);
+	// Without a successful run, there's nothing to compare, but the expected output can still be opened.
+	assert.deepEqual(actions(false, true), ['openExpected']);
+	assert.match(getPreviewLenses('only', 1, { hasOutput: true, hasExpected: true, comparison: 'differs' })[2].title, /Differs from Expected/);
+});
+
+test('the preview says how a successful run\'s output compares with the expected one', () => {
+	const render = (comparison: 'matches' | 'differs' | 'invalid', outcome: 'success' | 'error' = 'success') => renderPreview({
+		state: { kind: 'result', result: { outcome, output: '{}', error: { message: 'Boom' } } },
+		expected: { comparison, path: '.jolt/a/x.expected.json' }
+	});
+
+	assert.match(render('matches'), /\/\/ Matches the expected output in \.jolt\/a\/x\.expected\.json\./);
+	assert.match(render('differs'), /\/\/ Differs from the expected output/);
+	assert.match(render('invalid'), /isn't valid JSON/);
+	assert.doesNotMatch(render('matches', 'error'), /expected output/);
 });

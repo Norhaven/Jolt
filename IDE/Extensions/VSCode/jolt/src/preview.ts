@@ -2,8 +2,13 @@ import { parse } from 'jsonc-parser';
 import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
 import {
+	compareWithExpected,
 	createInputTemplate,
+	ExpectedComparison,
+	ExpectedLensState,
+	expectedSuffix,
 	getCalledMethodNames,
+	getExpectedFileName,
 	getInputName,
 	getPreviewLenses,
 	getTransformerPrefix,
@@ -23,6 +28,12 @@ export const openPreviewCommand = 'jolt.openPreview';
 export const choosePreviewInputCommand = 'jolt.choosePreviewInput';
 export const openPreviewInputCommand = 'jolt.openPreviewInput';
 export const newPreviewInputCommand = 'jolt.newPreviewInput';
+export const saveExpectedOutputCommand = 'jolt.saveExpectedOutput';
+export const compareWithExpectedOutputCommand = 'jolt.compareWithExpectedOutput';
+export const openExpectedOutputCommand = 'jolt.openExpectedOutput';
+
+/** The scheme of the documents holding just a preview's output, which is compared with the expected output. */
+const outputScheme = 'jolt-preview-output';
 
 /** The workspace state holding the input file last chosen for each transformer, by the transformer's URI. */
 const chosenInputsKey = 'jolt.preview.chosenInputs';
@@ -37,6 +48,12 @@ interface PreviewSession {
 	content: string;
 	/** The output of the last successful run with the current input file. */
 	lastOutput?: string;
+	/** What the preview last showed, which is shown again when the expected output changes. */
+	state?: PreviewState;
+	/** The text of the current input file's expected output, or undefined when it has none. */
+	expectedText?: string;
+	/** Tells the lenses apart that depend on the expected output, so that they're only refreshed when they change. */
+	expectedLensKey?: string;
 	timer?: ReturnType<typeof setTimeout>;
 	run?: vscode.CancellationTokenSource;
 }
@@ -51,6 +68,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	private readonly sessions = new Map<string, PreviewSession>();
 	private readonly changed = new vscode.EventEmitter<vscode.Uri>();
 	private readonly lensesChanged = new vscode.EventEmitter<void>();
+	private readonly outputChanged = new vscode.EventEmitter<vscode.Uri>();
 	/** The revision of each input file that the language server was last sent, by the input file's URI. */
 	private readonly sentRevisions = new Map<string, string>();
 	/** Tells documents apart when one is closed and opened again, which starts its version over. */
@@ -67,15 +85,31 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		private readonly methods: CustomMethodsService) {
 
 		const watcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/*${inputSuffix}`);
+		const expectedWatcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/*${expectedSuffix}`);
 
 		this.disposables.push(
+			this.outputChanged,
 			vscode.workspace.registerTextDocumentContentProvider(previewScheme, this),
+			vscode.workspace.registerTextDocumentContentProvider(outputScheme, {
+				onDidChange: this.outputChanged.event,
+				provideTextDocumentContent: uri => this.findSession(uri)?.lastOutput ?? ''
+			}),
 			vscode.languages.registerCodeLensProvider({ scheme: previewScheme }, this),
 			vscode.commands.registerCommand(openPreviewCommand, (uri?: vscode.Uri) => this.openPreview(uri)),
 			vscode.commands.registerCommand(choosePreviewInputCommand, (uri?: vscode.Uri) => this.chooseInput(uri)),
 			vscode.commands.registerCommand(openPreviewInputCommand, (uri?: vscode.Uri) => this.openInput(uri)),
 			vscode.commands.registerCommand(newPreviewInputCommand, (uri?: vscode.Uri) => this.newInput(uri)),
-			vscode.workspace.onDidChangeTextDocument(e => this.scheduleFor(e.document.uri)),
+			vscode.commands.registerCommand(saveExpectedOutputCommand, (uri?: vscode.Uri) => this.saveExpected(uri)),
+			vscode.commands.registerCommand(compareWithExpectedOutputCommand, (uri?: vscode.Uri) => this.compareWithExpected(uri)),
+			vscode.commands.registerCommand(openExpectedOutputCommand, (uri?: vscode.Uri) => this.openExpected(uri)),
+			vscode.workspace.onDidChangeTextDocument(e => {
+				this.scheduleFor(e.document.uri);
+				this.expectedChanged(e.document.uri);
+			}),
+			expectedWatcher,
+			expectedWatcher.onDidChange(uri => this.expectedChanged(uri)),
+			expectedWatcher.onDidCreate(uri => this.expectedChanged(uri)),
+			expectedWatcher.onDidDelete(uri => this.expectedChanged(uri)),
 			vscode.workspace.onDidCloseTextDocument(document => this.closeSession(document.uri)),
 			vscode.workspace.onDidRenameFiles(e => void this.moveInputs(e.files)),
 			watcher,
@@ -105,10 +139,17 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		}
 
 		const inputs = await listInputs(session.transformerUri);
-		const commands = { choose: choosePreviewInputCommand, open: openPreviewInputCommand, create: newPreviewInputCommand };
+		const commands = {
+			choose: choosePreviewInputCommand,
+			open: openPreviewInputCommand,
+			create: newPreviewInputCommand,
+			saveExpected: saveExpectedOutputCommand,
+			compareExpected: compareWithExpectedOutputCommand,
+			openExpected: openExpectedOutputCommand
+		};
 		const top = new vscode.Range(previewLensLine, 0, previewLensLine, 0);
 
-		return getPreviewLenses(getInputName(basename(session.inputUri)), inputs.length).map(x =>
+		return getPreviewLenses(getInputName(basename(session.inputUri)), inputs.length, getExpectedLensState(session)).map(x =>
 			new vscode.CodeLens(top, { title: x.title, tooltip: x.tooltip, command: commands[x.action], arguments: [session.previewUri] }));
 	}
 
@@ -289,6 +330,8 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	private useInput(session: PreviewSession, inputUri: vscode.Uri | undefined): void {
 		session.inputUri = inputUri;
 		session.lastOutput = undefined;
+		// The run loads the new input file's expected output before it shows its output.
+		session.expectedText = undefined;
 
 		this.rememberInput(session);
 		this.render(session, inputUri ? { kind: 'running' } : { kind: 'noInput' });
@@ -451,6 +494,13 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 
 			if (result.outcome === 'success') {
 				session.lastOutput = result.output ?? 'null';
+				session.expectedText = await readExpected(session.inputUri);
+
+				if (cancellation.token.isCancellationRequested) {
+					return;
+				}
+
+				this.outputChanged.fire(getOutputUri(session.transformerUri, session.inputUri));
 			}
 
 			this.render(session, { kind: 'result', result });
@@ -467,17 +517,147 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	}
 
 	private render(session: PreviewSession, state: PreviewState): void {
+		session.state = state;
+
+		const comparison = getComparison(session);
+		const expectedUri = session.inputUri && getExpectedUri(session.inputUri);
 		const content = renderPreview({
 			inputPath: session.inputUri && vscode.workspace.asRelativePath(session.inputUri),
 			state,
 			lastOutput: session.lastOutput,
 			// The lenses are shown exactly when there's an input file (see provideCodeLenses).
-			hasLenses: session.inputUri !== undefined
+			hasLenses: session.inputUri !== undefined,
+			expected: comparison && expectedUri && { comparison, path: vscode.workspace.asRelativePath(expectedUri) }
 		});
 
 		if (content !== session.content) {
 			session.content = content;
 			this.changed.fire(session.previewUri);
+		}
+
+		const lensKey = JSON.stringify(getExpectedLensState(session));
+
+		if (lensKey !== session.expectedLensKey) {
+			session.expectedLensKey = lensKey;
+			this.lensesChanged.fire();
+		}
+	}
+
+	/**
+	 * Gets the input file that a transformer's preview runs against: the open preview's, or else the one last chosen
+	 * for it. Path completion and hover show its values first.
+	 */
+	async getCurrentInput(transformerUri: vscode.Uri): Promise<vscode.Uri | undefined> {
+		return this.sessions.get(getPreviewUri(transformerUri).toString())?.inputUri ?? await this.getChosenInput(transformerUri);
+	}
+
+	/**
+	 * Finds the open preview of the transformer that a preview, output, or transformer document belongs to, or else
+	 * the active one's.
+	 */
+	private findSession(uri: vscode.Uri | undefined): PreviewSession | undefined {
+		const candidate = uri?.scheme === outputScheme ? getTransformerUriOf(uri) : this.getTransformerUri(uri);
+
+		return candidate && this.sessions.get(getPreviewUri(candidate).toString());
+	}
+
+	/**
+	 * Gets the preview that a command about its expected output applies to, telling the user when it can't be used.
+	 */
+	private findSessionWithOutput(uri: vscode.Uri | undefined): (PreviewSession & { inputUri: vscode.Uri; lastOutput: string }) | undefined {
+		const session = this.findSession(uri);
+
+		if (!session?.inputUri) {
+			void vscode.window.showErrorMessage('Open the preview of a Jolt transformer, with an input file, to use its expected output.');
+			return undefined;
+		}
+
+		if (session.state?.kind !== 'result' || session.state.result.outcome !== 'success' || session.lastOutput === undefined) {
+			void vscode.window.showErrorMessage('The preview has no output to compare with the expected one, since the transformer didn\'t run successfully.');
+			return undefined;
+		}
+
+		return session as PreviewSession & { inputUri: vscode.Uri; lastOutput: string };
+	}
+
+	private async saveExpected(uri?: vscode.Uri): Promise<void> {
+		const session = this.findSessionWithOutput(uri);
+
+		if (!session) {
+			return;
+		}
+
+		const expectedUri = getExpectedUri(session.inputUri);
+		const open = vscode.workspace.textDocuments.find(x => x.uri.toString() === expectedUri.toString());
+
+		if (open?.isDirty) {
+			void vscode.window.showErrorMessage(`${basename(expectedUri)} has unsaved changes. Save or revert them before replacing it with the output.`);
+			return;
+		}
+
+		const text = session.lastOutput.endsWith('\n') ? session.lastOutput : session.lastOutput + '\n';
+
+		await vscode.workspace.fs.writeFile(expectedUri, new TextEncoder().encode(text));
+		// The watcher sees the change too, but the preview shows it straight away.
+		session.expectedText = text;
+
+		if (session.state) {
+			this.render(session, session.state);
+		}
+	}
+
+	private async compareWithExpected(uri?: vscode.Uri): Promise<void> {
+		const session = this.findSessionWithOutput(uri);
+
+		if (!session) {
+			return;
+		}
+
+		const expectedUri = getExpectedUri(session.inputUri);
+
+		if (session.expectedText === undefined) {
+			void vscode.window.showErrorMessage(`${getInputName(basename(session.inputUri))} has no expected output yet. Use "Save as Expected" to save the current output as the expected one.`);
+			return;
+		}
+
+		await vscode.commands.executeCommand(
+			'vscode.diff',
+			expectedUri,
+			getOutputUri(session.transformerUri, session.inputUri),
+			`${getInputName(basename(session.inputUri))}: Expected ↔ Output`,
+			{ preview: true });
+	}
+
+	private async openExpected(uri?: vscode.Uri): Promise<void> {
+		const session = this.findSession(uri);
+		const expectedUri = session?.inputUri && getExpectedUri(session.inputUri);
+
+		if (!expectedUri || !await exists(expectedUri)) {
+			void vscode.window.showErrorMessage('The preview\'s input file has no expected output yet. Use "Save as Expected" to save the current output as the expected one.');
+			return;
+		}
+
+		await vscode.window.showTextDocument(expectedUri, { preview: false });
+	}
+
+	/**
+	 * Compares the previews again whose input file's expected output has changed (on disk, or in an editor).
+	 */
+	private expectedChanged(uri: vscode.Uri): void {
+		if (!basename(uri).toLowerCase().endsWith(expectedSuffix)) {
+			return;
+		}
+
+		for (const session of this.sessions.values()) {
+			if (session.inputUri && getExpectedUri(session.inputUri).toString() === uri.toString()) {
+				void readExpected(session.inputUri).then(text => {
+					// Another input file may have been chosen meanwhile.
+					if (session.inputUri && getExpectedUri(session.inputUri).toString() === uri.toString() && session.state) {
+						session.expectedText = text;
+						this.render(session, session.state);
+					}
+				});
+			}
 		}
 	}
 
@@ -585,6 +765,59 @@ export function getPreviewUri(transformerUri: vscode.Uri): vscode.Uri {
 	});
 }
 
+/**
+ * Gets the URI of the document holding just the output of a transformer's preview, which is compared with the
+ * expected output, e.g. multi-item-order.output.json beside the input file, with the transformer's URI as its query.
+ */
+function getOutputUri(transformerUri: vscode.Uri, inputUri: vscode.Uri): vscode.Uri {
+	return vscode.Uri.from({
+		scheme: outputScheme,
+		path: vscode.Uri.joinPath(inputUri, '..', `${getInputName(basename(inputUri)) ?? basename(inputUri)}.output.json`).path,
+		query: transformerUri.toString()
+	});
+}
+
+/**
+ * Gets the file of the output expected from an input file, e.g. .jolt/orders/multi-item-order.expected.json.
+ */
+export function getExpectedUri(inputUri: vscode.Uri): vscode.Uri {
+	return vscode.Uri.joinPath(inputUri, '..', getExpectedFileName(basename(inputUri)) ?? basename(inputUri) + expectedSuffix);
+}
+
+/**
+ * Reads the output expected from an input file, including any unsaved changes to it, or undefined when it has none.
+ */
+async function readExpected(inputUri: vscode.Uri): Promise<string | undefined> {
+	const uri = getExpectedUri(inputUri);
+
+	try {
+		const bytes = await vscode.workspace.fs.readFile(uri);
+		const open = vscode.workspace.textDocuments.find(x => x.uri.toString() === uri.toString());
+
+		return open ? open.getText() : new TextDecoder().decode(bytes);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Compares the output of a preview's latest run with the expected output, if it ran successfully and there is one.
+ */
+function getComparison(session: PreviewSession): ExpectedComparison | undefined {
+	return hasOutput(session) && session.expectedText !== undefined && session.lastOutput !== undefined
+		? compareWithExpected(session.expectedText, session.lastOutput)
+		: undefined;
+}
+
+function getExpectedLensState(session: PreviewSession): ExpectedLensState {
+	return { hasOutput: hasOutput(session), hasExpected: session.expectedText !== undefined, comparison: getComparison(session) };
+}
+
+/** Whether the latest run of a preview succeeded, so that its output can be compared or saved as the expected one. */
+function hasOutput(session: PreviewSession): boolean {
+	return session.state?.kind === 'result' && session.state.result.outcome === 'success';
+}
+
 function getTransformerUriOf(previewUri: vscode.Uri): vscode.Uri | undefined {
 	try {
 		return previewUri.query ? vscode.Uri.parse(previewUri.query, true) : undefined;
@@ -602,7 +835,7 @@ function getInputsFolder(transformerUri: vscode.Uri): vscode.Uri {
 	return vscode.Uri.joinPath(transformerUri, '..', inputsRootFolder, prefix);
 }
 
-async function listInputs(transformerUri: vscode.Uri): Promise<vscode.Uri[]> {
+export async function listInputs(transformerUri: vscode.Uri): Promise<vscode.Uri[]> {
 	const folder = getInputsFolder(transformerUri);
 
 	try {

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { JoltCodeActionProvider } from './codeActions';
 import { CustomMethodsService } from './customMethodsService';
+import { InputPathsController } from './inputPaths';
 import { getExpressionContext, getStringLocation } from './language/context';
 import { getFormattingEdits, OffsetRange } from './language/formatting';
 import { getMethodReferenceAt } from './language/hover';
@@ -33,6 +34,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const selector: vscode.DocumentSelector = { language: 'jolt' };
 	const formatter = new JoltFormattingProvider();
 	const semanticTokens = new JoltSemanticTokensProvider(methods);
+	const preview = new PreviewController(context, server, methods);
 
 	languageServer = server;
 
@@ -40,7 +42,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		methods,
 		server,
 		new JoltStatus(server, methods),
-		new PreviewController(context, server, methods),
+		preview,
+		new InputPathsController(preview),
 		// Created before the server starts, so that it sees the server start and can validate the workspace then.
 		new WorkspaceValidator(server, methods),
 		vscode.commands.registerCommand(restartCommand, () => server.restart()),

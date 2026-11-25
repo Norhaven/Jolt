@@ -136,6 +136,19 @@ New input files include a mock to fill in for each custom method that the transf
 
 The preview runs transformers with the language server, so it needs validation to be turned on. If it's off when you open a preview, you'll be asked whether to turn it on. Transformers that take longer than 10 seconds to run are reported as timed out, and Jolt test files (with a `testGroups` array) can't be previewed.
 
+#### Expected Outputs
+
+Once the output for an input file looks right, click **Save as Expected** above the preview to keep it beside the input file, e.g. `.jolt/orders/multi-item-order.expected.json` for `multi-item-order.input.json`. From then on, the preview compares each run's output with it and says whether it **Matches Expected** or **Differs from Expected**. Click the latter to see the differences side by side, or **Update Expected** when the new output is the right one. Outputs are compared as JSON, so formatting and the order of properties don't matter, and numbers match by value. The expected file is an ordinary JSON file, so you can also write or edit it yourself, and the preview compares again as you do.
+
+#### Paths From Input Files
+
+A transformer's input files also help you write its JSON Paths:
+* **Completion:** after a `.` in a path, such as `$.order.`, the properties found at that path in any of the transformer's input files are offered, in the order they're in. A name that can't follow a dot, such as `first-name`, is written in brackets (`$['first-name']`).
+* **Hover:** hovering over a path shows its value in each input file, starting with the one that the preview is using. Hovering over part of a path, such as `order` in `$.order.country`, shows the value up to that part.
+* **Missing paths:** a path that none of the input files have a value at is pointed out as information in the Problems panel, which usually means a misspelled name, or input files that don't cover that part of the transformer. Paths that can rightly select nothing aren't checked: those with a wildcard or filter, and those in an expression with `#exists`, `#isMissing`, `??` or `?->`. Turn this off with the `jolt.preview.reportMissingPaths` setting.
+
+Paths are looked up the way that Jolt does: a `#foreach` source is looked for in the elements of the enclosing loops first, and any other path starts from the source document. Paths with a filter, slice, union, or recursive descent (`..`) aren't worked out, and neither are paths within a loop over something other than a path, such as a variable.
+
 ### Language Status
 
 The language status area of the status bar (the `{ }` next to "Jolt") shows whether validation is running, starting, turned off, or has failed (and why), along with the `methods.json` files that apply to the current transformer, which you can open from there. It also shows the version of Jolt that this extension's completions, hover and validation are based on.
@@ -149,6 +162,9 @@ The following commands are available from the Command Palette:
 * **Jolt: Choose Preview Input**: switches the preview to another of the transformer's input files. Also available as a button in the preview's title bar.
 * **Jolt: Open Preview Input File**: opens the input file that the preview is using. Also available as a button in the preview's title bar.
 * **Jolt: New Preview Input File**: creates a new input file for the transformer, with a mock to fill in for each custom method that it calls (in a trusted workspace).
+* **Jolt: Save Preview Output as Expected**: saves the preview's output as the one expected from its input file, which later runs are compared with. Also available as a code lens above the preview.
+* **Jolt: Compare Preview Output with Expected**: shows the differences between the preview's output and the expected one.
+* **Jolt: Open Expected Preview Output**: opens the output expected from the preview's input file.
 * **Jolt: Validate All Transformers**: validates every transformer in the workspace, including those that aren't open, and keeps their problems up to date afterwards.
 * **Jolt: Restart Language Server**: stops and restarts validation, e.g. after installing .NET.
 * **Jolt: Show Language Server Output**: shows the language server's log, which is kept across restarts.
@@ -170,6 +186,7 @@ It also contributes the following settings:
 * `jolt.validation.enabled`: validate transformers as you edit them. Defaults to true.
 * `jolt.validation.allTransformers`: validate every transformer in the workspace, including those that aren't open, as **Jolt: Validate All Transformers** does. Defaults to false.
 * `jolt.validation.allowUnsafeMethods`: don't report the use of unsafe library methods, for when your application enables them. Defaults to false.
+* `jolt.preview.reportMissingPaths`: point out the paths that none of a transformer's input files have a value at. Defaults to true.
 
 ### Customizing Colors
 
