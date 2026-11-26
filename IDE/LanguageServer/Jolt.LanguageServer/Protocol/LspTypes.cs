@@ -26,6 +26,28 @@ namespace Jolt.LanguageServer.Protocol
         public ServerCapabilities Capabilities { get; set; } = new ServerCapabilities();
 
         public ServerInfo ServerInfo { get; set; } = new ServerInfo();
+
+        /// <summary>
+        /// The Jolt library that the server validates and runs transformers with.
+        /// </summary>
+        public JoltLibraryInfo? JoltLibrary { get; set; }
+    }
+
+    internal sealed class JoltLibraryInfo
+    {
+        public string? Version { get; set; }
+
+        public string? Path { get; set; }
+
+        /// <summary>
+        /// Whether it's the library that the server is published with, rather than one given with --jolt-library.
+        /// </summary>
+        public bool IsIncluded { get; set; }
+
+        /// <summary>
+        /// Why the library given with --jolt-library isn't used, when it isn't.
+        /// </summary>
+        public string? FallbackReason { get; set; }
     }
 
     internal sealed class ServerCapabilities

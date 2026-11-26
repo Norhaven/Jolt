@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
 import { libraryVersion } from './language/library';
-import { LanguageServerController, ServerStatus } from './languageServer';
+import { LanguageServerController, libraryPathSetting, ServerStatus } from './languageServer';
+import { JoltLibraryVersions, useIncludedLibraryCommand, useProjectVersionCommand } from './libraryVersion';
+import { hasMajorVersion } from './language/libraryVersion';
 
 export const restartCommand = 'jolt.restartLanguageServer';
 export const showOutputCommand = 'jolt.showLanguageServerOutput';
@@ -17,20 +19,18 @@ export class JoltStatus implements vscode.Disposable {
 	private readonly disposables: vscode.Disposable[] = [this.validation, this.methodsFiles, this.version];
 	private methodsFilesUpdate = 0;
 
-	constructor(server: LanguageServerController, private readonly methods: CustomMethodsService) {
+	constructor(server: LanguageServerController, private readonly methods: CustomMethodsService, private readonly versions: JoltLibraryVersions) {
 		this.validation.name = 'Jolt Validation';
 		this.methodsFiles.name = 'Jolt Custom Methods';
 		this.version.name = 'Jolt Version';
 
-		// Transformers written for another version may use methods that this version doesn't have, or vice versa.
-		this.version.text = `Jolt ${libraryVersion}`;
-		this.version.detail = 'The Jolt version used for completions, hover, and validation';
-
+		this.showVersion();
 		this.showValidation(server.status);
 		void this.updateMethodsFiles();
 
 		this.disposables.push(
 			server.onDidChangeStatus(x => this.showValidation(x)),
+			versions.onDidChange(() => this.showVersion()),
 			// Also raised when the workspace becomes trusted.
 			methods.onDidChange(() => void this.updateMethodsFiles()),
 			vscode.window.onDidChangeActiveTextEditor(() => void this.updateMethodsFiles()));
@@ -54,7 +54,7 @@ export class JoltStatus implements vscode.Disposable {
 				break;
 			case 'running':
 				item.text = 'Jolt validation';
-				item.detail = `Validating with the Jolt ${libraryVersion} language server`;
+				item.detail = `Validating with Jolt ${this.versions.state.validationVersion}`;
 				item.command = { title: 'Restart', command: restartCommand };
 				break;
 			case 'disabled':
@@ -67,6 +67,46 @@ export class JoltStatus implements vscode.Disposable {
 				item.detail = status.message;
 				item.command = { title: 'Show Output', command: showOutputCommand };
 				break;
+		}
+	}
+
+	/**
+	 * Shows the Jolt version that transformers are validated with, and points out when the workspace's projects use
+	 * another one, since transformers written for another version may use methods that this one doesn't have.
+	 */
+	private showVersion(): void {
+		const item = this.version;
+		const state = this.versions.state;
+		const library = state.library;
+		const usesOther = library !== undefined && !library.isIncluded;
+
+		item.text = `Jolt ${state.validationVersion}`;
+		item.severity = vscode.LanguageStatusSeverity.Information;
+		item.command = undefined;
+
+		const basis = usesOther
+			? `Validating and previewing with ${library.path}. Completions and hover are based on the included Jolt ${libraryVersion}.`
+			: 'The Jolt version used for completions, hover, validation, and the preview';
+
+		if (library?.fallbackReason) {
+			item.severity = vscode.LanguageStatusSeverity.Warning;
+			item.detail = library.fallbackReason;
+			item.command = { title: 'Settings', command: 'workbench.action.openSettings', arguments: [libraryPathSetting] };
+		} else if (state.mismatched.length > 0) {
+			const single = state.mismatched.length === 1 ? state.mismatched[0] : undefined;
+
+			item.severity = vscode.LanguageStatusSeverity.Warning;
+			item.text = `Jolt ${state.validationVersion} (projects use ${state.mismatched.join(', ')})`;
+			item.detail = `Your projects use another Jolt version, so validation may differ from your application. ${basis}`;
+			item.command = single !== undefined && hasMajorVersion(single, JoltLibraryVersions.includedMajor)
+				? { title: `Use ${single}`, tooltip: `Validate and preview with Jolt ${single} from the NuGet package cache`, command: useProjectVersionCommand, arguments: [single] }
+				: { title: 'Show Project', command: 'vscode.open', arguments: [state.references.find(x => x.version === state.mismatched[0])?.uri] };
+		} else {
+			item.detail = basis;
+
+			if (usesOther) {
+				item.command = { title: 'Use Included', tooltip: `Validate and preview with the included Jolt ${libraryVersion}`, command: useIncludedLibraryCommand };
+			}
 		}
 	}
 

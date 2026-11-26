@@ -35,6 +35,37 @@ test('transformers are read, with invalid entries reported and duplicates remove
 	assert.equal(parse({ transformers: 'address' }).problems.length, 1);
 });
 
+test('a transformer may be listed with the path of its file', () => {
+	const file = parseMethodsFile(
+		JSON.stringify({ transformers: ['address', { name: 'person', path: 'people/person.jolt.json' }, { name: 'nameless' }, { path: 'x.jolt.json' }, { name: 'bad', path: 5 }] }, null, 2),
+		'methods.json',
+		builtIns,
+		'/p/.jolt/methods.json');
+
+	assert.deepEqual(file.transformers, ['address', 'person', 'nameless', 'bad']);
+	assert.deepEqual(file.transformerEntries.map(x => [x.name, x.file]), [['address', undefined], ['person', 'people/person.jolt.json'], ['nameless', undefined], ['bad', undefined]]);
+	// The entry without a name, and the path that isn't a string, are reported.
+	assert.equal(file.problems.length, 2);
+
+	const person = file.transformerEntries[1].definition!;
+
+	assert.equal(person.path, '/p/.jolt/methods.json');
+	assert.equal(person.end.character - person.start.character, '"person"'.length);
+});
+
+test('the closest methods file\'s entry for a transformer is used', async () => {
+	const { resolver } = createResolver({
+		'/p/a/.jolt/methods.json': JSON.stringify({ transformers: [{ name: 'address', path: 'near.jolt.json' }] }),
+		'/p/.jolt/methods.json': JSON.stringify({ transformers: [{ name: 'address', path: 'far.jolt.json' }, 'person'] })
+	});
+	const entries = await resolver.getTransformerEntries(['/p/a/.jolt/methods.json', '/p/.jolt/methods.json']);
+
+	assert.deepEqual(entries.map(x => [x.name, x.file, x.methodsFile]), [
+		['address', 'near.jolt.json', '/p/a/.jolt/methods.json'],
+		['person', undefined, '/p/.jolt/methods.json']
+	]);
+});
+
 test('the context is unknown when no methods file applies or lists transformers', async () => {
 	const { resolver } = createResolver({ '/p/.jolt/methods.json': JSON.stringify({ methods: [{ name: 'custom' }] }) });
 

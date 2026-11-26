@@ -4,6 +4,7 @@ using Jolt.Json.DotNet;
 using Jolt.LanguageServer.Protocol;
 using Jolt.LanguageServer.Validation;
 using Jolt.Library;
+using Jolt.Parsing;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -36,9 +37,10 @@ namespace Jolt.LanguageServer.Preview
         private static readonly Lazy<MethodReferenceResolver> _standardLibrary =
             new Lazy<MethodReferenceResolver>(() => new MethodReferenceResolver(new MessageProvider(JoltOptions.Default)));
 
-        public static TransformResult Run(string transformerText, PreviewInput input, DocumentContext context, ValidationSettings settings)
+        public static TransformResult Run(string transformerText, PreviewInput input, DocumentContext context, ValidationSettings settings, IReadOnlyList<CalledTransformer>? calledTransformers = null)
         {
             var result = new TransformResult();
+            var called = calledTransformers ?? Array.Empty<CalledTransformer>();
 
             if (input.Error != null || input.Source is null)
             {
@@ -77,9 +79,15 @@ namespace Jolt.LanguageServer.Preview
                 return result;
             }
 
+            var transformers = GetRegistrations(called, input, mocks.Select(x => x.Key), settings, result.Warnings);
+
+            // A called transformer may use custom methods of its own, which also need a mock, as it runs with this input.
+            var customMethods = (context.ExternalMethods ?? Array.Empty<string>())
+                .Concat(called.SelectMany(x => x.Context.ExternalMethods ?? Array.Empty<string>()));
+
             var registrations = mocks
                 .Select(x => MethodRegistration.FromDelegate(x.Key, new Func<object?[], object?>(new MockedMethod(x.Value).Invoke)))
-                .Concat((context.ExternalMethods ?? Array.Empty<string>())
+                .Concat(customMethods
                     .Where(x => !input.Mocks.ContainsKey(x) && !IsStandardLibraryMethod(x))
                     .Distinct(StringComparer.Ordinal)
                     .Select(x => MethodRegistration.FromDelegate(x, new Func<object?[], object?>(new UnmockedMethod(x).Invoke))))
@@ -90,7 +98,7 @@ namespace Jolt.LanguageServer.Preview
 
             try
             {
-                var transformer = JoltJsonTransformer.DefaultWith(transformerText, null, registrations, options);
+                var transformer = CreateTransformer(transformerText, registrations, transformers, options);
                 var output = transformer.Transform(input.Source);
 
                 result.Output = FormatOutput(output);
@@ -105,6 +113,77 @@ namespace Jolt.LanguageServer.Preview
 
             return result;
         }
+
+        /// <summary>
+        /// Gets the registrations of the transformers that #transformWith calls, noting those that can't be run
+        /// properly. The first file found for a name is used, as Jolt calls a transformer by its name alone.
+        /// </summary>
+        private static List<TransformerRegistration> GetRegistrations(IReadOnlyList<CalledTransformer> called, PreviewInput input, IEnumerable<string> mockedMethods, ValidationSettings settings, List<string> warnings)
+        {
+            var registrations = new List<TransformerRegistration>();
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var mocked = mockedMethods.ToArray();
+
+            foreach (var transformer in called)
+            {
+                if (!names.Add(transformer.Name))
+                {
+                    continue;
+                }
+
+                var file = GetFileName(transformer.Uri);
+
+                if (IsTestDocument(transformer.Text))
+                {
+                    warnings.Add($"'{transformer.Name}' is a Jolt test file ({file}), so #transformWith calls to it fail in the preview.");
+
+                    continue;
+                }
+
+                var externalMethods = transformer.Context.ExternalMethods?.Union(mocked, StringComparer.Ordinal).ToArray();
+                var errorCount = DocumentValidator.Validate(transformer.Text, new DocumentContext(externalMethods, transformer.Context.Transformers), settings)
+                    .Count(x => x.Severity == DiagnosticSeverity.Error);
+
+                if (errorCount > 0)
+                {
+                    warnings.Add($"The transformer '{transformer.Name}' ({file}) has {errorCount} {(errorCount == 1 ? "error" : "errors")}, so #transformWith calls to it may fail.");
+                }
+
+                registrations.Add(new TransformerRegistration(transformer.Name, transformer.Text));
+            }
+
+            return registrations;
+        }
+
+        /// <summary>
+        /// Creates a transformer as <see cref="JoltJsonTransformer.DefaultWith(string, object?, IEnumerable{MethodRegistration}?, JoltOptions?)"/>
+        /// does, which doesn't register transformers for #transformWith.
+        /// </summary>
+        private static JoltJsonTransformer CreateTransformer(string transformerText, IEnumerable<MethodRegistration> methods, IEnumerable<TransformerRegistration> transformers, JoltOptions options)
+        {
+            var messageProvider = new MessageProvider(options);
+            var context = new JoltContext(
+                transformerText,
+                new ExpressionParser(),
+                new ExpressionEvaluator(options),
+                new TokenReader(messageProvider),
+                new JsonTokenReader(),
+                new JsonPathQueryPathProvider(),
+                new MethodReferenceResolver(messageProvider),
+                messageProvider,
+                new ErrorHandler(options),
+                null);
+
+            context.RegisterAllMethods(methods);
+            context.RegisterAllTransformers(transformers);
+
+            return new JoltJsonTransformer(context);
+        }
+
+        private static string GetFileName(string uri) =>
+            System.Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
+                ? System.IO.Path.GetFileName(System.Uri.UnescapeDataString(parsed.AbsolutePath))
+                : uri;
 
         private static bool IsStandardLibraryMethod(string name) => _standardLibrary.Value.GetMethod(name)?.IsSystemMethod == true;
 
@@ -201,6 +280,28 @@ namespace Jolt.LanguageServer.Preview
             public object? Invoke(params object?[] arguments) =>
                 throw new MissingMockException($"The custom method '#{_name}' has no mock in this input file, so it can't be called in the preview. Add \"{_name}\": {{ \"returns\": ... }} to the input file's \"mocks\".");
         }
+    }
+
+    /// <summary>
+    /// A transformer that #transformWith calls by name, with the custom methods and transformers available to it.
+    /// </summary>
+    internal sealed class CalledTransformer
+    {
+        public CalledTransformer(string name, string uri, string text, DocumentContext context)
+        {
+            Name = name;
+            Uri = uri;
+            Text = text;
+            Context = context;
+        }
+
+        public string Name { get; }
+
+        public string Uri { get; }
+
+        public string Text { get; }
+
+        public DocumentContext Context { get; }
     }
 
     internal sealed class MissingMockException : Exception

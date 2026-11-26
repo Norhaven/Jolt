@@ -1,7 +1,10 @@
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Diagnostic as ProtocolDiagnostic, LanguageClient, LanguageClientOptions, ServerOptions, State, TransportKind } from 'vscode-languageclient/node';
 import { CustomMethodsService } from './customMethodsService';
+import { CalledTransformer } from './language/calledTransformers';
 import { TransformResult } from './language/preview';
 
 /** Whether the language server is validating transformers, and if not, why. */
@@ -33,6 +36,19 @@ export interface TransformInput {
 
 const enabledSetting = 'jolt.validation.enabled';
 
+/** The setting with another Jolt library for the server to use, such as the version that the application uses. */
+export const libraryPathSetting = 'jolt.library.path';
+
+/** The Jolt library that the language server validates and runs transformers with, as it reports when it starts. */
+export interface JoltLibraryInfo {
+	version?: string;
+	path?: string;
+	/** Whether it's the library included with the extension, rather than the one in the jolt.library.path setting. */
+	isIncluded: boolean;
+	/** Why the library in the jolt.library.path setting isn't used, when it isn't. */
+	fallbackReason?: string;
+}
+
 /** The .NET Install Tool's AcquireErrorConfiguration.DisableErrorPopups. */
 const disableErrorPopups = 1;
 
@@ -46,6 +62,7 @@ export class LanguageServerController implements vscode.Disposable {
 	private currentStatus: ServerStatus = isEnabled() ? { state: 'starting' } : { state: 'disabled' };
 	private readonly statusChanged = new vscode.EventEmitter<ServerStatus>();
 	private readonly clientDisposables: vscode.Disposable[] = [];
+	private currentLibrary: JoltLibraryInfo | undefined;
 
 	/**
 	 * The server's log, which is kept across restarts so that the reason for a failure can still be seen afterwards.
@@ -60,12 +77,20 @@ export class LanguageServerController implements vscode.Disposable {
 		this.disposables.push(vscode.workspace.onDidChangeConfiguration(e => {
 			if (e.affectsConfiguration(enabledSetting)) {
 				void this.update();
+			} else if (e.affectsConfiguration(libraryPathSetting) && isEnabled()) {
+				// The library is chosen when the server starts.
+				void this.restart();
 			}
 		}));
 	}
 
 	get status(): ServerStatus {
 		return this.currentStatus;
+	}
+
+	/** The Jolt library that the running server uses, or undefined when it isn't running. */
+	get library(): JoltLibraryInfo | undefined {
+		return this.currentStatus.state === 'running' ? this.currentLibrary : undefined;
 	}
 
 	/**
@@ -86,9 +111,10 @@ export class LanguageServerController implements vscode.Disposable {
 	}
 
 	/**
-	 * Runs a transformer against a preview input file, or returns undefined when the server isn't running.
+	 * Runs a transformer against a preview input file, along with the transformers that its #transformWith calls name,
+	 * or returns undefined when the server isn't running.
 	 */
-	async transform(transformer: vscode.TextDocument, input: TransformInput, token?: vscode.CancellationToken): Promise<TransformResult | undefined> {
+	async transform(transformer: vscode.TextDocument, input: TransformInput, called: readonly CalledTransformer[], token?: vscode.CancellationToken): Promise<TransformResult | undefined> {
 		const client = this.client;
 
 		if (!client || this.currentStatus.state !== 'running') {
@@ -97,7 +123,14 @@ export class LanguageServerController implements vscode.Disposable {
 
 		return client.sendRequest<TransformResult>(transformRequest, {
 			transformer: { uri: client.code2ProtocolConverter.asUri(transformer.uri), text: transformer.getText() },
-			input: { uri: client.code2ProtocolConverter.asUri(input.uri), revision: input.revision, text: input.text }
+			input: { uri: client.code2ProtocolConverter.asUri(input.uri), revision: input.revision, text: input.text },
+			transformers: called.map(x => ({
+				name: x.name,
+				uri: client.code2ProtocolConverter.asUri(vscode.Uri.parse(x.uri)),
+				text: x.text,
+				methods: x.methods?.map(name => ({ name })),
+				transformers: x.transformers
+			}))
 		}, token);
 	}
 
@@ -132,6 +165,7 @@ export class LanguageServerController implements vscode.Disposable {
 		const client = this.client;
 
 		this.client = undefined;
+		this.currentLibrary = undefined;
 		this.clientDisposables.splice(0).forEach(x => x.dispose());
 
 		if (client) {
@@ -184,7 +218,12 @@ export class LanguageServerController implements vscode.Disposable {
 				throw new Error(`.NET ${dotnetRuntimeVersion} or later could not be found or installed.`);
 			}
 
-			const serverOptions: ServerOptions = { command: dotnetPath, args: [serverPath], transport: TransportKind.stdio };
+			const libraryPath = getLibraryPath();
+			const serverOptions: ServerOptions = {
+				command: dotnetPath,
+				args: [serverPath, ...libraryPath ? ['--jolt-library', libraryPath] : []],
+				transport: TransportKind.stdio
+			};
 			const clientOptions: LanguageClientOptions = {
 				documentSelector: [{ language: 'jolt' }],
 				// Settings changes are sent to the server under "jolt", in the same shape as the initialization options.
@@ -197,6 +236,11 @@ export class LanguageServerController implements vscode.Disposable {
 
 			await client.start();
 			this.client = client;
+			this.currentLibrary = (client.initializeResult as { joltLibrary?: JoltLibraryInfo } | undefined)?.joltLibrary;
+
+			if (this.currentLibrary?.fallbackReason) {
+				void this.offerLibrarySettings(this.currentLibrary.fallbackReason);
+			}
 
 			this.clientDisposables.push(
 				vscode.workspace.onDidOpenTextDocument(document => void this.sendContext(document)),
@@ -247,6 +291,14 @@ export class LanguageServerController implements vscode.Disposable {
 			case disable:
 				await disableValidation();
 				break;
+		}
+	}
+
+	private async offerLibrarySettings(reason: string): Promise<void> {
+		const openSettings = 'Open Settings';
+
+		if (await vscode.window.showWarningMessage(`The Jolt library in the "${libraryPathSetting}" setting isn't used. ${reason}`, openSettings) === openSettings) {
+			await vscode.commands.executeCommand('workbench.action.openSettings', libraryPathSetting);
 		}
 	}
 
@@ -305,6 +357,29 @@ export async function enableValidation(): Promise<void> {
 
 export function isValidationEnabled(): boolean {
 	return isEnabled();
+}
+
+/**
+ * Gets the Jolt library that the jolt.library.path setting gives, as an absolute path, or undefined when it's not set.
+ * It may start with ~ or ${workspaceFolder}, and a relative path is relative to the first workspace folder. It's only
+ * read from the workspace's settings in a trusted workspace, since the server runs the library's code.
+ */
+export function getLibraryPath(): string | undefined {
+	const inspected = vscode.workspace.getConfiguration().inspect<string>(libraryPathSetting);
+	const value = (vscode.workspace.isTrusted
+		? inspected?.workspaceFolderValue ?? inspected?.workspaceValue ?? inspected?.globalValue
+		: inspected?.globalValue)?.trim();
+
+	if (!value) {
+		return undefined;
+	}
+
+	const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+	const expanded = value
+		.replace(/^~(?=$|[\\/])/, os.homedir())
+		.replace(/\$\{workspaceFolder\}/g, folder ?? '');
+
+	return path.isAbsolute(expanded) || !folder ? expanded : path.join(folder, expanded);
 }
 
 function getAllowUnsafeMethods(): boolean {

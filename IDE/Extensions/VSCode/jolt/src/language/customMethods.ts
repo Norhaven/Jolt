@@ -1,5 +1,5 @@
 import { Node, ParseError, findNodeAtLocation, parseTree } from 'jsonc-parser';
-import { LibraryMethod, LibraryParameter } from './library';
+import { LibraryMethod, LibraryParameter, SourceLocation } from './library';
 
 /** The path of a custom methods file, relative to a folder that it applies to. */
 export const methodsFileName = '.jolt/methods.json';
@@ -26,7 +26,23 @@ export interface MethodsFile {
 	 * undefined when the file does not list them.
 	 */
 	transformers: string[] | undefined;
+	/** The listed transformers, with the file of each that gives one and where each is listed (with the file's path). */
+	transformerEntries: TransformerEntry[];
 	problems: MethodsFileProblem[];
+}
+
+/**
+ * A transformer that a methods file lists, e.g. "address" or { "name": "address", "path": "address.jolt.json" }.
+ */
+export interface TransformerEntry {
+	name: string;
+	/**
+	 * The transformer's file as written, relative to the folder that the methods file applies to (the one that has its
+	 * .jolt folder), or undefined when it isn't given.
+	 */
+	file?: string;
+	/** Where the entry's name is within the methods file, when the file's path is known. */
+	definition?: SourceLocation;
 }
 
 /**
@@ -78,7 +94,7 @@ export function parseMethodsFile(text: string, source: string, builtInNames: Rea
 			undefined,
 			'error');
 
-		return { isRoot: false, methods: [], transformers: undefined, problems };
+		return { isRoot: false, methods: [], transformers: undefined, transformerEntries: [], problems };
 	}
 
 	const rootFlag = findNodeAtLocation(root, ['root']);
@@ -116,12 +132,25 @@ export function parseMethodsFile(text: string, source: string, builtInNames: Rea
 		}
 	}
 
-	return { isRoot: rootFlag?.value === true, methods, transformers: parseTransformers(root, report), problems };
+	const transformerEntries = parseTransformers(root, report, text, path);
+
+	return {
+		isRoot: rootFlag?.value === true,
+		methods,
+		transformers: transformerEntries && transformerEntries.map(x => x.name),
+		transformerEntries: transformerEntries ?? [],
+		problems
+	};
 }
 
-function parseTransformers(root: Node, report: (message: string, node: Node | undefined) => void): string[] | undefined {
+function parseTransformers(
+	root: Node,
+	report: (message: string, node: Node | undefined) => void,
+	text: string,
+	path: string | undefined): TransformerEntry[] | undefined {
+
 	const transformersNode = findNodeAtLocation(root, ['transformers']);
-	const transformers: string[] = [];
+	const entries: TransformerEntry[] = [];
 
 	if (!transformersNode) {
 		return undefined;
@@ -133,14 +162,34 @@ function parseTransformers(root: Node, report: (message: string, node: Node | un
 	}
 
 	for (const entry of transformersNode.children ?? []) {
-		if (entry.type !== 'string' || !entry.value) {
-			report('Each transformer must be a non-empty name, as registered with the host application. This entry is ignored.', entry);
-		} else if (!transformers.includes(entry.value)) {
-			transformers.push(entry.value);
+		// An entry is a name, or an object with the name and the file that has the transformer.
+		const nameNode = entry.type === 'object' ? findNodeAtLocation(entry, ['name']) : entry;
+		const fileNode = entry.type === 'object' ? findNodeAtLocation(entry, ['path']) : undefined;
+
+		if (nameNode?.type !== 'string' || !nameNode.value) {
+			report('Each transformer must be a non-empty name, as registered with the host application, or an object with its "name" and the "path" of its file. This entry is ignored.', entry);
+			continue;
 		}
+
+		if (fileNode && (fileNode.type !== 'string' || !String(fileNode.value).trim())) {
+			report('A transformer\'s "path" must be the path of its file, relative to the folder that has this file\'s .jolt folder (e.g. "address.jolt.json").', fileNode);
+		}
+
+		if (entries.some(x => x.name === nameNode.value)) {
+			continue;
+		}
+
+		const start = positionAt(text, nameNode.offset);
+		const file = fileNode?.type === 'string' && String(fileNode.value).trim() ? String(fileNode.value).trim() : undefined;
+
+		entries.push({
+			name: nameNode.value,
+			...file ? { file } : {},
+			...path !== undefined ? { definition: { path, start, end: { line: start.line, character: start.character + nameNode.length } } } : {}
+		});
 	}
 
-	return transformers;
+	return entries;
 }
 
 function parseMethod(entry: Node, source: string, report: (message: string, node: Node | undefined) => void): LibraryMethod | undefined {
@@ -316,6 +365,25 @@ export class CustomMethodsResolver {
 			methods: files.length > 0 ? mergeMethodsFiles(files) : undefined,
 			transformers: listingTransformers.length > 0 ? [...new Set(listingTransformers.flatMap(x => x.transformers ?? []))] : undefined
 		};
+	}
+
+	/**
+	 * Gets the transformers that the methods files list, given the paths where they may exist, closest folder first,
+	 * each with the path of the methods file that lists it. A transformer listed by a closer file replaces one with the
+	 * same name further up the folder hierarchy.
+	 */
+	async getTransformerEntries(candidatePaths: readonly string[]): Promise<(TransformerEntry & { methodsFile: string })[]> {
+		const merged = new Map<string, TransformerEntry & { methodsFile: string }>();
+
+		for (const { path, file } of await this.getApplicableFiles(candidatePaths)) {
+			for (const entry of file.transformerEntries) {
+				if (!merged.has(entry.name)) {
+					merged.set(entry.name, { ...entry, methodsFile: path });
+				}
+			}
+		}
+
+		return [...merged.values()];
 	}
 
 	/**

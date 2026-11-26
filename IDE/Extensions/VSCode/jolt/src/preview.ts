@@ -1,6 +1,7 @@
 import { parse } from 'jsonc-parser';
 import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
+import { CalledTransformers, findCalledTransformers } from './language/calledTransformers';
 import {
 	compareWithExpected,
 	createInputTemplate,
@@ -19,9 +20,11 @@ import {
 	previewLensLine,
 	renderPreview,
 	TransformResult,
+	transformerSuffix,
 	validateInputName
 } from './language/preview';
 import { enableValidation, isValidationEnabled, LanguageServerController } from './languageServer';
+import { TransformerNavigation } from './transformerNavigation';
 
 export const previewScheme = 'jolt-preview';
 export const openPreviewCommand = 'jolt.openPreview';
@@ -54,6 +57,10 @@ interface PreviewSession {
 	expectedText?: string;
 	/** Tells the lenses apart that depend on the expected output, so that they're only refreshed when they change. */
 	expectedLensKey?: string;
+	/** The transformers that the last run also ran for #transformWith calls, by URI, so that it runs again as they change. */
+	calledUris?: Set<string>;
+	/** Whether the transformer's #transformWith calls name any transformers, whose files may be created or deleted. */
+	callsTransformers?: boolean;
 	timer?: ReturnType<typeof setTimeout>;
 	run?: vscode.CancellationTokenSource;
 }
@@ -82,8 +89,10 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly server: LanguageServerController,
-		private readonly methods: CustomMethodsService) {
+		private readonly methods: CustomMethodsService,
+		private readonly navigation: TransformerNavigation) {
 
+		const transformerWatcher = vscode.workspace.createFileSystemWatcher(`**/*${transformerSuffix}`);
 		const watcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/*${inputSuffix}`);
 		const expectedWatcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/*${expectedSuffix}`);
 
@@ -123,6 +132,11 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 				this.inputDeleted(uri);
 				this.lensesChanged.fire();
 			}),
+			// The transformers that #transformWith calls are run too, and may be changed on disk, created, or deleted.
+			transformerWatcher,
+			transformerWatcher.onDidChange(uri => this.scheduleFor(uri)),
+			transformerWatcher.onDidCreate(() => this.scheduleCallers()),
+			transformerWatcher.onDidDelete(() => this.scheduleCallers()),
 			this.server.onDidChangeStatus(() => this.scheduleAll(0)),
 			this.methods.onDidChange(() => this.scheduleAll(0)));
 	}
@@ -295,7 +309,16 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		const inputUri = vscode.Uri.joinPath(folder, normalizeInputName(typed) + inputSuffix);
 		const transformer = await vscode.workspace.openTextDocument(transformerUri);
 		const customMethods = new Set((await this.methods.getContextFor(transformer))?.methods?.map(x => x.name) ?? []);
-		const template = createInputTemplate(getCalledMethodNames(transformer.getText()).filter(x => customMethods.has(x)));
+		const mocked = getCalledMethodNames(transformer.getText()).filter(x => customMethods.has(x));
+
+		// The transformers that #transformWith calls run with this input file too, so their custom methods are mocked in it.
+		for (const called of (await this.findCalledTransformers(transformer)).transformers) {
+			const theirs = new Set(called.methods ?? []);
+
+			mocked.push(...getCalledMethodNames(called.text).filter(x => theirs.has(x) && !mocked.includes(x)));
+		}
+
+		const template = createInputTemplate(mocked);
 
 		await vscode.workspace.fs.createDirectory(folder);
 		await vscode.workspace.fs.writeFile(inputUri, new TextEncoder().encode(template.text));
@@ -312,6 +335,22 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	 * Picks the input file to start a transformer's preview with: the first of its input files (the preview's lenses
 	 * switch to another), or a new one when it has none.
 	 */
+	/**
+	 * Finds the transformers that a transformer's #transformWith calls name, as Go to Definition does, to run with it.
+	 */
+	private findCalledTransformers(transformer: vscode.TextDocument): Promise<CalledTransformers> {
+		return findCalledTransformers(transformer.uri.toString(), transformer.getText(), {
+			findFiles: async (from, name) => (await this.navigation.findFiles(vscode.Uri.parse(from), name)).map(x => x.toString()),
+			readText: uri => readTransformer(vscode.Uri.parse(uri)),
+			getContext: async uri => {
+				const context = await this.methods.getContextFor({ uri: vscode.Uri.parse(uri) });
+
+				return context && { methods: context.methods?.map(x => x.name), transformers: context.transformers };
+			},
+			describe: uri => vscode.workspace.asRelativePath(vscode.Uri.parse(uri))
+		});
+	}
+
 	private async pickFirstInput(session: PreviewSession): Promise<vscode.Uri | undefined> {
 		const inputs = await listInputs(session.transformerUri);
 
@@ -424,7 +463,15 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		const key = uri.toString();
 
 		for (const session of this.sessions.values()) {
-			if (session.transformerUri.toString() === key || session.inputUri?.toString() === key) {
+			if (session.transformerUri.toString() === key || session.inputUri?.toString() === key || session.calledUris?.has(key)) {
+				this.schedule(session);
+			}
+		}
+	}
+
+	private scheduleCallers(): void {
+		for (const session of this.sessions.values()) {
+			if (session.callsTransformers) {
 				this.schedule(session);
 			}
 		}
@@ -472,7 +519,16 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			const input = await vscode.workspace.openTextDocument(session.inputUri);
 			const inputKey = input.uri.toString();
 			const revision = `${this.getDocumentId(input)}:${input.version}`;
-			const send = (text?: string) => this.server.transform(transformer, { uri: input.uri, revision, text }, cancellation.token);
+			const called = await this.findCalledTransformers(transformer);
+
+			if (cancellation.token.isCancellationRequested) {
+				return;
+			}
+
+			session.calledUris = new Set(called.transformers.map(x => x.uri));
+			session.callsTransformers = called.transformers.length > 0 || called.warnings.length > 0;
+
+			const send = (text?: string) => this.server.transform(transformer, { uri: input.uri, revision, text }, called.transformers, cancellation.token);
 
 			// The input file may be large, so its text is only sent when the server doesn't already have this revision.
 			let result = await send(this.sentRevisions.get(inputKey) === revision ? undefined : input.getText());
@@ -491,6 +547,10 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			}
 
 			this.sentRevisions.set(inputKey, revision);
+
+			if (called.warnings.length > 0) {
+				result = { ...result, warnings: [...called.warnings, ...(result.warnings ?? [])] };
+			}
 
 			if (result.outcome === 'success') {
 				session.lastOutput = result.output ?? 'null';
@@ -787,6 +847,22 @@ export function getExpectedUri(inputUri: vscode.Uri): vscode.Uri {
 /**
  * Reads the output expected from an input file, including any unsaved changes to it, or undefined when it has none.
  */
+/** Reads a transformer, including any changes not yet saved when it's open. */
+async function readTransformer(uri: vscode.Uri): Promise<string | undefined> {
+	const key = uri.toString();
+	const open = vscode.workspace.textDocuments.find(x => x.uri.toString() === key);
+
+	if (open) {
+		return open.getText();
+	}
+
+	try {
+		return new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+	} catch {
+		return undefined;
+	}
+}
+
 async function readExpected(inputUri: vscode.Uri): Promise<string | undefined> {
 	const uri = getExpectedUri(inputUri);
 

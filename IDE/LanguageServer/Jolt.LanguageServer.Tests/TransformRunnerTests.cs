@@ -202,5 +202,66 @@ namespace Jolt.LanguageServer.Tests
             Assert.Equal(TransformOutcome.Error, Run(transformer, "{ \"input\": {} }").Outcome);
             Assert.Equal(2, Output(Run(transformer, "{ \"input\": {} }", settings: new ValidationSettings(true))).GetProperty("a").GetInt32());
         }
+
+        [Fact]
+        public void Run_WithCalledTransformer_RunsItWithTheInputFilesMocks()
+        {
+            // The called transformer has its own custom method, which uses the mock in the caller's input file.
+            const string transformer = "{ \"address\": \"#transformWith($.address, 'address')\", \"piped\": \"#valueOf($.address)->#transformWith('address')\" }";
+            const string inputFile = "{ \"input\": { \"address\": { \"city\": \"Berlin\", \"country\": \"DE\" } }, \"mocks\": { \"lookupRegion\": { \"cases\": [{ \"args\": [\"DE\"], \"returns\": \"EMEA\" }] } } }";
+            var called = new CalledTransformer(
+                "address",
+                "file:///c%3A/work/parts/address.jolt.json",
+                "{ \"town\": \"#valueOf($.city)\", \"region\": \"#lookupRegion($.country)\" }",
+                new DocumentContext(new[] { "lookupRegion" }, null));
+
+            var output = Output(TransformRunner.Run(transformer, PreviewInput.Parse(inputFile), new DocumentContext(null, new[] { "address" }), ValidationSettings.Default, new[] { called }));
+
+            Assert.Equal("Berlin", output.GetProperty("address").GetProperty("town").GetString());
+            Assert.Equal("EMEA", output.GetProperty("address").GetProperty("region").GetString());
+            Assert.Equal("EMEA", output.GetProperty("piped").GetProperty("region").GetString());
+        }
+
+        [Fact]
+        public void Run_WithCalledTransformerThatCallsAnother_RunsBoth()
+        {
+            const string transformer = "{ \"a\": \"#transformWith($.a, 'outer')\" }";
+            var called = new[]
+            {
+                new CalledTransformer("outer", "file:///outer.jolt.json", "{ \"b\": \"#transformWith($.b, 'inner')\" }", DocumentContext.Unknown),
+                new CalledTransformer("inner", "file:///inner.jolt.json", "{ \"c\": \"#valueOf($.c)\" }", DocumentContext.Unknown),
+            };
+
+            var output = Output(TransformRunner.Run(transformer, PreviewInput.Parse("{ \"input\": { \"a\": { \"b\": { \"c\": 3 } } } }"), DocumentContext.Unknown, ValidationSettings.Default, called));
+
+            Assert.Equal(3, output.GetProperty("a").GetProperty("b").GetProperty("c").GetInt32());
+        }
+
+        [Fact]
+        public void Run_WithCalledTransformerCustomMethodWithoutMock_ReportsTheMissingMock()
+        {
+            var called = new CalledTransformer("address", "file:///address.jolt.json", "{ \"r\": \"#lookupRegion($.country)\" }", new DocumentContext(new[] { "lookupRegion" }, null));
+
+            var result = TransformRunner.Run("{ \"a\": \"#transformWith($, 'address')\" }", PreviewInput.Parse("{ \"input\": {} }"), DocumentContext.Unknown, ValidationSettings.Default, new[] { called });
+
+            Assert.Equal(TransformOutcome.Error, result.Outcome);
+            Assert.Contains(new[] { result.Error! }.Concat(result.Error!.InnerErrors), x => x.Message.Contains("'#lookupRegion' has no mock in this input file"));
+        }
+
+        [Fact]
+        public void Run_WithCalledTransformerErrors_WarnsAndStillRuns()
+        {
+            var called = new[]
+            {
+                new CalledTransformer("broken", "file:///c%3A/work/broken.jolt.json", "{ \"a\": \"#valueOf(\" }", DocumentContext.Unknown),
+                new CalledTransformer("test", "file:///c%3A/work/test.jolt.json", "{ \"testGroups\": [] }", DocumentContext.Unknown),
+            };
+
+            var result = TransformRunner.Run("{ \"a\": 1 }", PreviewInput.Parse("{ \"input\": {} }"), DocumentContext.Unknown, ValidationSettings.Default, called);
+
+            Assert.Equal(1, Output(result).GetProperty("a").GetInt32());
+            Assert.Contains(result.Warnings, x => x.Contains("'broken' (broken.jolt.json) has 1 error"));
+            Assert.Contains(result.Warnings, x => x.Contains("'test' is a Jolt test file (test.jolt.json)"));
+        }
     }
 }

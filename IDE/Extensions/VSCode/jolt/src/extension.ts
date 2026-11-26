@@ -22,8 +22,10 @@ import {
 	VariableReference
 } from './language/variables';
 import { LanguageServerController } from './languageServer';
+import { JoltLibraryVersions } from './libraryVersion';
 import { PreviewController } from './preview';
 import { JoltStatus, restartCommand, showOutputCommand } from './status';
+import { TransformerNavigation } from './transformerNavigation';
 import { WorkspaceValidator } from './workspaceValidation';
 
 let languageServer: LanguageServerController | undefined;
@@ -34,16 +36,20 @@ export function activate(context: vscode.ExtensionContext): void {
 	const selector: vscode.DocumentSelector = { language: 'jolt' };
 	const formatter = new JoltFormattingProvider();
 	const semanticTokens = new JoltSemanticTokensProvider(methods);
-	const preview = new PreviewController(context, server, methods);
+	const navigation = new TransformerNavigation(methods);
+	const preview = new PreviewController(context, server, methods, navigation);
+	const versions = new JoltLibraryVersions(context, server);
 
 	languageServer = server;
 
 	context.subscriptions.push(
 		methods,
 		server,
-		new JoltStatus(server, methods),
+		versions,
+		new JoltStatus(server, methods, versions),
 		preview,
 		new InputPathsController(preview),
+		navigation,
 		// Created before the server starts, so that it sees the server start and can validate the workspace then.
 		new WorkspaceValidator(server, methods),
 		vscode.commands.registerCommand(restartCommand, () => server.restart()),

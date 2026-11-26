@@ -1,6 +1,18 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { CustomMethodsResolver, MethodsContext, MethodsFile, methodsFileName } from './language/customMethods';
-import { LibraryMethod, libraryMethods } from './language/library';
+import { LibraryMethod, libraryMethods, SourceLocation } from './language/library';
+
+/** A transformer that the host application registers, as a methods file lists it. */
+export interface ListedTransformer {
+	name: string;
+	/** The transformer's file, when the methods file gives it. */
+	file?: vscode.Uri;
+	/** The methods file that lists it. */
+	methodsFile: vscode.Uri;
+	/** Where its name is within the methods file. */
+	definition?: SourceLocation;
+}
 
 /**
  * Provides the methods available to each transformer: the standard library plus any custom methods from
@@ -79,6 +91,28 @@ export class CustomMethodsService implements vscode.Disposable {
 		}
 
 		return this.resolver.getContext(getCandidateFiles(document.uri).map(x => x.toString()));
+	}
+
+	/**
+	 * Gets the transformers that the methods files applying to the given transformer document list, each with the
+	 * methods file that lists it and its own file, when that file is given. Nothing is listed in an untrusted workspace.
+	 */
+	async getTransformersFor(document: Pick<vscode.TextDocument, 'uri'>): Promise<ListedTransformer[]> {
+		if (!vscode.workspace.isTrusted) {
+			return [];
+		}
+
+		const entries = await this.resolver.getTransformerEntries(getCandidateFiles(document.uri).map(x => x.toString()));
+
+		return entries.map(entry => {
+			const methodsFile = vscode.Uri.parse(entry.methodsFile);
+			// A path is relative to the folder that has the .jolt folder, i.e. the folder that the methods file applies to.
+			const file = entry.file === undefined
+				? undefined
+				: path.isAbsolute(entry.file) ? vscode.Uri.file(entry.file) : vscode.Uri.joinPath(methodsFile, '..', '..', entry.file);
+
+			return { name: entry.name, file, methodsFile, definition: entry.definition };
+		});
 	}
 
 	/**

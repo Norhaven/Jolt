@@ -1,7 +1,5 @@
-using Jolt.LanguageServer.Protocol;
-using StreamJsonRpc;
+using Jolt.LanguageServer.Hosting;
 using System;
-using System.IO;
 using System.Threading.Tasks;
 
 namespace Jolt.LanguageServer
@@ -11,43 +9,49 @@ namespace Jolt.LanguageServer
     /// communicates over standard input and output, so any editor with a language client can start and use it.
     /// </summary>
     /// <remarks>
-    /// Usage: dotnet Jolt.LanguageServer.dll [--stdio]
+    /// Usage: dotnet Jolt.LanguageServer.dll [--stdio] [--jolt-library &lt;path&gt;]
+    ///
+    /// With --jolt-library, the server uses the Jolt library at the path (a Jolt.dll file, or a folder that has one)
+    /// instead of the one that it's published with, as long as it's compatible. Otherwise it uses its own, and says why
+    /// in its log and its initialization result.
     /// </remarks>
     internal static class Program
     {
+        public const string LibraryOption = "--jolt-library";
+
+        // Nothing here may refer to a Jolt type, so that another Jolt library can be loaded before the server's own is.
         public static async Task<int> Main(string[] args)
         {
-            var input = Console.OpenStandardInput();
-            var output = Console.OpenStandardOutput();
+            var requested = GetOption(args, LibraryOption);
+            string? fallbackReason = null;
 
-            // Standard output carries the protocol, so anything else written to the console goes to standard error,
-            // which clients show as the server's log.
-            Console.SetOut(Console.Error);
-
-            var formatter = new SystemTextJsonFormatter { JsonSerializerOptions = LspJson.Options };
-
-            using var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(output, input, formatter));
-
-            // The exit notification ends the process. Disposing the connection from within its own handler would wait
-            // for that handler to finish, so the process exits directly instead.
-            using var server = new JoltLanguageServer(
-                x => rpc.NotifyWithParameterObjectAsync("textDocument/publishDiagnostics", x),
-                Environment.Exit);
-
-            rpc.AddLocalRpcTarget(server, new JsonRpcTargetOptions { NotifyClientOfEvents = false });
-            rpc.StartListening();
-
-            try
+            if (!string.IsNullOrWhiteSpace(requested))
             {
-                await rpc.Completion.ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is ConnectionLostException || ex is IOException || ex is ObjectDisposedException)
-            {
-                // The client closed the connection.
+                var context = JoltLibraryLoadContext.TryCreate(requested, typeof(Program).Assembly, out fallbackReason);
+
+                if (context != null)
+                {
+                    var host = context.LoadFromAssemblyName(typeof(Program).Assembly.GetName()).GetType(typeof(ServerHost).FullName!, throwOnError: true)!;
+
+                    fallbackReason = (string?)host.GetMethod(nameof(ServerHost.CheckLibrary))!.Invoke(null, null);
+
+                    if (fallbackReason is null)
+                    {
+                        return await ((Task<int>)host.GetMethod(nameof(ServerHost.RunAsync))!.Invoke(null, new object?[] { requested, null })!).ConfigureAwait(false);
+                    }
+                }
+
+                fallbackReason += " The included Jolt library is used instead.";
             }
 
-            // The connection ended without an exit notification, e.g. because the client process ended.
-            return 1;
+            return await ServerHost.RunAsync(string.IsNullOrWhiteSpace(requested) ? null : requested, fallbackReason).ConfigureAwait(false);
+        }
+
+        private static string? GetOption(string[] args, string name)
+        {
+            var index = Array.IndexOf(args, name);
+
+            return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
         }
     }
 }

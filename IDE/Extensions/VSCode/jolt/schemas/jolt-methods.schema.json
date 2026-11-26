@@ -15,19 +15,45 @@
     },
     "transformers": {
       "type": "array",
-      "uniqueItems": true,
+      "uniqueItems": false,
       "items": {
-        "type": "string",
-        "minLength": 1
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "description": "The transformer's name, as registered with the host application. Go to Definition on the name in #transformWith() opens the transformers named after it (e.g. address.jolt.json)."
+          },
+          {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The transformer's name, as registered with the host application."
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The transformer's file, relative to the folder that has this .jolt folder (e.g. \"transformers/address.jolt.json\"), which Go to Definition on the name in #transformWith() opens."
+              }
+            }
+          }
+        ]
       },
-      "description": "The names of the transformers that the host application registers, which #transformWith() can use (e.g. [\"address\"] for #transformWith($.address, 'address')). A #transformWith() call with any other literal name is reported as a problem. When none of the files that apply to a transformer have this property, its calls are not checked."
+      "description": "The transformers that the host application registers, which #transformWith() can use (e.g. [\"address\"] for #transformWith($.address, 'address')), each as its name or as an object with its name and the path of its file. A #transformWith() call with any other literal name is reported as a problem. When none of the files that apply to a transformer have this property, its calls are not checked."
     },
     "methods": {
       "type": "array",
       "description": "The external methods registered with the transformers that this file applies to.",
       "items": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -52,7 +78,9 @@
             "description": "The method's parameters, in order.",
             "items": {
               "type": "object",
-              "required": ["name"],
+              "required": [
+                "name"
+              ],
               "additionalProperties": false,
               "properties": {
                 "name": {
@@ -60,7 +88,10 @@
                   "description": "The parameter name, shown in the signature."
                 },
                 "kind": {
-                  "enum": ["value", "lambda"],
+                  "enum": [
+                    "value",
+                    "lambda"
+                  ],
                   "default": "value",
                   "description": "\"lambda\" for a Func<> parameter, which completions insert as \"@x: expression\". Defaults to \"value\"."
                 },

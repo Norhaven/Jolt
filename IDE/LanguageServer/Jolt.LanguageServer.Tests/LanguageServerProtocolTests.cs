@@ -82,6 +82,18 @@ namespace Jolt.LanguageServer.Tests
         }
 
         [Fact]
+        public async Task Initialize_ReportsTheJoltLibraryInUse()
+        {
+            var result = await _client.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+            var library = result.GetProperty("joltLibrary");
+
+            Assert.True(library.GetProperty("isIncluded").GetBoolean());
+            Assert.Equal(typeof(Jolt.Structure.IJsonToken).Assembly.Location, library.GetProperty("path").GetString());
+            Assert.False(string.IsNullOrEmpty(library.GetProperty("version").GetString()));
+            Assert.False(library.TryGetProperty("fallbackReason", out _));
+        }
+
+        [Fact]
         public async Task OpenChangeAndClose_PublishDiagnosticsForTheLatestText()
         {
             await _client.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });

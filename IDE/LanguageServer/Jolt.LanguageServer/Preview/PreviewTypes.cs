@@ -10,6 +10,35 @@ namespace Jolt.LanguageServer.Preview
         public TransformerDocument Transformer { get; set; } = new TransformerDocument();
 
         public PreviewInputDocument Input { get; set; } = new PreviewInputDocument();
+
+        /// <summary>
+        /// Gets or sets the transformers that the transformer's #transformWith calls name (and those that their calls
+        /// name, in turn), which the client has found the files of. They're registered by name while it runs, and use
+        /// the same input file's mocks, since they're given the data that the transformer passes to them.
+        /// </summary>
+        public List<CalledTransformerDocument>? Transformers { get; set; }
+    }
+
+    internal sealed class CalledTransformerDocument
+    {
+        /// <summary>
+        /// Gets or sets the name that #transformWith calls it by.
+        /// </summary>
+        public string Name { get; set; } = string.Empty;
+
+        public string Uri { get; set; } = string.Empty;
+
+        public string Text { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the custom methods that the methods files applying to this transformer's own file list.
+        /// </summary>
+        public List<Protocol.ExternalMethod>? Methods { get; set; }
+
+        /// <summary>
+        /// Gets or sets the transformers that the methods files applying to this transformer's own file list.
+        /// </summary>
+        public List<string>? Transformers { get; set; }
     }
 
     internal sealed class TransformerDocument

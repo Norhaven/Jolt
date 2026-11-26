@@ -1,3 +1,4 @@
+using Jolt.LanguageServer.Hosting;
 using Jolt.LanguageServer.Preview;
 using Jolt.LanguageServer.Protocol;
 using Jolt.LanguageServer.Validation;
@@ -33,11 +34,13 @@ namespace Jolt.LanguageServer
         private readonly Action<int>? _exit;
         private readonly TimeSpan _validationDelay;
         private readonly TimeSpan _transformTimeout;
+        private readonly JoltLibraryInfo _library;
         private ValidationSettings _settings = ValidationSettings.Default;
         private bool _isShutdownRequested;
 
-        public JoltLanguageServer(Func<PublishDiagnosticsParams, Task> publish, Action<int>? exit = null, TimeSpan? validationDelay = null, TimeSpan? transformTimeout = null)
+        public JoltLanguageServer(Func<PublishDiagnosticsParams, Task> publish, Action<int>? exit = null, TimeSpan? validationDelay = null, TimeSpan? transformTimeout = null, JoltLibraryInfo? library = null)
         {
+            _library = library ?? ServerHost.DescribeLibrary(null, null);
             _publish = publish;
             _exit = exit;
             _validationDelay = validationDelay ?? DefaultValidationDelay;
@@ -55,7 +58,8 @@ namespace Jolt.LanguageServer
 
             return new InitializeResult
             {
-                ServerInfo = new ServerInfo { Version = typeof(JoltLanguageServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion }
+                ServerInfo = new ServerInfo { Version = typeof(JoltLanguageServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion },
+                JoltLibrary = _library
             };
         }
 
@@ -246,7 +250,11 @@ namespace Jolt.LanguageServer
                 settings = _settings;
             }
 
-            var run = Task.Run(() => TransformRunner.Run(parameters.Transformer.Text, input, context, settings));
+            var called = (parameters.Transformers ?? new List<CalledTransformerDocument>())
+                .Where(x => !string.IsNullOrEmpty(x.Name))
+                .Select(x => new CalledTransformer(x.Name, x.Uri, x.Text, ToDocumentContext(x.Methods, x.Transformers)))
+                .ToList();
+            var run = Task.Run(() => TransformRunner.Run(parameters.Transformer.Text, input, context, settings, called));
             var completed = await Task.WhenAny(run, Task.Delay(_transformTimeout, cancellation)).ConfigureAwait(false);
 
             cancellation.ThrowIfCancellationRequested();

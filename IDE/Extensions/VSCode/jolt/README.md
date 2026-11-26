@@ -93,6 +93,21 @@ Only open transformers are validated as you edit them. To find the problems in e
 
 Transformer names from all of the applicable `methods.json` files are combined, and when none of them have a `transformers` property, `#transformWith()` calls aren't checked.
 
+### Transformer Navigation
+
+**Go to Definition** (`F12`) on the transformer name in a `#transformWith()` call, such as `'address'` in `#transformWith($.address, 'address')`, opens that transformer. The name is also a link (`Ctrl+Click`), and hovering over it shows the file it goes to. By default, it goes to the transformers in the workspace named after it (`address.jolt.json`), closest to the current transformer first. If your application registers a transformer under a name that isn't its file's name, give its file in the `methods.json` file that lists it, relative to the folder that has the `.jolt` folder:
+
+```json
+{
+  "transformers": [
+    "person",
+    { "name": "address", "path": "shared/postal-address.jolt.json" }
+  ]
+}
+```
+
+When no file is found, Go to Definition opens the `methods.json` entry that lists the name instead. Only names written as string literals can be followed, since others aren't known until the transformer runs. The [preview](#calling-other-transformers) finds the transformers that a transformer calls in the same way, to run them along with it.
+
 ### Quick Fixes
 
 Some validation problems come with quick fixes (`Ctrl+.`, or the light bulb):
@@ -136,6 +151,12 @@ New input files include a mock to fill in for each custom method that the transf
 
 The preview runs transformers with the language server, so it needs validation to be turned on. If it's off when you open a preview, you'll be asked whether to turn it on. Transformers that take longer than 10 seconds to run are reported as timed out, and Jolt test files (with a `testGroups` array) can't be previewed.
 
+#### Calling Other Transformers
+
+When a transformer calls others with `#transformWith()`, the preview runs them too. It finds each one the way [Go to Definition](#transformer-navigation) does: the file that a `methods.json` file gives for its name, or else the transformer named after it, closest first. It then follows the calls in those transformers in turn. They run with their current text, saved or not, and the preview runs again as you edit them.
+
+The called transformers are given the data that the transformer passes to them, so they use the previewed transformer's input file, including its `mocks`. Add a mock there for each custom method that a called transformer uses; new input files include these as well. Each name is run from a single file, since Jolt calls a transformer by its name alone. The preview tells you when a name has no file, when it could be any of several files (and which one it runs), and when a called transformer has errors.
+
 #### Expected Outputs
 
 Once the output for an input file looks right, click **Save as Expected** above the preview to keep it beside the input file, e.g. `.jolt/orders/multi-item-order.expected.json` for `multi-item-order.input.json`. From then on, the preview compares each run's output with it and says whether it **Matches Expected** or **Differs from Expected**. Click the latter to see the differences side by side, or **Update Expected** when the new output is the right one. Outputs are compared as JSON, so formatting and the order of properties don't matter, and numbers match by value. The expected file is an ordinary JSON file, so you can also write or edit it yourself, and the preview compares again as you do.
@@ -155,6 +176,14 @@ The language status area of the status bar (the `{ }` next to "Jolt") shows whet
 
 If the language server can't be started, the warning offers to show its output, retry, or turn validation off. The included Jolt version is also shown at the end of each standard library method's hover documentation (see [Known Issues](#known-issues)).
 
+### Matching Your Application's Jolt Version
+
+This extension includes its own copy of the Jolt library, which may not be the version your application uses. It reads the `Jolt` package version from the .NET projects in your workspace (`PackageReference` and `<Version>` elements, central `PackageVersion`s in `Directory.Packages.props`, and `packages.config` files). When they use another version, it tells you once, and the Jolt version in the language status is marked with a warning, e.g. `Jolt 3.0.0 (projects use 3.1.0)`.
+
+To validate and preview transformers with your application's version, click **Use 3.1.0** there (or run **Jolt: Use the Jolt Version of Your Projects**). That finds the package in your NuGet package cache (restore or build your project first) and sets `jolt.library.path` for the workspace. You can also set `jolt.library.path` yourself to any `Jolt.dll`, or a folder that has one. **Jolt: Use the Included Jolt Library** switches back.
+
+The language server is built for one major version of Jolt (the included one's), so `jolt.library.path` must be the same major version, and no older than the included version. A library that can't be used is reported, and the included one is used instead. Completions and hover are always based on the included library. Since the server runs the library's code, `jolt.library.path` is only read from workspace settings in a trusted workspace. To stop checking your projects' version, turn off `jolt.library.checkProjectVersion`.
+
 ## Commands
 
 The following commands are available from the Command Palette:
@@ -166,6 +195,8 @@ The following commands are available from the Command Palette:
 * **Jolt: Compare Preview Output with Expected**: shows the differences between the preview's output and the expected one.
 * **Jolt: Open Expected Preview Output**: opens the output expected from the preview's input file.
 * **Jolt: Validate All Transformers**: validates every transformer in the workspace, including those that aren't open, and keeps their problems up to date afterwards.
+* **Jolt: Use the Jolt Version of Your Projects**: validates and previews transformers with the version of the Jolt package that your projects use, from the NuGet package cache.
+* **Jolt: Use the Included Jolt Library**: validates and previews transformers with the Jolt library included with this extension again.
 * **Jolt: Restart Language Server**: stops and restarts validation, e.g. after installing .NET.
 * **Jolt: Show Language Server Output**: shows the language server's log, which is kept across restarts.
 
@@ -187,6 +218,8 @@ It also contributes the following settings:
 * `jolt.validation.allTransformers`: validate every transformer in the workspace, including those that aren't open, as **Jolt: Validate All Transformers** does. Defaults to false.
 * `jolt.validation.allowUnsafeMethods`: don't report the use of unsafe library methods, for when your application enables them. Defaults to false.
 * `jolt.preview.reportMissingPaths`: point out the paths that none of a transformer's input files have a value at. Defaults to true.
+* `jolt.library.path`: a Jolt library (`Jolt.dll`, or a folder that has one) to validate and preview transformers with instead of the included one. It must have the same major version as the included one. Empty by default.
+* `jolt.library.checkProjectVersion`: point out when your projects use another version of the Jolt package than transformers are validated with. Defaults to true.
 
 ### Customizing Colors
 
@@ -248,8 +281,10 @@ Only methods that are known to be available are given semantic tokens, so method
 
 ## Known Issues
 
-* This extension includes its own copy of the Jolt library, so if your application uses a different version of the Jolt NuGet package, its standard library methods may not match what's offered here. The included version is shown in the [language status](#language-status) and at the end of each standard library method's hover documentation.
+* This extension includes its own copy of the Jolt library, so if your application uses a different version of the Jolt NuGet package, its standard library methods may not match what's offered here. You're told when your projects use another version, and validation and the preview can use your projects' version if it has the same major version (see [Matching Your Application's Jolt Version](#matching-your-applications-jolt-version)). Completions and hover are always based on the included version, which is shown in the [language status](#language-status) and at the end of each standard library method's hover documentation.
+* Your projects' Jolt version is only read when it's written as a single version. A version given by an MSBuild property (e.g. `$(JoltVersion)`), a range, or a wildcard isn't compared.
 * The preview can't call your custom methods, so it uses the values from the input file's `mocks` instead. A mock can return a value for particular arguments, but it can't compute one from them, and it never calls the lambdas that it's given.
+* The preview only runs the transformers that `#transformWith()` calls name with a string literal, and runs at most 50 of them. Calls to any other name fail in the preview.
 * Transformers that take longer than 10 seconds to run in the preview are reported as timed out.
 * Jolt test files (with a `testGroups` array) can't be previewed.
 * Changes to a `methods.json` file are only picked up when it's saved, and a `methods.json` file next to a transformer opened from outside the workspace isn't watched for changes.

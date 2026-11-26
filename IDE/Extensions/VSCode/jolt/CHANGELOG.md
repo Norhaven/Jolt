@@ -10,6 +10,9 @@ All notable changes to the Jolt Language extension will be documented in this fi
 - **Jolt: Validate All Transformers** lists the problems in every transformer in the workspace, including those that aren't open, and keeps them up to date as they change. The `jolt.validation.allTransformers` setting does this without the command
 - The preview's output can be saved as the one expected from its input file (`.jolt/<transformer>/<name>.expected.json`), after which the preview says whether each run matches it, compared as JSON, and can show the differences side by side
 - JSON Paths are completed with the properties found in the transformer's input files, hovering over a path shows its value in each of them, and a path that none of them have a value at is pointed out (which the `jolt.preview.reportMissingPaths` setting turns off)
+- Points out when the workspace's .NET projects use another version of the Jolt package than transformers are validated with, and can validate and preview with the projects' version from the NuGet package cache, or any other Jolt library of the same major version, with the new `jolt.library.path` setting. The language status shows which library is used
+- Go to Definition, links, and hover for the transformer names in `#transformWith()` calls, which open the transformer named after it, or the file that a `methods.json` file gives for it with `{ "name": ..., "path": ... }`
+- The preview runs the transformers that `#transformWith()` calls along with the previewed one, found in the same way, using its input file's mocks, and runs again as they change
 
 ### 2.0.0
 

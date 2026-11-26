@@ -163,4 +163,45 @@ suite('Preview', () => {
 		await vscode.workspace.fs.writeFile(expectedUri, new TextEncoder().encode('{"total":2.0}'));
 		await waitForPreview(transformer, x => x.includes('// Matches the expected output in'), 'the output to match the changed expected one');
 	});
+	test('runs the transformers that #transformWith calls, with the input file mocks, and again as they change', async () => {
+		const folder = workspaceFile('PreviewCalls');
+		const write = (uri: vscode.Uri, value: unknown) => vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value, null, 4)));
+		const called = vscode.Uri.joinPath(folder, 'parts', 'ship-to.jolt.json');
+		const callerUri = vscode.Uri.joinPath(folder, 'Order.jolt.json');
+
+		// The methods file gives the file of 'shipping', and the custom method that only it calls.
+		await write(vscode.Uri.joinPath(folder, '.jolt', 'methods.json'), {
+			transformers: [{ name: 'shipping', path: 'parts/ship-to.jolt.json' }, 'nowhere'],
+			methods: [{ name: 'lookupRegion' }]
+		});
+		await write(called, { city: '#valueOf($.city)', region: '#lookupRegion($.country)' });
+		await write(callerUri, { shipTo: "#transformWith($.address, 'shipping')", other: '#valueOf($.id)' });
+		await write(vscode.Uri.joinPath(folder, '.jolt', 'Order', 'example.input.json'), {
+			input: { id: 7, address: { city: 'Berlin', country: 'DE' } },
+			mocks: { lookupRegion: { cases: [{ args: ['DE'], returns: 'EMEA' }] } }
+		});
+
+		const transformer = await vscode.workspace.openTextDocument(callerUri);
+
+		await vscode.window.showTextDocument(transformer);
+		await activateExtension();
+		await vscode.commands.executeCommand('jolt.openPreview', transformer.uri);
+
+		const first = await waitForPreview(transformer, x => x.includes('Ran in'), 'the run with the called transformer');
+
+		assert.deepEqual(outputOf(first), { shipTo: { city: 'Berlin', region: 'EMEA' }, other: 7 });
+
+		// Unsaved changes to the called transformer are run too.
+		const calledDocument = await vscode.workspace.openTextDocument(called);
+
+		await replaceAll(calledDocument, JSON.stringify({ town: '#valueOf($.city)' }));
+
+		const changed = await waitForPreview(transformer, x => x.includes('"town"'), 'the output of the changed called transformer');
+
+		assert.deepEqual(outputOf(changed), { shipTo: { town: 'Berlin' }, other: 7 });
+
+		// A name without a file is pointed out once it's called.
+		await replaceAll(transformer, JSON.stringify({ a: "#transformWith($.address, 'nowhere')" }));
+		await waitForPreview(transformer, x => x.includes("No file was found for the transformer 'nowhere'"), 'the name without a file to be pointed out');
+	});
 });

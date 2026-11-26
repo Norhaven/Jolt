@@ -41,7 +41,10 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Custom methods and transformers from .jolt/methods.json files are only used in trusted workspaces. Syntax coloring, standard library completions, hover, and validation work everywhere."
+      "description": "Custom methods and transformers from .jolt/methods.json files, and a Jolt library given by the workspace's jolt.library.path setting, are only used in trusted workspaces. Syntax coloring, standard library completions, hover, and validation work everywhere.",
+      "restrictedConfigurations": [
+        "jolt.library.path"
+      ]
     }
   },
   "extensionDependencies": [
@@ -134,6 +137,16 @@
         "title": "Open Expected Preview Output",
         "category": "Jolt",
         "icon": "$(file)"
+      },
+      {
+        "command": "jolt.useProjectJoltVersion",
+        "title": "Use the Jolt Version of Your Projects",
+        "category": "Jolt"
+      },
+      {
+        "command": "jolt.useIncludedJoltLibrary",
+        "title": "Use the Included Jolt Library",
+        "category": "Jolt"
       }
     ],
     "menus": {
@@ -225,6 +238,16 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Point out the JSON Paths of a transformer that none of its preview input files have a value at, as information in the Problems panel. Paths that can rightly select nothing, such as those with a wildcard or filter, or in an expression with `#exists`, `#isMissing`, `??` or `?->`, aren't checked."
+        },
+        "jolt.library.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "A Jolt library (a `Jolt.dll` file, or a folder that has one) for the language server to validate and preview transformers with instead of the included one, such as the version that your application uses. It may start with `~` or `${workspaceFolder}`, and a relative path is relative to the first workspace folder. It must have the same major version as the included library, which the **Jolt Version** language status shows; otherwise the included library is used, and you're told why. Completions and hover are always based on the included library. Only used from workspace settings in a trusted workspace."
+        },
+        "jolt.library.checkProjectVersion": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Point out when the .NET projects in the workspace refer to another version of the `Jolt` NuGet package than the one that transformers are validated with, offering to use theirs (see `#jolt.library.path#`)."
         }
       }
     },
