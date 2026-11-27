@@ -204,4 +204,16 @@ suite('Preview', () => {
 		await replaceAll(transformer, JSON.stringify({ a: "#transformWith($.address, 'nowhere')" }));
 		await waitForPreview(transformer, x => x.includes("No file was found for the transformer 'nowhere'"), 'the name without a file to be pointed out');
 	});
+
+	test('without a transformer in the current editor, previews the one shown in another editor', async () => {
+		const { transformer } = await openWithInput('{ "shown": "#valueOf($.a)" }', { input: { a: 'beside' } });
+
+		// Another file is in the current editor, as the Welcome page is when the walkthrough's button is clicked.
+		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content: 'notes', language: 'plaintext' }), vscode.ViewColumn.Beside);
+		await vscode.commands.executeCommand('jolt.openPreview');
+
+		const text = await waitForPreview(transformer, x => x.includes('Ran in'), 'the preview of the transformer shown beside');
+
+		assert.deepEqual(outputOf(text), { shown: 'beside' });
+	});
 });

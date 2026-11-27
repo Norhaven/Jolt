@@ -120,9 +120,10 @@ export function addToMethodsFile(text: string | undefined, entry: MethodsFileEnt
 
 /**
  * Gets where to declare a variable (e.g. "@x": "") so that it is in scope at the given reference: just before the
- * property that contains the reference, which makes it in scope for the rest of that property and those after it.
+ * property that contains the reference, which makes it in scope for the rest of that property and those after it. The
+ * value is the raw text of the declaration's JSON string.
  */
-export function getDeclarationInsertion(text: string, referenceOffset: number, name: string): Insertion | undefined {
+export function getDeclarationInsertion(text: string, referenceOffset: number, name: string, value = ''): Insertion | undefined {
 	const root = parseTree(text, [], { allowTrailingComma: true });
 	let property: Node | undefined = root && findNodeAtOffset(root, referenceOffset, true);
 
@@ -137,7 +138,7 @@ export function getDeclarationInsertion(text: string, referenceOffset: number, n
 
 	const lineStart = text.lastIndexOf('\n', property.offset - 1) + 1;
 	const indentation = text.slice(lineStart, property.offset);
-	const declaration = `"@${name}": ""`;
+	const declaration = `"@${name}": "${value}"`;
 
 	// A property on its own line gets a declaration on its own line, and one sharing a line (e.g. "{ "a": 1 }") shares it.
 	return /^\s*$/.test(indentation)

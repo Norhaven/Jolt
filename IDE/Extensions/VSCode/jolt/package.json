@@ -82,6 +82,32 @@
   "contributes": {
     "commands": [
       {
+        "command": "jolt.newTransformer",
+        "title": "New Transformer...",
+        "category": "Jolt",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "jolt.createMethodsFile",
+        "title": "Create Methods File",
+        "category": "Jolt"
+      },
+      {
+        "command": "jolt.tryRefactorings",
+        "title": "Try Refactorings",
+        "category": "Jolt"
+      },
+      {
+        "command": "jolt.getStarted",
+        "title": "Get Started with Jolt",
+        "category": "Jolt"
+      },
+      {
+        "command": "jolt.showWalkthroughPage",
+        "title": "Show Walkthrough Page",
+        "category": "Jolt"
+      },
+      {
         "command": "jolt.restartLanguageServer",
         "title": "Restart Language Server",
         "category": "Jolt"
@@ -195,6 +221,28 @@
         {
           "command": "jolt.openExpectedOutput",
           "when": "editorLangId == jolt || resourceScheme == jolt-preview"
+        },
+        {
+          "command": "jolt.showWalkthroughPage",
+          "when": "false"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "jolt.newTransformer",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@10"
+        },
+        {
+          "command": "jolt.createMethodsFile",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@11"
+        }
+      ],
+      "file/newFile": [
+        {
+          "command": "jolt.newTransformer",
+          "group": "file"
         }
       ]
     },
@@ -565,6 +613,81 @@
           }
         ]
       }
-    }
+    },
+    "walkthroughs": [
+      {
+        "id": "jolt.gettingStarted",
+        "title": "Get Started with Jolt",
+        "description": "Write a JSON transformer, see what it produces, and set the extension up for your application.",
+        "steps": [
+          {
+            "id": "newTransformer",
+            "title": "Create a transformer",
+            "description": "A transformer is a JSON file ending in .jolt.json whose property names and values hold Jolt expressions. Start with a sample one, along with an input file to try it on. [Learn more](command:jolt.showWalkthroughPage?%5B%22newTransformer%22%5D)\n[New Transformer](command:jolt.newTransformer)",
+            "media": {
+              "markdown": "walkthrough/newTransformer.md"
+            },
+            "completionEvents": [
+              "onContext:jolt.walkthrough.createdTransformer"
+            ]
+          },
+          {
+            "id": "preview",
+            "title": "See what it produces",
+            "description": "The preview runs the transformer against an input file and shows its output beside it, running again as you edit either one. [Learn more](command:jolt.showWalkthroughPage?%5B%22preview%22%5D)\n[Open Preview](command:jolt.openPreview)",
+            "media": {
+              "markdown": "walkthrough/preview.md"
+            },
+            "completionEvents": [
+              "onContext:jolt.walkthrough.openedPreview"
+            ]
+          },
+          {
+            "id": "customMethods",
+            "title": "Describe your application's methods",
+            "description": "Your application can give Jolt its own methods, and other transformers to call by name. List them in a .jolt/methods.json file, so that they're completed, documented, and checked. Start with one listing those that your transformers already use. [Learn more](command:jolt.showWalkthroughPage?%5B%22customMethods%22%5D)\n[Create Methods File](command:jolt.createMethodsFile)",
+            "media": {
+              "markdown": "walkthrough/customMethods.md"
+            },
+            "completionEvents": [
+              "onContext:jolt.walkthrough.createdMethodsFile"
+            ]
+          },
+          {
+            "id": "validateWorkspace",
+            "title": "Check every transformer",
+            "description": "Problems are reported in open transformers as you type. Check the rest of the workspace's transformers too, and keep their problems up to date as they change. [Learn more](command:jolt.showWalkthroughPage?%5B%22validateWorkspace%22%5D)\n[Validate All Transformers](command:jolt.validateWorkspace)",
+            "media": {
+              "markdown": "walkthrough/validateWorkspace.md"
+            },
+            "completionEvents": [
+              "onCommand:jolt.validateWorkspace"
+            ]
+          },
+          {
+            "id": "refactor",
+            "title": "Write and reshape expressions",
+            "description": "Completions, signature help, and hover cover the standard library and your own methods. Refactorings convert between nested calls and pipes, extract an expression to a variable, and inline a variable. Try them on a sample transformer. [Learn more](command:jolt.showWalkthroughPage?%5B%22refactor%22%5D)\n[Try Refactorings](command:jolt.tryRefactorings)",
+            "media": {
+              "markdown": "walkthrough/refactor.md"
+            },
+            "completionEvents": [
+              "onContext:jolt.walkthrough.refactored"
+            ]
+          },
+          {
+            "id": "libraryVersion",
+            "title": "Match your application's Jolt version",
+            "description": "Transformers are validated and previewed with the Jolt library included with the extension. When your .NET projects use another version of the Jolt package, you're told, and can use theirs instead. [Learn more](command:jolt.showWalkthroughPage?%5B%22libraryVersion%22%5D)\n[Use the Projects' Jolt Version](command:jolt.useProjectJoltVersion)",
+            "media": {
+              "markdown": "walkthrough/libraryVersion.md"
+            },
+            "completionEvents": [
+              "onSettingChanged:jolt.library.path"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

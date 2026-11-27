@@ -205,4 +205,73 @@ namespace Jolt.LanguageServer.Protocol
 
         public List<string>? Transformers { get; set; }
     }
+    /// <summary>
+    /// Parameters of the Jolt-specific "jolt/expressionTokens" request, which reads the Jolt expressions in the JSON
+    /// strings at the given offsets of a transformer with the Jolt library's own tokenizer.
+    /// </summary>
+    internal sealed class ExpressionTokensParams
+    {
+        public TextDocumentIdentifier TextDocument { get; set; } = new TextDocumentIdentifier();
+
+        public string Text { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the document offsets, each within the JSON string to read.
+        /// </summary>
+        public List<int> Offsets { get; set; } = new List<int>();
+    }
+
+    /// <summary>
+    /// The tokens of the expression in a JSON string. All offsets are document offsets (of the raw JSON text, where an
+    /// escape sequence takes several characters), with ends exclusive.
+    /// </summary>
+    internal sealed class ExpressionTokensResult
+    {
+        /// <summary>
+        /// Gets or sets where the string's text starts, just after its opening quote.
+        /// </summary>
+        public int Start { get; set; }
+
+        /// <summary>
+        /// Gets or sets where the string's text ends, at its closing quote.
+        /// </summary>
+        public int End { get; set; }
+
+        public bool IsPropertyName { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether Jolt reads the string as an expression, rather than as literal text.
+        /// </summary>
+        public bool IsExpression { get; set; }
+
+        public List<ExpressionTokenInfo> Tokens { get; set; } = new List<ExpressionTokenInfo>();
+
+        /// <summary>
+        /// Gets or sets why the rest of the expression couldn't be read, after the tokens before the problem.
+        /// </summary>
+        public ExpressionTokenError? Error { get; set; }
+    }
+
+    internal sealed class ExpressionTokenInfo
+    {
+        /// <summary>
+        /// Gets or sets the token's category, as the name of Jolt's ExpressionTokenCategory (e.g. "StartOfMethodCall").
+        /// </summary>
+        public string Category { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets where the token starts. A piped method call's token covers its pipe operator (e.g. "->#"), and
+        /// a property dereference's covers its dot (e.g. ".name" or "?.name").
+        /// </summary>
+        public int Start { get; set; }
+
+        public int End { get; set; }
+    }
+
+    internal sealed class ExpressionTokenError
+    {
+        public string Message { get; set; } = string.Empty;
+
+        public int Offset { get; set; }
+    }
 }

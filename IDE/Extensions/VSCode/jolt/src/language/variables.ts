@@ -126,6 +126,16 @@ export function getVariableReferenceAt(text: string, offset: number): VariableRe
 }
 
 /**
+ * Gets the variable that a reference with the given name (without the "@") would refer to at the given offset of a
+ * transformer document (e.g. where its "@" would be), or undefined when no variable of that name is in scope there.
+ */
+export function resolveVariableAt(text: string, offset: number, name: string): VariableBinding | undefined {
+	const location = getStringLocation(text, offset);
+
+	return location && getBindingsInScope(text, location.node, location.textBeforeCursor).find(x => x.name === name);
+}
+
+/**
  * Gets every reference to the given variable within a transformer document, including its declaration, as the spans
  * of their names (without the "@"). References to other variables with the same name are not included.
  */

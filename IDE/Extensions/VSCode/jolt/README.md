@@ -2,15 +2,23 @@ Welcome to the Jolt language extension! It helps you write, check, and try out y
 
 * **[Syntax coloring](#syntax-coloring)** for the Jolt expressions embedded in your JSON.
 * **[Completions](#method--variable-completion)**, **[snippets](#code-snippets)**, **[hover documentation](#method-information-on-hover)**, and **[signature help](#signature-help)** for library methods, your [custom methods](#custom-method-completions), and the variables in scope.
-* **[Validation](#validation)** by the Jolt library itself as you type, with **[quick fixes](#quick-fixes)** for misspelled methods and variables.
+* **[Validation](#validation)** by the Jolt library itself as you type, with **[quick fixes](#quick-fixes)** for misspelled methods and variables, and **[refactorings](#refactorings)** for pipes and variables.
 * **[Live preview](#preview)** of a transformer's output for your sample input files, with mocks for your custom methods.
 * **[Go to Definition, Rename, and Find All References](#variable-navigation)** for variables, plus **[formatting and the Outline view](#formatting--outline)**.
+
+New to Jolt? Run **Jolt: New Transformer** to start with a sample transformer and its preview, or **Jolt: Get Started with Jolt** for a walkthrough of the extension (see [Getting Started](#getting-started)).
 
 The Jolt language interpreter is written in C# and published to [NuGet](https://www.nuget.org/packages/Jolt). Please see the project's [GitHub repository](https://github.com/Norhaven/Jolt) for further information and complete documentation.
 
 ## Disambiguation
 
 This is _not_ part of the much older and unrelated Java-based JSON transformation library, by coincidence also called Jolt.
+
+## Getting Started
+
+**Jolt: New Transformer** creates a transformer in the folder you choose in the Explorer (or the current file's folder, or a workspace folder), after asking for its name. It's also in **File > New File...** and the Explorer's context menu for a folder. Along with `orders.jolt.json`, it creates a sample input file in `.jolt/orders/example.input.json`, and opens the transformer with its [preview](#preview). The sample uses paths, methods, a pipe, a variable, and a `#foreach` loop, so you can change it into what you need.
+
+The **Get Started with Jolt** walkthrough (also in **Help > Welcome**) goes through creating a transformer, previewing it, describing your application's custom methods, validating all of your transformers, writing and refactoring expressions, and matching your application's Jolt version. Each step's **Learn more** link opens its page beside the walkthrough, which is otherwise only shown when the walkthrough is wide enough for a second column.
 
 ## Features
 
@@ -114,9 +122,26 @@ Some validation problems come with quick fixes (`Ctrl+.`, or the light bulb):
 * **Unknown methods:** change the call to a method with a similar name (e.g. `#valeuOf` to `#valueOf`), or add the method to the closest applicable `.jolt/methods.json` file (creating one in the transformer's folder if there isn't one). The new entry's parameters are inferred from the call, including lambdas and the variables they bind, and the file opens on it so that you can fill in its description.
 * **Undeclared variables:** change the reference to a variable in scope with a similar name, or declare the variable just before the property that uses it.
 
+### Refactorings
+
+The **Refactor...** command (`Ctrl+Shift+R`) and the light bulb offer these refactorings:
+* **Convert to pipe:** on a method call's name, turns `#toUpperCase(#trim(@name))` into `#trim(@name)->#toUpperCase()`. A pipe passes the value before it as the first argument of the call after it, so a first argument that can't start a pipe is read with `#valueOf` (a JSON Path) or put in parentheses (e.g. `(@a + 1)->#toString()`).
+* **Convert to nested call:** on a piped call's name, turns `#trim(@name)->#toUpperCase()` back into `#toUpperCase(#trim(@name))`.
+* **Extract to variable:** with an expression selected in a property value, declares a variable with its value just before the property, and uses the variable in its place. The variable is named after what it holds (e.g. `@country` for `$.order.country`), and you can rename it straight away. A JSON Path is declared as `#valueOf(...)`, since a value starting with `$` isn't an expression.
+* **Inline variable:** on a variable declared by a property (`"@total": ...`), replaces each reference with its value and removes the declaration. A reference that is a whole value takes the declared value as it is, even an object or array, and elsewhere the value is put in parentheses where it would bind differently.
+
+To try them out, run **Jolt: Try Refactorings**, which opens an unsaved sample transformer with a place for each one. Expressions are read by the language server with the tokenizer of the Jolt library in use (including your own, with `jolt.library.path`), so refactorings read them exactly as Jolt does. They need validation to be turned on, and none are offered in an expression that Jolt can't read.
+
+A refactoring that would change what the transformer does is shown in the **Refactor...** menu with the reason, but can't be applied. These are:
+* a null-conditional pipe (`?->`) or step (`?.`), which skips the rest of its chain and so can't become a nested call;
+* an expression that is only part of an operation (`@b - @c` in `@a - @b - @c`);
+* an expression after `??`, `&&`, or `||`, which is only evaluated when needed;
+* an expression that uses a variable that isn't available before its property, such as a loop item or a lambda parameter;
+* a variable whose value means something else where it's used.
+
 ### Preview
 
-You can see what a transformer produces without leaving the editor. Use the **Open Preview to the Side** button in a transformer's title bar (or **Jolt: Open Preview to the Side**) to run it against an input file and show its output beside it. The preview runs again as you edit the transformer or the input file, saved or not, and its first lines describe the run: the input file used, how long it took, and any error (along with the output of the last successful run).
+You can see what a transformer produces without leaving the editor. Use the **Open Preview to the Side** button in a transformer's title bar (or **Jolt: Open Preview to the Side**) to run it against an input file and show its output beside it. When the current editor isn't a transformer, such as when the command is run from the walkthrough, it previews the transformer shown in another editor. If there isn't exactly one, it asks which of the workspace's transformers to preview, starting with the one you last previewed. The preview runs again as you edit the transformer or the input file, saved or not, and its first lines describe the run: the input file used, how long it took, and any error (along with the output of the last successful run).
 
 ![Transformer Preview With Mocks](images/transformer-preview-input-with-mocks.gif)
 
@@ -187,6 +212,10 @@ The language server is built for one major version of Jolt (the included one's),
 ## Commands
 
 The following commands are available from the Command Palette:
+* **Jolt: New Transformer**: creates a transformer with a sample input file and opens it with its preview (see [Getting Started](#getting-started)). Also in **File > New File...** and the Explorer's context menu for a folder.
+* **Jolt: Create Methods File**: creates a `.jolt/methods.json` file in a folder, listing the custom methods and transformers that the transformers in and below it use but no methods file lists yet, or adds those missing from the folder's existing one (see [Custom Method Completions](#custom-method-completions)). Also in the Explorer's context menu for a folder.
+* **Jolt: Get Started with Jolt**: opens the extension's walkthrough.
+* **Jolt: Try Refactorings**: opens an unsaved sample transformer with the **Refactor...** menu open, to try out the [refactorings](#refactorings).
 * **Jolt: Open Preview to the Side**: shows the output of the current transformer for an input file beside it. Also available as a button in a transformer's title bar.
 * **Jolt: Choose Preview Input**: switches the preview to another of the transformer's input files. Also available as a button in the preview's title bar.
 * **Jolt: Open Preview Input File**: opens the input file that the preview is using. Also available as a button in the preview's title bar.

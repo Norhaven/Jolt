@@ -23,10 +23,18 @@ import {
 } from './language/variables';
 import { LanguageServerController } from './languageServer';
 import { JoltLibraryVersions } from './libraryVersion';
+import { registerCreateMethodsFileCommand } from './methodsFile';
+import { registerNewTransformerCommand } from './newTransformer';
 import { PreviewController } from './preview';
+import { JoltRefactoringProvider } from './refactorings';
+import { registerWalkthroughPageCommand } from './walkthroughPages';
 import { JoltStatus, restartCommand, showOutputCommand } from './status';
 import { TransformerNavigation } from './transformerNavigation';
 import { WorkspaceValidator } from './workspaceValidation';
+
+/** Opens the extension's Getting Started walkthrough. */
+const getStartedCommand = 'jolt.getStarted';
+const walkthroughId = 'Norhaven.jolt#jolt.gettingStarted';
 
 let languageServer: LanguageServerController | undefined;
 
@@ -39,6 +47,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const navigation = new TransformerNavigation(methods);
 	const preview = new PreviewController(context, server, methods, navigation);
 	const versions = new JoltLibraryVersions(context, server);
+	const refactorings = new JoltRefactoringProvider(server);
 
 	languageServer = server;
 
@@ -61,6 +70,12 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.languages.registerReferenceProvider(selector, new JoltReferenceProvider()),
 		vscode.languages.registerDocumentHighlightProvider(selector, new JoltDocumentHighlightProvider()),
 		vscode.languages.registerCodeActionsProvider(selector, new JoltCodeActionProvider(methods), JoltCodeActionProvider.metadata),
+		refactorings,
+		vscode.languages.registerCodeActionsProvider(selector, refactorings, JoltRefactoringProvider.metadata),
+		registerNewTransformerCommand(),
+		registerCreateMethodsFileCommand(methods),
+		registerWalkthroughPageCommand(context.extensionUri),
+		vscode.commands.registerCommand(getStartedCommand, () => vscode.commands.executeCommand('workbench.action.openWalkthrough', walkthroughId, false)),
 		vscode.languages.registerSignatureHelpProvider(
 			selector,
 			new JoltSignatureHelpProvider(methods),

@@ -13,6 +13,11 @@ All notable changes to the Jolt Language extension will be documented in this fi
 - Points out when the workspace's .NET projects use another version of the Jolt package than transformers are validated with, and can validate and preview with the projects' version from the NuGet package cache, or any other Jolt library of the same major version, with the new `jolt.library.path` setting. The language status shows which library is used
 - Go to Definition, links, and hover for the transformer names in `#transformWith()` calls, which open the transformer named after it, or the file that a `methods.json` file gives for it with `{ "name": ..., "path": ... }`
 - The preview runs the transformers that `#transformWith()` calls along with the previewed one, found in the same way, using its input file's mocks, and runs again as they change
+- Refactorings that convert a method call between a nested call and a pipe, extract an expression to a variable (which can be renamed straight away), and inline a variable. Those that would change what the transformer does are shown in the Refactor menu with the reason. Expressions are read with the Jolt library's own tokenizer, through the language server
+- **Jolt: New Transformer** creates a transformer with a sample input file and opens its preview, from the Command Palette, **File > New File...**, or a folder in the Explorer
+- A **Get Started with Jolt** walkthrough, also opened by its command
+- **Jolt: Try Refactorings** opens an unsaved sample transformer with the Refactor menu open, to try the refactorings on (also from the walkthrough)
+- **Jolt: Create Methods File** creates a `.jolt/methods.json` file listing the custom methods (with parameters inferred from their calls) and transformers that a folder's transformers use but no methods file lists, or adds them to the folder's existing one
 
 ### 2.0.0
 

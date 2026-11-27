@@ -21,6 +21,7 @@ namespace Jolt.LanguageServer
     {
         public const string DocumentContextNotification = "jolt/didChangeDocumentContext";
         public const string TransformRequest = "jolt/transform";
+        public const string ExpressionTokensRequest = "jolt/expressionTokens";
         public const string ValidateRequest = "jolt/validate";
 
         private static readonly TimeSpan DefaultValidationDelay = TimeSpan.FromMilliseconds(250);
@@ -204,6 +205,14 @@ namespace Jolt.LanguageServer
 
             return Task.Run(() => DocumentValidator.Validate(parameters.Text, context, settings), cancellation);
         }
+
+        /// <summary>
+        /// Reads the Jolt expressions in the JSON strings at the given offsets with the Jolt library's own tokenizer,
+        /// for the client's refactorings. A string that can't be found (e.g. in invalid JSON) gives null.
+        /// </summary>
+        [JsonRpcMethod(ExpressionTokensRequest, UseSingleObjectParameterDeserialization = true)]
+        public List<ExpressionTokensResult?> ExpressionTokens(ExpressionTokensParams parameters) =>
+            parameters.Offsets.Select(x => Mapping.ExpressionTokens.Read(parameters.Text, x)).ToList();
 
         /// <summary>
         /// Runs a transformer against a preview input file. The input file's text is kept for its revision, so that

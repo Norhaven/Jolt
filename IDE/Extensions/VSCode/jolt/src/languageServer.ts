@@ -6,6 +6,7 @@ import { Diagnostic as ProtocolDiagnostic, LanguageClient, LanguageClientOptions
 import { CustomMethodsService } from './customMethodsService';
 import { CalledTransformer } from './language/calledTransformers';
 import { TransformResult } from './language/preview';
+import { JoltExpression } from './language/refactorings';
 
 /** Whether the language server is validating transformers, and if not, why. */
 export type ServerStatus =
@@ -25,6 +26,9 @@ const transformRequest = 'jolt/transform';
 
 /** The language server's request that validates a transformer that isn't open, returning its diagnostics. */
 const validateRequest = 'jolt/validate';
+
+/** The language server's request that reads the expressions in a transformer's strings with the Jolt library's tokenizer. */
+const expressionTokensRequest = 'jolt/expressionTokens';
 
 /** A preview input file to send with a transform request, leaving out its text when the server already has it. */
 export interface TransformInput {
@@ -159,6 +163,26 @@ export class LanguageServerController implements vscode.Disposable {
 			: client.sendRequest<ProtocolDiagnostic[]>(validateRequest, parameters));
 
 		return client.protocol2CodeConverter.asDiagnostics(diagnostics);
+	}
+
+	/**
+	 * Reads the Jolt expressions in the JSON strings at the given offsets of a transformer with the tokenizer of the Jolt
+	 * library in use, giving null for an offset that isn't within a string, or returns undefined when the server isn't
+	 * running.
+	 */
+	async getExpressionTokens(document: vscode.TextDocument, offsets: readonly number[], token?: vscode.CancellationToken): Promise<(JoltExpression | null)[] | undefined> {
+		const client = this.client;
+
+		if (!client || this.currentStatus.state !== 'running') {
+			return undefined;
+		}
+
+		const parameters = { textDocument: { uri: client.code2ProtocolConverter.asUri(document.uri) }, text: document.getText(), offsets };
+
+		// An undefined token would be sent as a second parameter, making the parameters an array that the server rejects.
+		return token
+			? client.sendRequest<(JoltExpression | null)[]>(expressionTokensRequest, parameters, token)
+			: client.sendRequest<(JoltExpression | null)[]>(expressionTokensRequest, parameters);
 	}
 
 	async stop(): Promise<void> {

@@ -25,6 +25,7 @@ import {
 } from './language/preview';
 import { enableValidation, isValidationEnabled, LanguageServerController } from './languageServer';
 import { TransformerNavigation } from './transformerNavigation';
+import { markWalkthroughProgress } from './walkthroughProgress';
 
 export const previewScheme = 'jolt-preview';
 export const openPreviewCommand = 'jolt.openPreview';
@@ -40,6 +41,15 @@ const outputScheme = 'jolt-preview-output';
 
 /** The workspace state holding the input file last chosen for each transformer, by the transformer's URI. */
 const chosenInputsKey = 'jolt.preview.chosenInputs';
+
+/** The workspace state holding the URI of the transformer last previewed, e.g. one that New Transformer created. */
+const lastPreviewedKey = 'jolt.preview.lastTransformer';
+
+/** Creates a transformer (see newTransformer.ts, which uses this file's commands). */
+const newTransformerCommand = 'jolt.newTransformer';
+
+/** Folders that hold copies of files or dependencies, rather than the workspace's own transformers. */
+const excludedFolders = '**/{node_modules,bin,obj,.git}/**';
 
 /** How long to wait after a change before running the transformer again, so that it isn't run on every keystroke. */
 const runDelay = 300;
@@ -177,12 +187,18 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	}
 
 	private async openPreview(uri?: vscode.Uri): Promise<void> {
-		const transformerUri = this.getTransformerUri(uri);
+		// Without a transformer in the current editor (e.g. from the walkthrough), one is chosen instead.
+		const transformerUri = this.getTransformerUri(uri) ?? (uri ? undefined : await this.chooseTransformer());
 
 		if (!transformerUri) {
-			void vscode.window.showErrorMessage('Open a Jolt transformer (a .jolt.json file) to preview it.');
+			if (uri) {
+				void vscode.window.showErrorMessage('Only a Jolt transformer (a .jolt.json file) can be previewed.');
+			}
+
 			return;
 		}
+
+		void this.context.workspaceState.update(lastPreviewedKey, transformerUri.toString());
 
 		const transformer = await vscode.workspace.openTextDocument(transformerUri);
 
@@ -205,6 +221,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		const document = await vscode.workspace.openTextDocument(previewUri);
 
 		await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside, preview: false, preserveFocus: true });
+		markWalkthroughProgress('openedPreview');
 
 		this.schedule(session, 0);
 
@@ -392,6 +409,62 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	/**
 	 * Gets the transformer that a command applies to: the given transformer or preview document, or else the active one.
 	 */
+	/**
+	 * Chooses the transformer to preview when the current editor isn't one: the only transformer shown in an editor,
+	 * or else the one picked from the workspace's transformers, starting with the one last previewed (such as the one
+	 * New Transformer created) and those open in tabs. Offers to create one when there are none.
+	 */
+	private async chooseTransformer(): Promise<vscode.Uri | undefined> {
+		const isTransformer = (uri: vscode.Uri) => uri.scheme !== previewScheme && getTransformerPrefix(basename(uri)) !== undefined;
+		const visible = unique(vscode.window.visibleTextEditors.map(x => x.document.uri).filter(isTransformer));
+
+		if (visible.length === 1) {
+			return visible[0];
+		}
+
+		const last = this.context.workspaceState.get<string>(lastPreviewedKey);
+		const tabs = vscode.window.tabGroups.all
+			.flatMap(group => group.tabs)
+			.map(tab => tab.input instanceof vscode.TabInputText ? tab.input.uri : undefined)
+			.filter((x): x is vscode.Uri => x !== undefined && isTransformer(x));
+		const found = (await vscode.workspace.findFiles(`**/*${transformerSuffix}`, excludedFolders))
+			.sort((a, b) => a.path.localeCompare(b.path));
+		const existing = new Set(found.map(x => x.toString()));
+		const lastUri = last && existing.has(last) ? vscode.Uri.parse(last) : undefined;
+		const open = new Set([...visible, ...tabs].map(x => x.toString()));
+		const candidates = unique([...(lastUri ? [lastUri] : []), ...visible, ...tabs, ...found]);
+
+		if (candidates.length === 0) {
+			const create = 'New Transformer';
+			const answer = await vscode.window.showInformationMessage('There are no Jolt transformers (.jolt.json files) in the workspace to preview yet.', create);
+
+			if (answer === create) {
+				await vscode.commands.executeCommand(newTransformerCommand);
+			}
+
+			return undefined;
+		}
+
+		if (candidates.length === 1) {
+			return candidates[0];
+		}
+
+		const picked = await vscode.window.showQuickPick(candidates.map(uri => ({
+			label: basename(uri),
+			description: vscode.workspace.asRelativePath(vscode.Uri.joinPath(uri, '..')),
+			detail: uri.toString() === lastUri?.toString() ? '$(history) Last previewed' : open.has(uri.toString()) ? '$(file) Open' : undefined,
+			uri
+		})), {
+			title: 'Open Preview',
+			placeHolder: 'Choose the transformer to preview',
+			matchOnDescription: true,
+			// The walkthrough moves on to its next step when its button runs the command, which would otherwise close this.
+			ignoreFocusOut: true
+		});
+
+		return picked?.uri;
+	}
+
 	private getTransformerUri(uri: vscode.Uri | undefined): vscode.Uri | undefined {
 		const candidate = uri ?? vscode.window.activeTextEditor?.document.uri;
 
@@ -847,6 +920,13 @@ export function getExpectedUri(inputUri: vscode.Uri): vscode.Uri {
 /**
  * Reads the output expected from an input file, including any unsaved changes to it, or undefined when it has none.
  */
+/** Leaves out the URIs that appeared earlier in the list, keeping the order of the rest. */
+function unique(uris: readonly vscode.Uri[]): vscode.Uri[] {
+	const seen = new Set<string>();
+
+	return uris.filter(x => !seen.has(x.toString()) && seen.add(x.toString()) !== undefined);
+}
+
 /** Reads a transformer, including any changes not yet saved when it's open. */
 async function readTransformer(uri: vscode.Uri): Promise<string | undefined> {
 	const key = uri.toString();

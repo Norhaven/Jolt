@@ -1,7 +1,9 @@
 using Jolt.LanguageServer.Hosting;
+using Jolt.LanguageServer.Mapping;
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using Xunit;
 
 namespace Jolt.LanguageServer.Tests
@@ -107,6 +109,14 @@ namespace Jolt.LanguageServer.Tests
             Assert.Contains(context.Assemblies, x => x.GetName().Name == "Jolt" && string.Equals(x.Location, copy, StringComparison.OrdinalIgnoreCase));
             Assert.Contains(context.Assemblies, x => x.GetName().Name == JoltLibraryLoadContext.JsonAssemblyName);
             Assert.DoesNotContain(context.Assemblies, x => x.GetName().Name == "StreamJsonRpc");
+
+            // Expressions are read for the refactorings by the given library's tokenizer, as they are by the included one.
+            const string transformer = "{ \"a\": \"@x?.name->#trim() + #length($.items)\" }";
+            var tokens = server.GetType(typeof(ExpressionTokens).FullName!, throwOnError: true)!.GetMethod(nameof(ExpressionTokens.Read))!;
+            var read = tokens.Invoke(null, new object[] { transformer, 10 });
+
+            Assert.NotNull(read);
+            Assert.Equal(JsonSerializer.Serialize(ExpressionTokens.Read(transformer, 10)), JsonSerializer.Serialize(read));
         }
 
         [Fact]
