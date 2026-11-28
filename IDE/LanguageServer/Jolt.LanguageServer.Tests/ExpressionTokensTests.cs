@@ -1,5 +1,6 @@
 using Jolt.LanguageServer.Mapping;
 using Jolt.LanguageServer.Protocol;
+using Jolt.Parsing;
 using System.Linq;
 using Xunit;
 
@@ -20,6 +21,29 @@ namespace Jolt.LanguageServer.Tests
 
         private static string[] Describe(ExpressionTokensResult result, string text) =>
             result.Tokens.Select(x => $"{x.Category} {text.Substring(x.Start, x.End - x.Start)}").ToArray();
+
+        [Theory]
+        // Older libraries' spans, which leave out the operator (or are empty, for a range), and the previous token's end.
+        [InlineData("#trim(@x)->#toUpperCase()", ExpressionTokenCategory.StartOfPipedMethodCall, "#", 11, 1, 9, 9, 12)]
+        [InlineData("@x?->#trim()", ExpressionTokenCategory.StartOfNullConditionalPipedMethodCall, "#", 5, 1, 2, 2, 6)]
+        [InlineData("@x.a.b", ExpressionTokenCategory.PropertyDereference, "a", 3, 1, 2, 2, 4)]
+        [InlineData("@x?.a?.b", ExpressionTokenCategory.NullSafePropertyDereference, "a", 3, 3, 2, 2, 5)]
+        [InlineData("@x?.a?.b", ExpressionTokenCategory.NullSafePropertyDereference, "b", 7, 1, 5, 5, 8)]
+        [InlineData("@y[1..3]", ExpressionTokenCategory.RangeExpressionOperator, "..", 6, 0, 4, 4, 6)]
+        // Newer libraries' spans, which already cover the operator.
+        [InlineData("#trim(@x)->#toUpperCase()", ExpressionTokenCategory.StartOfPipedMethodCall, "#", 9, 3, 9, 9, 12)]
+        [InlineData("#a() -> #b()", ExpressionTokenCategory.StartOfPipedMethodCall, "#", 5, 4, 4, 5, 9)]
+        [InlineData("@x?->#trim()", ExpressionTokenCategory.StartOfNullConditionalPipedMethodCall, "#", 2, 4, 2, 2, 6)]
+        [InlineData("@x.a.b", ExpressionTokenCategory.PropertyDereference, "a", 2, 2, 2, 2, 4)]
+        [InlineData("@x?.a?.b", ExpressionTokenCategory.NullSafePropertyDereference, "a", 2, 3, 2, 2, 5)]
+        [InlineData("@x?.a?.b", ExpressionTokenCategory.NullSafePropertyDereference, "b", 5, 3, 5, 5, 8)]
+        [InlineData("@y[1..3]", ExpressionTokenCategory.RangeExpressionOperator, "..", 4, 2, 4, 4, 6)]
+        public void Adjust_CoversTheOperatorBeforeAToken(string expression, ExpressionTokenCategory category, string value, int start, int length, int cursor, int expectedStart, int expectedEnd)
+        {
+            var token = new ExpressionToken(value, category);
+
+            Assert.Equal((expectedStart, expectedEnd), ExpressionTokens.Adjust(expression, token, new ExpressionSpan(start, length), cursor));
+        }
 
         [Fact]
         public void Read_GivesJoltsTokensWithTheirDocumentText()

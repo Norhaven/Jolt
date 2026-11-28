@@ -107,8 +107,12 @@ namespace Jolt.Parsing.Parsers
                 return false;
             }
 
-            // The method is located by its name, including the leading "#" (e.g. "#valueOf").
-            var nameSpan = ExpressionSpan.Cover(methodStart.Span, potentiallyQualifiedMethodName.Span);
+            // The method is located by its name, including the leading "#" (e.g. "#valueOf"), but not a pipe's arrow, which
+            // the start of a piped call also covers (e.g. "->#").
+            var hashSpan = pipe != PipeOperator.None && methodStart.Span is ExpressionSpan start && start.Length > 0
+                ? new ExpressionSpan(start.End - 1, 1)
+                : methodStart.Span;
+            var nameSpan = ExpressionSpan.Cover(hashSpan, potentiallyQualifiedMethodName.Span);
 
             if (!_reader.TryMatchNextAndConsume(x => x.Category == ExpressionTokenCategory.StartOfMethodParameters))
             {

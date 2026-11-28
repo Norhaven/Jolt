@@ -61,7 +61,8 @@ namespace Jolt.Parsing
                     // Tokens are read lazily, so when one is produced, the stream has consumed exactly up to its end.
                     var end = Math.Max(previousEnd, Math.Min(stream.ConsumedCount, expression.Length));
 
-                    token.Span = IncludeQuotes(expression, token, GetTokenSpan(expression, token, previousEnd, end));
+                    // Tokens that include characters their value doesn't (e.g. the "->" of a pipe) are given their span as they're read.
+                    token.Span ??= IncludeQuotes(expression, token, GetTokenSpan(expression, token, previousEnd, end));
                     previousEnd = end;
 
                     yield return token;
@@ -74,6 +75,8 @@ namespace Jolt.Parsing
         /// </summary>
         private IEnumerable<ExpressionToken> ReadNullConditionalPipedMethodCallStart(ITokenStream<char> stream)
         {
+            var arrowStart = OffsetOf(stream) - 1;
+
             if (stream.CurrentToken == ExpressionToken.ArrowBody)
             {
                 stream.ConsumeCurrent();
@@ -86,13 +89,14 @@ namespace Jolt.Parsing
 
             stream.ConsumeCurrent();
 
-            return ReadPipedMethodCallStart(stream, isNullConditional: true);
+            return ReadPipedMethodCallStart(stream, arrowStart, isNullConditional: true);
         }
 
         /// <summary>
-        /// Reads the start of a piped method call (e.g. "#trim(") once its arrow operator has been consumed.
+        /// Reads the start of a piped method call (e.g. "#trim(") once its arrow operator, which starts at the given offset,
+        /// has been consumed. The first token covers the arrow along with the "#" (e.g. "->#" or "?->#").
         /// </summary>
-        private IEnumerable<ExpressionToken> ReadPipedMethodCallStart(ITokenStream<char> stream, bool isNullConditional = false)
+        private IEnumerable<ExpressionToken> ReadPipedMethodCallStart(ITokenStream<char> stream, int? arrowStart, bool isNullConditional = false)
         {
             while (stream.CurrentToken == ExpressionToken.Whitespace)
             {
@@ -106,9 +110,28 @@ namespace Jolt.Parsing
                 throw _messageProvider.CreateErrorFor<TokenReader>(MessageCategory.Parsing, ExceptionCode.ExpectedPipedMethodCallAfterArrowOperatorButFoundDifferentToken, stream.CurrentToken);
             }
 
-            yield return TokenFromCurrent(stream, isNullConditional ? ExpressionTokenCategory.StartOfNullConditionalPipedMethodCall : ExpressionTokenCategory.StartOfPipedMethodCall);
+            yield return WithSpanFrom(arrowStart, stream, TokenFromCurrent(stream, isNullConditional ? ExpressionTokenCategory.StartOfNullConditionalPipedMethodCall : ExpressionTokenCategory.StartOfPipedMethodCall));
             yield return TokenUntilMatchedWith(stream, ExpressionTokenCategory.Identifier, ExpressionToken.OpenParentheses);
             yield return TokenFromCurrent(stream, ExpressionTokenCategory.StartOfMethodParameters);
+        }
+
+        /// <summary>
+        /// Gets the number of characters consumed so far, which is the offset of the current one, when the stream keeps count.
+        /// </summary>
+        private static int? OffsetOf(ITokenStream<char> stream) => (stream as TokenStream<char>)?.ConsumedCount;
+
+        /// <summary>
+        /// Gives a token the span from the given offset to what has been consumed, for a token that includes characters its
+        /// value doesn't (e.g. the "." of a property dereference), whose span couldn't be found from its value once it's read.
+        /// </summary>
+        private static ExpressionToken WithSpanFrom(int? start, ITokenStream<char> stream, ExpressionToken token)
+        {
+            if (start is int from && OffsetOf(stream) is int end)
+            {
+                token.Span = ExpressionSpan.FromBounds(from, end);
+            }
+
+            return token;
         }
 
         /// <summary>
@@ -538,13 +561,14 @@ namespace Jolt.Parsing
             }
             else if (stream.CurrentToken == ExpressionToken.ArrowBody || stream.CurrentToken == ExpressionToken.Minus)
             {
+                var arrowStart = OffsetOf(stream);
                 var minusToken = TokenFromCurrent(stream, ExpressionTokenCategory.Subtraction);
 
                 if (stream.CurrentToken == ExpressionToken.ArrowHead)
                 {
                     stream.ConsumeCurrent();
 
-                    foreach (var token in ReadPipedMethodCallStart(stream))
+                    foreach (var token in ReadPipedMethodCallStart(stream, arrowStart))
                     {
                         yield return token;
                     }
@@ -571,8 +595,13 @@ namespace Jolt.Parsing
 
                 var isNullSafeVariableDereference = stream.CurrentToken == ExpressionToken.QuestionMark;
 
+                // Where the "?" of a null-safe dereference is, when it has been consumed with what comes before it (e.g. the
+                // "?" of "@x?.a" with "@x"), since it belongs to the dereference that follows (e.g. "?.a").
+                var nullSafeStart = default(int?);
+
                 if (isNullSafeVariableDereference)
                 {
+                    nullSafeStart = OffsetOf(stream);
                     stream.ConsumeCurrent();
 
                     // A null-conditional pipe straight from the variable (e.g. "@x?->#trim()") ends what's read with it.
@@ -673,6 +702,7 @@ namespace Jolt.Parsing
                         {
                             if (!isAfterNullSafeQuestionMark)
                             {
+                                nullSafeStart = OffsetOf(stream);
                                 stream.ConsumeCurrent();
 
                                 // A null coalesce from the dereferenced property (e.g. "@x?.name??'none'") ends the chain of properties.
@@ -706,9 +736,12 @@ namespace Jolt.Parsing
 
                             isAfterNullSafeQuestionMark = false;
 
+                            var start = nullSafeStart ?? OffsetOf(stream);
+
+                            nullSafeStart = null;
                             stream.ConsumeCurrent();
 
-                            yield return TokenForPropertyName(stream, ExpressionTokenCategory.NullSafePropertyDereference);
+                            yield return WithSpanFrom(start, stream, TokenForPropertyName(stream, ExpressionTokenCategory.NullSafePropertyDereference));
 
                             foreach (var indexerToken in ReadPropertyIndexerIfPresent(stream, mode))
                             {
@@ -717,20 +750,25 @@ namespace Jolt.Parsing
                         }
                         else
                         {
+                            var start = OffsetOf(stream);
+
                             stream.ConsumeCurrent();
 
                             if (stream.CurrentToken == ExpressionToken.Dot)
                             {
                                 stream.ConsumeCurrent();
 
-                                yield return new ExpressionToken("..", ExpressionTokenCategory.RangeExpressionOperator);
+                                yield return WithSpanFrom(start, stream, new ExpressionToken("..", ExpressionTokenCategory.RangeExpressionOperator));
                             }
                             else
                             {
-                                var token = TokenForPropertyName(stream, ExpressionTokenCategory.PropertyDereference);
+                                var token = WithSpanFrom(nullSafeStart ?? start, stream, TokenForPropertyName(stream, ExpressionTokenCategory.PropertyDereference));
+
+                                nullSafeStart = null;
 
                                 if (stream.CurrentToken == ExpressionToken.QuestionMark)
                                 {
+                                    nullSafeStart = OffsetOf(stream);
                                     stream.ConsumeCurrent();
 
                                     // A null coalesce (e.g. "@x.name??'none'") isn't a null-safe dereference, so the property stays as it is.
@@ -745,7 +783,7 @@ namespace Jolt.Parsing
                                         break;
                                     }
 
-                                    yield return new ExpressionToken(token.Value, ExpressionTokenCategory.NullSafePropertyDereference);
+                                    yield return new ExpressionToken(token.Value, ExpressionTokenCategory.NullSafePropertyDereference) { Span = token.Span };
 
                                     if (stream.CurrentToken == ExpressionToken.ArrowBody)
                                     {
@@ -863,7 +901,8 @@ namespace Jolt.Parsing
 
                 if (isPathPiped)
                 {
-                    foreach (var pipedToken in ReadPipedMethodCallStart(stream))
+                    // The path's "->" has just been consumed with it.
+                    foreach (var pipedToken in ReadPipedMethodCallStart(stream, OffsetOf(stream) - 2))
                     {
                         yield return pipedToken;
                     }
@@ -902,14 +941,21 @@ namespace Jolt.Parsing
                 if (char.IsNumber(stream.CurrentToken))
                 {
                     var number = TokenUntilNotMatchedWith(stream, ExpressionTokenCategory.NumericLiteral, char.IsNumber);
+                    var dotStart = OffsetOf(stream);
 
                     if (stream.TryMatchNextAndConsume(x => x == ExpressionToken.Dot))
                     {
                         if (stream.TryMatchNextAndConsume(x => x == ExpressionToken.Dot))
                         {
+                            // The number is read along with the range operator after it (e.g. "1.." in "[1..3]"), so it ends where that starts.
+                            if (dotStart is int numberEnd)
+                            {
+                                number.Span = ExpressionSpan.FromBounds(numberEnd - number.Value.Length, numberEnd);
+                            }
+
                             yield return number;
 
-                            yield return TokenFrom("..", ExpressionTokenCategory.RangeExpressionOperator);
+                            yield return WithSpanFrom(dotStart, stream, TokenFrom("..", ExpressionTokenCategory.RangeExpressionOperator));
                         }
                         else
                         {
@@ -923,11 +969,11 @@ namespace Jolt.Parsing
                         yield return number;
                     }
                 }
-                else if (stream.TryMatchNextAndConsume(x => x == ExpressionToken.Dot))
+                else if (OffsetOf(stream) is var rangeStart && stream.TryMatchNextAndConsume(x => x == ExpressionToken.Dot))
                 {
                     if (stream.TryMatchNextAndConsume(x => x == ExpressionToken.Dot))
                     {
-                        yield return TokenFrom("..", ExpressionTokenCategory.RangeExpressionOperator);
+                        yield return WithSpanFrom(rangeStart, stream, TokenFrom("..", ExpressionTokenCategory.RangeExpressionOperator));
                     }
                     else if (stream.TryMatchNextAndConsume(char.IsNumber))
                     {

@@ -10,8 +10,8 @@ namespace Jolt.LanguageServer.Mapping
     /// <summary>
     /// Reads the Jolt expression in a transformer's JSON string with the Jolt library's own tokenizer, so that the
     /// client's refactorings read expressions exactly as the Jolt library in use does, whichever version it is. The
-    /// tokens' spans are mapped to document offsets, and adjusted where Jolt's spans leave out the operator written
-    /// before a token (a pipe, or a property dereference's dot).
+    /// tokens' spans are mapped to document offsets, and adjusted where an older library's spans leave out the operator
+    /// written before a token (a pipe, or a property dereference's dot).
     /// </summary>
     internal static class ExpressionTokens
     {
@@ -132,17 +132,25 @@ namespace Jolt.LanguageServer.Mapping
         }
 
         /// <summary>
-        /// Gets where a token is within the expression. Jolt's spans for some tokens are worked out from what was read
-        /// for them, and leave out an operator before them, so those are found again from the token's value, starting
-        /// where the previous token ended.
+        /// Gets where a token is within the expression. Older Jolt libraries' spans for some tokens leave out the operator
+        /// before them (a pipe's "->", a dereference's "." or "?.") or are empty (a range's ".."), so those are found
+        /// again from the token's value, starting where the previous token ended. Spans that already cover the operator,
+        /// as newer libraries' do, are kept.
         /// </summary>
-        private static (int Start, int End) Adjust(string expression, ExpressionToken token, ExpressionSpan span, int cursor)
+        internal static (int Start, int End) Adjust(string expression, ExpressionToken token, ExpressionSpan span, int cursor)
         {
+            var first = span.Length > 0 && span.Start < expression.Length ? expression[span.Start] : default;
+
             switch (token.Category)
             {
                 case ExpressionTokenCategory.StartOfPipedMethodCall:
                 case ExpressionTokenCategory.StartOfNullConditionalPipedMethodCall:
                 {
+                    if (first == Arrow[0] || first == ExpressionToken.QuestionMark)
+                    {
+                        return (span.Start, span.End);
+                    }
+
                     // The "#" after "->" or "?->".
                     var arrow = expression.LastIndexOf(Arrow, Math.Max(0, span.Start - 1), StringComparison.Ordinal);
 
@@ -160,6 +168,15 @@ namespace Jolt.LanguageServer.Mapping
                 case ExpressionTokenCategory.NullSafePropertyDereference:
                 {
                     var name = token.Value ?? string.Empty;
+
+                    // Older libraries' first span after a null-safe variable (e.g. ".a?" in "@x?.a?.b") also starts with a
+                    // dot, but is a character too far along, so the span has to end with the name to be kept.
+                    if ((first == ExpressionToken.Dot || first == ExpressionToken.QuestionMark) && span.Length > name.Length
+                        && string.CompareOrdinal(expression, span.End - name.Length, name, 0, name.Length) == 0)
+                    {
+                        return (span.Start, span.End);
+                    }
+
                     var index = name.Length == 0 ? -1 : expression.IndexOf(name, cursor, StringComparison.Ordinal);
 
                     if (index <= 0 || expression[index - 1] != ExpressionToken.Dot)
@@ -174,6 +191,11 @@ namespace Jolt.LanguageServer.Mapping
 
                 case ExpressionTokenCategory.RangeExpressionOperator:
                 {
+                    if (span.Length == RangeOperator.Length)
+                    {
+                        return (span.Start, span.End);
+                    }
+
                     var index = expression.IndexOf(RangeOperator, cursor, StringComparison.Ordinal);
 
                     return index < 0 ? (span.Start, span.End) : (index, index + RangeOperator.Length);
