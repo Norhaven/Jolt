@@ -17,6 +17,7 @@ All notable changes to the Jolt Language extension will be documented in this fi
 - **Jolt: New Transformer** creates a transformer with a sample input file and opens its preview, from the Command Palette, **File > New File...**, or a folder in the Explorer
 - A **Get Started with Jolt** walkthrough, also opened by its command
 - **Jolt: Try Refactorings** opens an unsaved sample transformer with the Refactor menu open, to try the refactorings on (also from the walkthrough)
+- The included Jolt library reads `\'` within a string literal as a quote that's part of the string (e.g. `"#valueOf($.name) == 'O\\'Brien'"`) and `\\` as a single backslash (so `'C:\\'` ends in one), and accepts an empty string literal (`''`), which validation and the preview use. A library set with `jolt.library.path` reads them as its own version does
 - **Jolt: Create Methods File** creates a `.jolt/methods.json` file listing the custom methods (with parameters inferred from their calls) and transformers that a folder's transformers use but no methods file lists, or adds them to the folder's existing one
 
 ### 2.0.0

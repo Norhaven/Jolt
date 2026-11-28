@@ -157,6 +157,79 @@
           }
         }
       ]
+    },
+    {
+      "name": "String literals with escaped quotes",
+      "source": {
+        "name": "O'Brien"
+      },
+      "tests": [
+        {
+          "name": "A quote escaped with a backslash is part of the string",
+          "transformer": {
+            "joined": "['it\\'s', 'fine']->#joinWith(' ')",
+            "onlyQuotes": "['\\'', 'quoted', '\\'']->#joinWith('|')",
+            "inObject": "{ 'text': 'don\\'t', 'it\\'s': 1 }",
+            "compared": "#valueOf($.name) == 'O\\'Brien'"
+          },
+          "result": {
+            "joined": "it's fine",
+            "onlyQuotes": "'|quoted|'",
+            "inObject": { "text": "don't", "it's": 1 },
+            "compared": true
+          }
+        },
+        {
+          "name": "A backslash that isn't before a quote is kept as it is",
+          "transformer": {
+            "backslash": "['a\\b', '\\d+']->#joinWith(',')"
+          },
+          "result": {
+            "backslash": "a\\b,\\d+"
+          }
+        },
+        {
+          "name": "A backslash escaped with a backslash is a single backslash, so a string can end in one",
+          "transformer": {
+            "endsInBackslash": "['C:\\\\', 'temp\\\\']->#joinWith('|')",
+            "onlyABackslash": "['\\\\', 'x']->#joinWith('|')",
+            "backslashThenQuote": "['a\\\\\\'b']->#joinWith('|')",
+            "inObject": "{ 'path': 'C:\\\\' }"
+          },
+          "result": {
+            "endsInBackslash": "C:\\|temp\\",
+            "onlyABackslash": "\\|x",
+            "backslashThenQuote": "a\\'b",
+            "inObject": { "path": "C:\\" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empty string literals",
+      "source": {
+        "empty": "",
+        "name": "Jolt"
+      },
+      "tests": [
+        {
+          "name": "An empty string literal is an empty string",
+          "transformer": {
+            "joined": "['a', 'b']->#joinWith('')",
+            "inArray": "['', 'x']",
+            "inObject": "{ 'text': '' }",
+            "comparedToEmpty": "#valueOf($.empty) == ''",
+            "comparedToText": "#valueOf($.name) == ''"
+          },
+          "result": {
+            "joined": "ab",
+            "inArray": [ "", "x" ],
+            "inObject": { "text": "" },
+            "comparedToEmpty": true,
+            "comparedToText": false
+          }
+        }
+      ]
     }
   ]
 }

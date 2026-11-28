@@ -646,8 +646,20 @@ property-name-char
     ;
 
 ### Jolt string literals use single quotes inside expression strings.
+### A single quote or a backslash is included by escaping it with a
+### backslash ("\'" or "\\"), e.g. 'it\'s' is the text it's and 'C:\\'
+### is the text C:\.  Any other backslash is kept as it is, e.g. '\d+'
+### is the text \d+.  A literal may be empty ('').  In a transformer's
+### JSON, each backslash is itself escaped:
+### "#valueOf($.name) == 'O\\'Brien'".
 string-literal
-    = "'" { any-char-except-single-quote } "'"
+    = "'" { string-char } "'"
+    ;
+
+string-char
+    = "\'"
+    | "\\"
+    | ? any character except "'" ?
     ;
 
 number-literal

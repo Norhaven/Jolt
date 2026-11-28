@@ -344,6 +344,44 @@ namespace Jolt.Parsing
         }
 
         /// <summary>
+        /// Reads the text of a quoted value (e.g. 'text' or into 'name') once its opening quote, at the given offset, has been
+        /// consumed, up to but not including its closing quote, which may be straight after it (e.g. ''). A quote or a
+        /// backslash is included in the text when it's escaped with a backslash (e.g. 'it\'s', or 'C:\\' for text that ends
+        /// in a backslash), and any other backslash is kept as it is (e.g. the "\d" of a pattern). The token's span covers
+        /// the text as it's written, so it's set here, since the text read can differ from it.
+        /// </summary>
+        private ExpressionToken TokenForQuotedText(ITokenStream<char> stream, ExpressionTokenCategory category, int? openingQuote)
+        {
+            const char Backslash = '\\';
+
+            var text = new StringBuilder();
+
+            while (!stream.IsCompleted && stream.CurrentToken != ExpressionToken.SingleQuote)
+            {
+                var current = stream.ConsumeCurrent();
+
+                if (current == Backslash && !stream.IsCompleted && (stream.CurrentToken == ExpressionToken.SingleQuote || stream.CurrentToken == Backslash))
+                {
+                    current = stream.ConsumeCurrent();
+                }
+
+                text.Append(current);
+            }
+
+            var token = new ExpressionToken(text.ToString(), category);
+
+            if (openingQuote is int start && OffsetOf(stream) is int end)
+            {
+                // A string literal's span includes its quotes (see IncludeQuotes), and a generated name's doesn't.
+                token.Span = category == ExpressionTokenCategory.StringLiteral
+                    ? ExpressionSpan.FromBounds(start, stream.IsCompleted ? end : end + 1)
+                    : ExpressionSpan.FromBounds(start + 1, end);
+            }
+
+            return token;
+        }
+
+        /// <summary>
         /// Consumes the closing quote of a quoted value (e.g. 'text' or into 'name'), which must be there.
         /// </summary>
         private void ConsumeClosingQuote(ITokenStream<char> stream)
@@ -863,9 +901,11 @@ namespace Jolt.Parsing
 
                     if (stream.CurrentToken == ExpressionToken.SingleQuote)
                     {
+                        var openingQuote = OffsetOf(stream);
+
                         stream.ConsumeCurrent();
 
-                        yield return TokenUntilMatchedWith(stream, ExpressionTokenCategory.GeneratedNameIdentifier, ExpressionToken.SingleQuote);
+                        yield return TokenForQuotedText(stream, ExpressionTokenCategory.GeneratedNameIdentifier, openingQuote);
 
                         ConsumeClosingQuote(stream);
                     }
@@ -889,9 +929,11 @@ namespace Jolt.Parsing
             }
             else if (stream.CurrentToken == ExpressionToken.SingleQuote)
             {
+                var openingQuote = OffsetOf(stream);
+
                 stream.ConsumeCurrent();
 
-                yield return TokenUntilMatchedWith(stream, ExpressionTokenCategory.StringLiteral, ExpressionToken.SingleQuote);
+                yield return TokenForQuotedText(stream, ExpressionTokenCategory.StringLiteral, openingQuote);
 
                 ConsumeClosingQuote(stream);
             }

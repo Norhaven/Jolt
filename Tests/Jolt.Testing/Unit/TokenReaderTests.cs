@@ -53,5 +53,31 @@ namespace Jolt.Testing.Unit
         {
             ReadSpans(expression).Should().Be(expected, "because a range operator covers its '..'");
         }
+
+        [Theory]
+        [InlineData(@"#concat('it\'s', 'a\b')", "it's|a\\b", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'it\'s' | ParameterSeparator , | StringLiteral 'a\b' | CloseParenthesesGroup )")]
+        [InlineData(@"#concat('\'', '\'\'')", "'|''", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral '\'' | ParameterSeparator , | StringLiteral '\'\'' | CloseParenthesesGroup )")]
+        [InlineData(@"#concat('C:\\', '\\\'')", @"C:\|\'", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'C:\\' | ParameterSeparator , | StringLiteral '\\\'' | CloseParenthesesGroup )")]
+        [InlineData(@"#concat('', 'a')", "|a", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral '' | ParameterSeparator , | StringLiteral 'a' | CloseParenthesesGroup )")]
+        public void ReadToEnd_WithEscapedQuote_ShouldIncludeItInTheString(string expression, string expectedValues, string expectedSpans)
+        {
+            var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
+            var values = reader.ReadToEnd(expression, EvaluationMode.PropertyValue).Where(x => x.Category == ExpressionTokenCategory.StringLiteral).Select(x => x.Value);
+
+            string.Join("|", values).Should().Be(expectedValues, "because an escaped quote or backslash is part of the string, and other backslashes are kept");
+            ReadSpans(expression).Should().Be(expectedSpans, "because a string literal's span covers it as it's written");
+        }
+
+        [Fact]
+        public void ReadToEnd_WithEscapedQuoteInGeneratedName_ShouldIncludeItInTheName()
+        {
+            const string expression = @"#foreach(@x in $.a) into 'it\'s'";
+            var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
+            var name = reader.ReadToEnd(expression, EvaluationMode.PropertyName).Single(x => x.Category == ExpressionTokenCategory.GeneratedNameIdentifier);
+            var span = name.Span ?? new ExpressionSpan(0, 0);
+
+            name.Value.Should().Be("it's", "because an escaped quote is part of the name");
+            expression.Substring(span.Start, span.Length).Should().Be(@"it\'s", "because a generated name's span covers it as it's written, without its quotes");
+        }
     }
 }

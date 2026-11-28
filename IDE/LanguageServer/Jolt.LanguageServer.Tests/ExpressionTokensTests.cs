@@ -95,6 +95,20 @@ namespace Jolt.LanguageServer.Tests
         }
 
         [Fact]
+        public void Read_KeepsAnEscapedQuoteWithinItsStringLiteral()
+        {
+            // The document has "\\'", which Jolt reads as an escaped quote within the literal.
+            var (result, text) = Read("{ \"a\": \"#tr¦im('it\\\\'s', 'a\\\\b')\" }");
+
+            Assert.Null(result!.Error);
+            Assert.Equal(new[]
+            {
+                "StartOfMethodCall #", "Identifier trim", "StartOfMethodParameters (", "StringLiteral 'it\\\\'s'", "ParameterSeparator ,",
+                "StringLiteral 'a\\\\b'", "CloseParenthesesGroup )",
+            }, Describe(result, text));
+        }
+
+        [Fact]
         public void Read_ReadsAPropertyNameAsOne()
         {
             var (result, text) = Read("{ \"#foreach(@x in $.a) in¦to 'b'\": [] }");
