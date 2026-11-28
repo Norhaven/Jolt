@@ -2,7 +2,10 @@ import * as vscode from 'vscode';
 import { showWalkthroughPageCommand } from './walkthroughPages';
 import { markWalkthroughProgress } from './walkthroughProgress';
 import { createExpressionReader, Extraction, getExtractVariable, getInlineVariable, getPipeRefactorings, getRefactoringOffsets, Refactoring, TextEdit } from './language/refactorings';
-import { enableValidation, isValidationEnabled, LanguageServerController } from './languageServer';
+import { enableValidation, isValidationEnabled, LanguageServerController, ServerStatus } from './languageServer';
+
+/** How long Try Refactorings waits for the language server to start, which takes a few seconds (longer on a first run). */
+const serverStartTimeout = 60000;
 
 /** Renames the variable at a position of a document, once an extracted variable has been added to it. */
 export const renameVariableAtCommand = 'jolt.renameVariableAt';
@@ -85,30 +88,56 @@ export class JoltRefactoringProvider implements vscode.CodeActionProvider, vscod
 	}
 
 	/**
-	 * Checks that the language server, which reads expressions for the refactorings, is running, offering to turn
-	 * validation on when that's why it isn't.
+	 * Checks that the language server, which reads expressions for the refactorings, is running, waiting for it while
+	 * it starts (e.g. just after VS Code opens), and offering to turn validation on when that's why it isn't.
 	 */
 	private async ensureServer(): Promise<boolean> {
-		const status = this.server.status;
-
-		if (status.state === 'running') {
-			return true;
-		}
-
-		if (!isValidationEnabled()) {
+		if (this.server.status.state === 'disabled' || !isValidationEnabled()) {
 			const turnOn = 'Turn On Validation';
 			const answer = await vscode.window.showWarningMessage('Refactorings need the Jolt language server, which is off with validation.', turnOn);
 
-			if (answer === turnOn) {
-				await enableValidation();
+			if (answer !== turnOn) {
+				return false;
 			}
-		} else {
-			void vscode.window.showWarningMessage(status.state === 'starting'
-				? 'The Jolt language server is still starting. Try again in a moment.'
-				: 'Refactorings need the Jolt language server, which couldn\'t be started.');
+
+			await enableValidation();
 		}
 
-		return false;
+		const status = await this.waitForServer();
+
+		if (status.state !== 'running') {
+			void vscode.window.showWarningMessage('Refactorings need the Jolt language server, which couldn\'t be started.');
+		}
+
+		return status.state === 'running';
+	}
+
+	/** Waits, with a progress notification, for the language server to finish starting (or to stop trying). */
+	private waitForServer(): Thenable<ServerStatus> {
+		// Turning validation on starts the server once the setting's change is seen, which may not have happened yet.
+		if (this.server.status.state === 'running' || this.server.status.state === 'failed') {
+			return Promise.resolve(this.server.status);
+		}
+
+		return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Starting the Jolt language server...' }, () =>
+			new Promise<ServerStatus>(resolve => {
+				const done = (status: ServerStatus) => {
+					subscription.dispose();
+					clearTimeout(timer);
+					resolve(status);
+				};
+				const subscription = this.server.onDidChangeStatus(status => {
+					if (status.state === 'running' || status.state === 'failed') {
+						done(status);
+					}
+				});
+				const timer = setTimeout(() => done(this.server.status), serverStartTimeout);
+
+				// It may have finished between the check above and subscribing.
+				if (this.server.status.state === 'running' || this.server.status.state === 'failed') {
+					done(this.server.status);
+				}
+			}));
 	}
 
 	dispose(): void {

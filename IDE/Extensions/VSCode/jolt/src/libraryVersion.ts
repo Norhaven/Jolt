@@ -9,6 +9,7 @@ import {
 	hasMajorVersion,
 	isSameVersion,
 	joltPackageName,
+	mayHoldProjects,
 	parseVersion,
 	projectFileGlob
 } from './language/libraryVersion';
@@ -23,6 +24,8 @@ const dismissedKey = 'jolt.library.dismissedVersions';
 const projectExclude = '**/{node_modules,bin,obj,.git}/**';
 const maxProjectFiles = 2000;
 const rescanDelay = 500;
+/** How often, at most, the projects are looked for again when VS Code's window gets the focus back. */
+const focusRescanInterval = 30000;
 
 /** A version of the Jolt package that a project file refers to. */
 export interface ProjectReference {
@@ -55,12 +58,16 @@ export class JoltLibraryVersions implements vscode.Disposable {
 	private references: ProjectReference[] = [];
 	private scanTimer: NodeJS.Timeout | undefined;
 	private scanned = false;
+	private lastScan = 0;
 	private notified = new Set<string>();
 
 	readonly onDidChange = this.changed.event;
 
 	constructor(private readonly context: vscode.ExtensionContext, private readonly server: LanguageServerController) {
 		const watcher = vscode.workspace.createFileSystemWatcher(projectFileGlob);
+		// Project files written straight away in a new folder can be missed by the watcher above (as on Linux, before
+		// the folder is watched), so the projects are also looked for again when a folder is created.
+		const folderWatcher = vscode.workspace.createFileSystemWatcher('**/*', false, true, true);
 		const rescan = () => this.scheduleScan();
 
 		this.disposables.push(
@@ -68,6 +75,14 @@ export class JoltLibraryVersions implements vscode.Disposable {
 			watcher.onDidCreate(rescan),
 			watcher.onDidChange(rescan),
 			watcher.onDidDelete(rescan),
+			folderWatcher,
+			folderWatcher.onDidCreate(uri => void this.rescanIfFolder(uri)),
+			// Anything still missed (e.g. while the window was in the background) is found when it's back in focus.
+			vscode.window.onDidChangeWindowState(e => {
+				if (e.focused && Date.now() - this.lastScan >= focusRescanInterval) {
+					this.scheduleScan();
+				}
+			}),
 			vscode.workspace.onDidChangeWorkspaceFolders(rescan),
 			vscode.workspace.onDidChangeConfiguration(e => {
 				if (e.affectsConfiguration(checkSetting)) {
@@ -113,7 +128,23 @@ export class JoltLibraryVersions implements vscode.Disposable {
 		this.scanTimer = setTimeout(() => void this.scan(), rescanDelay);
 	}
 
+	private async rescanIfFolder(uri: vscode.Uri): Promise<void> {
+		if (!mayHoldProjects(vscode.workspace.asRelativePath(uri, false))) {
+			return;
+		}
+
+		try {
+			if ((await vscode.workspace.fs.stat(uri)).type & vscode.FileType.Directory) {
+				this.scheduleScan();
+			}
+		} catch {
+			// It was removed again straight away.
+		}
+	}
+
 	private async scan(): Promise<void> {
+		this.lastScan = Date.now();
+
 		const files = await vscode.workspace.findFiles(projectFileGlob, projectExclude, maxProjectFiles);
 		const decoder = new TextDecoder();
 		const found = await Promise.all(files.map(async uri => {

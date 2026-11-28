@@ -6,8 +6,22 @@ import {
 	getComparableVersions,
 	hasMajorVersion,
 	isSameVersion,
+	mayHoldProjects,
 	parseVersion
 } from '../language/libraryVersion';
+
+test('a new folder is looked in for projects unless it is build output, packages, or hidden', () => {
+	assert.equal(mayHoldProjects('App'), true);
+	assert.equal(mayHoldProjects('src/App.Core'), true);
+	assert.equal(mayHoldProjects('src\\Bin.Tools'), true);
+	assert.equal(mayHoldProjects('App/bin'), false);
+	assert.equal(mayHoldProjects('App/obj/Debug'), false);
+	assert.equal(mayHoldProjects('App/Bin/Release'), false);
+	assert.equal(mayHoldProjects('node_modules/x'), false);
+	assert.equal(mayHoldProjects('.git/objects'), false);
+	assert.equal(mayHoldProjects('.jolt/Transformer'), false);
+	assert.equal(mayHoldProjects(''), false);
+});
 
 const versionsIn = (fileName: string, text: string) => findJoltReferences(fileName, text).map(x => x.version);
 

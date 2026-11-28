@@ -48,8 +48,7 @@ export class VSCodeWindow {
 	async runCommand(title: string): Promise<void> {
 		await this.page.keyboard.press('F1');
 		await this.quickInput.fill(`>${title}`);
-		await this.quickInputRow(title).waitFor();
-		await this.page.keyboard.press('Enter');
+		await this.acceptQuickInputRow(title);
 	}
 
 	/**
@@ -67,8 +66,7 @@ export class VSCodeWindow {
 		// Quick Open's file search may not have caught up with a file that was just written, but it always finds a
 		// file by its full path.
 		await this.quickInput.fill(file);
-		await this.quickInputRow(name).waitFor();
-		await this.page.keyboard.press('Enter');
+		await this.acceptQuickInputRow(name);
 		await expect(this.page.locator('.tab.active', { hasText: name })).toBeVisible();
 		await expect(this.editor).toBeVisible();
 
@@ -106,8 +104,18 @@ export class VSCodeWindow {
 		return this.page.locator('.quick-input-widget .quick-input-box input');
 	}
 
-	private quickInputRow(text: string): Locator {
-		return this.page.locator('.quick-input-widget .monaco-list-row', { hasText: text }).first();
+	/**
+	 * Accepts the quick input's row with the given label, once it's the focused one. Rows from before the typed text
+	 * was filtered on can still be shown (e.g. the Command Palette's recently used commands, which may include the
+	 * one wanted), and Enter pressed then runs whichever is focused, or is lost while the list is being updated. The
+	 * label has to match whole, since another row's can contain it (e.g. "View: Close All Editors in Group").
+	 */
+	private async acceptQuickInputRow(label: string): Promise<void> {
+		const row = this.page.locator('.quick-input-widget .monaco-list-row.focused .label-name', { hasText: new RegExp(`^${escapeRegExp(label)}$`) });
+
+		// The quick input isn't waited on to close, since some commands ask for something else in it (e.g. a name).
+		await expect(row).toBeVisible();
+		await this.page.keyboard.press('Enter');
 	}
 }
 

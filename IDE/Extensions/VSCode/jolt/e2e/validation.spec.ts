@@ -70,12 +70,24 @@ test.describe('Language status', () => {
 		} finally {
 			await vscode.setWorkspaceSettings({});
 		}
+
+		// Going back to the included library restarts the server, without an error about the settings change being sent
+		// to the server that's being replaced.
+		await expect(async () => {
+			await vscode.page.keyboard.press('Escape');
+			await vscode.page.locator('#status\\.languageStatus').click();
+			await expect(vscode.hover).toContainText('Validating with Jolt', { timeout: 2000 });
+			await expect(vscode.hover).not.toContainText('Validating and previewing with', { timeout: 2000 });
+		}).toPass({ timeout: 30000 });
+		await vscode.page.keyboard.press('Escape');
+		await expect(vscode.page.locator('.notifications-toasts', { hasText: 'didChangeConfiguration' })).toHaveCount(0);
 	});
 
 	test('points out when the projects use another Jolt version', async ({ vscode }) => {
-		const project = path.join(vscode.workspace, 'App', 'App.csproj');
+		// The project is written in the workspace folder, which is already watched. On Linux, a file written straight
+		// away in a new folder can be missed by VS Code's file watcher, which isn't watching that folder yet.
+		const project = path.join(vscode.workspace, 'App.csproj');
 
-		fs.mkdirSync(path.dirname(project), { recursive: true });
 		fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Jolt" Version="2.5.0" /></ItemGroup></Project>');
 
 		try {
@@ -86,7 +98,30 @@ test.describe('Language status', () => {
 			await expect(vscode.hover).toContainText('(projects use 2.5.0)');
 			await expect(vscode.hover).toContainText('Show Project');
 		} finally {
-			fs.rmSync(path.dirname(project), { recursive: true, force: true });
+			fs.rmSync(project, { force: true });
+		}
+	});
+
+	test('finds a project written straight away in a new folder', async ({ vscode }) => {
+		// As "dotnet new console -o App" does. On Linux, VS Code's file watcher can miss the project, which isn't watched
+		// for until its folder is, so the projects are looked for again when a folder is created. The version differs
+		// from the test above's, whose warning is only shown once.
+		const folder = path.join(vscode.workspace, 'NewApp');
+
+		fs.mkdirSync(folder, { recursive: true });
+		fs.writeFileSync(path.join(folder, 'NewApp.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Jolt" Version="2.5.1" /></ItemGroup></Project>');
+
+		try {
+			await vscode.openFile('Transformer.jolt.json');
+
+			await expect(async () => {
+				await vscode.page.keyboard.press('Escape');
+				await vscode.page.locator('#status\\.languageStatus').click();
+				// The test above's project may not have been found to be removed yet, and is then listed too.
+				await expect(vscode.hover).toContainText(/projects use [^)]*2\.5\.1/, { timeout: 2000 });
+			}).toPass({ timeout: 30000 });
+		} finally {
+			fs.rmSync(folder, { recursive: true, force: true });
 		}
 	});
 });

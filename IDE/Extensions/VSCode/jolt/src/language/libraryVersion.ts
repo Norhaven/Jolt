@@ -4,6 +4,21 @@ export const joltPackageName = 'Jolt';
 /** The files that can say which version of a NuGet package a .NET project uses. */
 export const projectFileGlob = '**/{*.csproj,*.fsproj,*.vbproj,Directory.Packages.props,Directory.Build.props,Directory.Build.targets,packages.config}';
 
+/** The folders that project files aren't looked for in (build output, packages, and source control). */
+const excludedFolders = new Set(['node_modules', 'bin', 'obj']);
+
+/**
+ * Gets whether a new folder, given by its path relative to the workspace folder, might have project files written in
+ * it, which a file watcher can miss when they're written straight away (e.g. by "dotnet new console -o App"). Build
+ * output, packages, and hidden folders (e.g. ".git" or ".vs") are left out, as they're often created and never have
+ * the projects.
+ */
+export function mayHoldProjects(relativePath: string): boolean {
+	const segments = relativePath.split(/[\\/]/).filter(x => x.length > 0);
+
+	return segments.length > 0 && !segments.some(x => excludedFolders.has(x.toLowerCase()) || x.startsWith('.'));
+}
+
 /** A reference to the Jolt package in a project file, with the version as written (e.g. "3.0.0" or "$(JoltVersion)"). */
 export interface PackageReference {
 	version: string;

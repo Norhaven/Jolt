@@ -110,20 +110,30 @@ test('the walkthrough\'s Try Refactorings button opens a sample with the Refacto
 	await expect(vscode.page.locator('.action-widget .monaco-list-row', { hasText: 'Convert to pipe into \'#toUpperCase\'' })).toBeVisible();
 	await vscode.page.keyboard.press('Escape');
 
-	// The message is short enough to be shown whole, and offers the steps beside the sample.
-	const toast = vscode.page.locator('.notifications-toasts .notification-toast');
+	// The message is short enough to be shown whole, and offers the steps beside the sample. It's found by its text, as
+	// the language server may have been starting (e.g. when this test runs first), which another toast shows.
+	const message = 'This sample has a place to try each refactoring. Press Ctrl+Shift+R to see them.';
+	const toast = vscode.page.locator('.notifications-toasts .notification-toast', { hasText: message });
 
-	await expect(toast).toContainText('This sample has a place to try each refactoring. Press Ctrl+Shift+R to see them.');
+	await expect(toast).toContainText(message);
 	await toast.getByRole('button', { name: 'Show How' }).click();
 
 	await expect(vscode.page.locator('.tab', { hasText: 'Preview refactor.md' })).toBeVisible();
 
-	// The sample is unsaved, so it's closed without saving it, and then the rest are closed. The Command Palette doesn't
-	// open from within the preview, so the sample is focused first.
-	await vscode.page.locator('.tab', { hasText: 'Untitled' }).click();
+	// Neither the preview nor the walkthrough passes keys on to the Command Palette, and the walkthrough takes the focus
+	// whenever it's shown again (closing the Command Palette if it's open), so their tabs are closed directly first.
+	for (const name of ['Preview refactor.md', 'Welcome']) {
+		const tab = vscode.page.locator('.tab', { hasText: name });
+
+		await tab.hover();
+		await tab.locator('.tab-actions .action-label').click();
+		await expect(tab).toHaveCount(0);
+	}
+
+	// The sample, now the only editor, is unsaved, so it's closed without saving it.
+	await expect(vscode.page.locator('.tab.active', { hasText: 'Untitled' })).toBeVisible();
 	await vscode.runCommand('View: Revert and Close Editor');
-	await expect(vscode.page.locator('.tab', { hasText: 'Untitled' })).toHaveCount(0);
-	await vscode.closeAllEditors();
+	await expect(vscode.page.locator('.tab')).toHaveCount(0);
 });
 
 test.describe('Refactorings', () => {

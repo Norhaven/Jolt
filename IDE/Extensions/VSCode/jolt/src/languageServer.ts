@@ -253,7 +253,15 @@ export class LanguageServerController implements vscode.Disposable {
 				// Settings changes are sent to the server under "jolt", in the same shape as the initialization options.
 				synchronize: { configurationSection: 'jolt' },
 				initializationOptions: { validation: { allowUnsafeMethods: getAllowUnsafeMethods() } },
-				outputChannel: this.output
+				outputChannel: this.output,
+				middleware: {
+					workspace: {
+						// A change that stops this client (e.g. to jolt.library.path, which restarts the server with another
+						// library, or turning validation off) is also sent to it, which would start it again, fail since it's
+						// being replaced, and report that as an error. It isn't needed then, as a new server reads the settings.
+						didChangeConfiguration: (sections, next) => this.client === client && client.isRunning() ? next(sections) : Promise.resolve()
+					}
+				}
 			};
 
 			const client = new LanguageClient('jolt', 'Jolt Language Server', serverOptions, clientOptions);
