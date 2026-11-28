@@ -287,6 +287,11 @@
           "default": true,
           "markdownDescription": "Point out the JSON Paths of a transformer that none of its preview input files have a value at, as information in the Problems panel. Paths that can rightly select nothing, such as those with a wildcard or filter, or in an expression with `#exists`, `#isMissing`, `??` or `?->`, aren't checked."
         },
+        "jolt.files.createAsJsonc": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Create new transformers and preview input files as JSONC (`.jolt.jsonc` and `.input.jsonc`), so that they can have comments, rather than as JSON (`.jolt.json` and `.input.json`). The output expected from an input file is saved with the same kind of ending as the input file (`.expected.jsonc` for an `.input.jsonc` file). Files that already exist keep their names."
+        },
         "jolt.library.path": {
           "type": "string",
           "default": "",
@@ -307,7 +312,8 @@
           "jolt"
         ],
         "extensions": [
-          ".jolt.json"
+          ".jolt.json",
+          ".jolt.jsonc"
         ],
         "configuration": "./language-configuration.json"
       }
@@ -325,7 +331,10 @@
         "url": "./schemas/jolt-methods.schema.json"
       },
       {
-        "fileMatch": "**/.jolt/*/*.input.json",
+        "fileMatch": [
+          "**/.jolt/*/*.input.json",
+          "**/.jolt/*/*.input.jsonc"
+        ],
         "url": "./schemas/jolt-preview-input.schema.json"
       }
     ],
@@ -623,7 +632,7 @@
           {
             "id": "newTransformer",
             "title": "Create a transformer",
-            "description": "A transformer is a JSON file ending in .jolt.json whose property names and values hold Jolt expressions. Start with a sample one, along with an input file to try it on. [Learn more](command:jolt.showWalkthroughPage?%5B%22newTransformer%22%5D)\n[New Transformer](command:jolt.newTransformer)",
+            "description": "A transformer is a JSON file ending in .jolt.json (or .jolt.jsonc, to write comments in it) whose property names and values hold Jolt expressions. Start with a sample one, along with an input file to try it on. [Learn more](command:jolt.showWalkthroughPage?%5B%22newTransformer%22%5D)\n[New Transformer](command:jolt.newTransformer)",
             "media": {
               "markdown": "walkthrough/newTransformer.md"
             },

@@ -81,12 +81,29 @@ namespace Jolt.LanguageServer.Mapping
     }
 
     /// <summary>
-    /// Parses strict JSON (as accepted by System.Text.Json, which Jolt uses) into a tree that keeps the location of
-    /// each value, which the validation issues reported by Jolt do not include.
+    /// Represents a comment ("// ..." or "/* ... */") in a JSONC document, with <see cref="End"/> exclusive.
+    /// </summary>
+    internal readonly struct JsonCommentSpan
+    {
+        public JsonCommentSpan(int start, int end)
+        {
+            Start = start;
+            End = end;
+        }
+
+        public int Start { get; }
+
+        public int End { get; }
+    }
+
+    /// <summary>
+    /// Parses JSON (as accepted by System.Text.Json, which Jolt uses), along with the comments of JSONC, into a tree
+    /// that keeps the location of each value, which the validation issues reported by Jolt do not include.
     /// </summary>
     internal sealed class JsonSyntaxParser
     {
         private readonly string _text;
+        private readonly List<JsonCommentSpan> _comments = new List<JsonCommentSpan>();
         private int _position;
 
         private JsonSyntaxParser(string text)
@@ -98,9 +115,19 @@ namespace Jolt.LanguageServer.Mapping
         /// Parses the given text as a single JSON value.
         /// </summary>
         /// <exception cref="JsonSyntaxException">The text is not valid JSON.</exception>
-        public static JsonSyntaxNode Parse(string text)
+        public static JsonSyntaxNode Parse(string text) => Parse(text, out _);
+
+        /// <summary>
+        /// Parses the given text as a single JSON value, which may have comments between its tokens (as JSONC does).
+        /// </summary>
+        /// <param name="text">The text to parse.</param>
+        /// <param name="comments">The comments in the text, in order.</param>
+        /// <exception cref="JsonSyntaxException">The text is not valid JSON.</exception>
+        public static JsonSyntaxNode Parse(string text, out IReadOnlyList<JsonCommentSpan> comments)
         {
             var parser = new JsonSyntaxParser(text);
+
+            comments = parser._comments;
 
             // A byte order mark is not part of the content.
             if (text.Length > 0 && text[0] == '﻿')
@@ -358,9 +385,42 @@ namespace Jolt.LanguageServer.Mapping
 
         private void SkipWhitespace()
         {
-            while (_position < _text.Length && (_text[_position] == ' ' || _text[_position] == '\t' || _text[_position] == '\n' || _text[_position] == '\r'))
+            while (_position < _text.Length)
             {
-                _position++;
+                var c = _text[_position];
+
+                if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+                {
+                    _position++;
+                }
+                else if (c == '/' && _position + 1 < _text.Length && _text[_position + 1] == '/')
+                {
+                    var start = _position;
+
+                    while (_position < _text.Length && _text[_position] != '\n' && _text[_position] != '\r')
+                    {
+                        _position++;
+                    }
+
+                    _comments.Add(new JsonCommentSpan(start, _position));
+                }
+                else if (c == '/' && _position + 1 < _text.Length && _text[_position + 1] == '*')
+                {
+                    var start = _position;
+                    var end = _text.IndexOf("*/", _position + 2, StringComparison.Ordinal);
+
+                    if (end < 0)
+                    {
+                        throw new JsonSyntaxException("Unterminated comment, expected a closing '*/'.", start);
+                    }
+
+                    _position = end + 2;
+                    _comments.Add(new JsonCommentSpan(start, _position));
+                }
+                else
+                {
+                    return;
+                }
             }
         }
 

@@ -6,8 +6,10 @@ import {
 	getExpectedFileName,
 	getCalledMethodNames,
 	getInputName,
+	getNewFileSuffixes,
 	getPreviewLenses,
 	getTransformerPrefix,
+	isExpectedFileName,
 	normalizeInputName,
 	previewLensLine,
 	renderPreview,
@@ -19,6 +21,9 @@ test('a transformer\'s prefix is its file name without the transformer ending', 
 	assert.equal(getTransformerPrefix('orders.v2.jolt.json'), 'orders.v2');
 	assert.equal(getTransformerPrefix('Orders.JOLT.JSON'), 'Orders');
 	assert.equal(getTransformerPrefix('.jolt.json'), undefined);
+	assert.equal(getTransformerPrefix('orders.jolt.jsonc'), 'orders');
+	assert.equal(getTransformerPrefix('Orders.JOLT.JSONC'), 'Orders');
+	assert.equal(getTransformerPrefix('.jolt.jsonc'), undefined);
 	assert.equal(getTransformerPrefix('orders.json'), undefined);
 });
 
@@ -138,6 +143,21 @@ test('without an input file or a running server, the preview says why', () => {
 test('an input file\'s expected output is kept beside it', () => {
 	assert.equal(getExpectedFileName('multi-item-order.input.json'), 'multi-item-order.expected.json');
 	assert.equal(getExpectedFileName('methods.json'), undefined);
+	// An input file written as JSONC has its expected output written as JSONC too.
+	assert.equal(getExpectedFileName('multi-item-order.input.jsonc'), 'multi-item-order.expected.jsonc');
+	assert.ok(isExpectedFileName('multi-item-order.expected.json'));
+	assert.ok(isExpectedFileName('multi-item-order.Expected.JSONC'));
+	assert.ok(!isExpectedFileName('multi-item-order.input.jsonc'));
+});
+
+test('input files may be written as JSON or JSONC', () => {
+	assert.equal(getInputName('multi-item-order.input.jsonc'), 'multi-item-order');
+	assert.equal(getInputName('.input.jsonc'), undefined);
+});
+
+test('new files are given the JSONC endings when created as JSONC', () => {
+	assert.deepEqual(getNewFileSuffixes(false), { transformer: '.jolt.json', input: '.input.json' });
+	assert.deepEqual(getNewFileSuffixes(true), { transformer: '.jolt.jsonc', input: '.input.jsonc' });
 });
 
 test('the output is compared with the expected one as JSON', () => {

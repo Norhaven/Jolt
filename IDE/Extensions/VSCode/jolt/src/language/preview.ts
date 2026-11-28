@@ -2,8 +2,29 @@ import { parse, ParseError } from 'jsonc-parser';
 
 /**
  * The file name ending of transformers, whose name before it (the prefix) names the folder of their preview inputs.
+ * New transformers are created with it.
  */
 export const transformerSuffix = '.jolt.json';
+
+/**
+ * The file name ending of transformers written as JSONC, which may have comments.
+ */
+export const jsoncTransformerSuffix = '.jolt.jsonc';
+
+/**
+ * The file name endings of transformers, longest first so that a name is matched with the whole of its ending.
+ */
+export const transformerSuffixes: readonly string[] = [jsoncTransformerSuffix, transformerSuffix];
+
+/**
+ * A glob matching transformers of either kind, e.g. orders.jolt.json and orders.jolt.jsonc.
+ */
+export const transformerGlob = '**/*.{jolt.json,jolt.jsonc}';
+
+/**
+ * Describes the transformer files, for messages, e.g. "a .jolt.json or .jolt.jsonc file".
+ */
+export const transformerFileDescription = `${transformerSuffix} or ${jsoncTransformerSuffix}`;
 
 /**
  * The file name ending of preview input files, e.g. .jolt/orders/multi-item-order.input.json for orders.jolt.json.
@@ -11,10 +32,68 @@ export const transformerSuffix = '.jolt.json';
 export const inputSuffix = '.input.json';
 
 /**
+ * The file name ending of preview input files written as JSONC, which may have comments.
+ */
+export const jsoncInputSuffix = '.input.jsonc';
+
+/**
+ * The file name endings of preview input files, longest first.
+ */
+export const inputSuffixes: readonly string[] = [jsoncInputSuffix, inputSuffix];
+
+/**
  * The file name ending of the output expected from a preview input file, kept beside it, e.g.
  * .jolt/orders/multi-item-order.expected.json for .jolt/orders/multi-item-order.input.json.
  */
 export const expectedSuffix = '.expected.json';
+
+/**
+ * The file name ending of the output expected from a JSONC preview input file, e.g. multi-item-order.expected.jsonc
+ * for multi-item-order.input.jsonc.
+ */
+export const jsoncExpectedSuffix = '.expected.jsonc';
+
+/**
+ * The file name endings of expected outputs, longest first.
+ */
+export const expectedSuffixes: readonly string[] = [jsoncExpectedSuffix, expectedSuffix];
+
+/**
+ * A glob, under a .jolt folder, matching the input files of either kind.
+ */
+export const inputFileGlob = '*.{input.json,input.jsonc}';
+
+/**
+ * A glob, under a .jolt folder, matching the expected outputs of either kind.
+ */
+export const expectedFileGlob = '*.{expected.json,expected.jsonc}';
+
+/**
+ * The file name endings that files created by the extension are given, which are those of JSONC (.jolt.jsonc,
+ * .input.jsonc and .expected.jsonc) when the jolt.files.createAsJsonc setting is on.
+ */
+export interface NewFileSuffixes {
+	transformer: string;
+	input: string;
+}
+
+/**
+ * Gets the file name endings for new files, as JSONC or as JSON.
+ */
+export function getNewFileSuffixes(asJsonc: boolean): NewFileSuffixes {
+	return asJsonc
+		? { transformer: jsoncTransformerSuffix, input: jsoncInputSuffix }
+		: { transformer: transformerSuffix, input: inputSuffix };
+}
+
+/**
+ * Gets whether a file name is that of an expected output (.expected.json or .expected.jsonc).
+ */
+export function isExpectedFileName(fileName: string): boolean {
+	const lower = fileName.toLowerCase();
+
+	return expectedSuffixes.some(x => lower.endsWith(x));
+}
 
 /**
  * The folder, next to a transformer, that holds a folder of preview inputs for each transformer (along with the
@@ -44,32 +123,51 @@ export interface TransformResult {
  * Gets a transformer's prefix (e.g. "orders" for orders.jolt.json), or undefined when it isn't named as a transformer.
  */
 export function getTransformerPrefix(fileName: string): string | undefined {
-	if (!fileName.toLowerCase().endsWith(transformerSuffix) || fileName.length === transformerSuffix.length) {
+	const suffix = getTransformerSuffix(fileName);
+
+	if (suffix === undefined || fileName.length === suffix.length) {
 		return undefined;
 	}
 
-	return fileName.substring(0, fileName.length - transformerSuffix.length);
+	return fileName.substring(0, fileName.length - suffix.length);
+}
+
+/**
+ * Gets the transformer file name ending (.jolt.json or .jolt.jsonc) that a file name has, or undefined when it has neither.
+ */
+export function getTransformerSuffix(fileName: string): string | undefined {
+	const lower = fileName.toLowerCase();
+
+	return transformerSuffixes.find(x => lower.endsWith(x));
 }
 
 /**
  * Gets an input file's name without its ending (e.g. "multi-item-order"), or undefined when it isn't an input file.
  */
 export function getInputName(fileName: string): string | undefined {
-	if (!fileName.toLowerCase().endsWith(inputSuffix) || fileName.length === inputSuffix.length) {
+	const lower = fileName.toLowerCase();
+	const suffix = inputSuffixes.find(x => lower.endsWith(x));
+
+	if (suffix === undefined || fileName.length === suffix.length) {
 		return undefined;
 	}
 
-	return fileName.substring(0, fileName.length - inputSuffix.length);
+	return fileName.substring(0, fileName.length - suffix.length);
 }
 
 /**
  * Gets the file name of the output expected from an input file, e.g. "multi-item-order.expected.json" for
- * "multi-item-order.input.json", or undefined when it isn't an input file.
+ * "multi-item-order.input.json", or undefined when it isn't an input file. An input file written as JSONC
+ * (.input.jsonc) has its expected output written as JSONC too (.expected.jsonc).
  */
 export function getExpectedFileName(inputFileName: string): string | undefined {
 	const name = getInputName(inputFileName);
 
-	return name === undefined ? undefined : name + expectedSuffix;
+	if (name === undefined) {
+		return undefined;
+	}
+
+	return name + (inputFileName.toLowerCase().endsWith(jsoncInputSuffix) ? jsoncExpectedSuffix : expectedSuffix);
 }
 
 /**

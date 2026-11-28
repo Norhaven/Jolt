@@ -40,6 +40,17 @@ Let's take a quick tour of the language features and you can decide if this fits
 
 The transformation language itself is pretty straightforward and primarily relies on defining and using methods to handle the transformation work needed, both as provided by the library within the package or external methods that you will create and register for use.
 
+Transformers are JSON, but may also have comments (`// ...` and `/* ... */`, as JSONC allows), which are skipped when the transformer is read. They're useful for explaining what a part of a transformer does, and aren't part of the Jolt language itself, so they go between JSON values rather than inside the strings that hold expressions:
+
+```jsonc
+{
+    // The customer's name, as the receiving system expects it.
+    "name": "#valueOf($.customer.name)->#toUpperCase()" /* e.g. "ADA" */
+}
+```
+
+The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=Norhaven.jolt) expects transformers with comments to be in `.jolt.jsonc` files, and keeps `.jolt.json` files strict JSON.
+
 As a quick note before we move on, each property name or value that contains an expression must hold exactly one complete expression. Anything left over after it, such as an extra closing parenthesis (`#valueOf($.a))`) or a second expression without an operator between them (`#valueOf($.a) @b`), is a parsing error, as is an operator with nothing after it (`#valueOf($.a) == `).
 
 ## Methods

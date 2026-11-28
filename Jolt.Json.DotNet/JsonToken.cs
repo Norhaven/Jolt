@@ -17,9 +17,15 @@ namespace Jolt.Json.DotNet
 {
     public abstract class JsonToken : IJsonToken
     {
+        private static readonly System.Text.Json.JsonDocumentOptions _documentOptions = new System.Text.Json.JsonDocumentOptions
+        {
+            CommentHandling = System.Text.Json.JsonCommentHandling.Skip
+        };
+
         public static IJsonToken? Parse(string json)
         {
-            var token = Nodes.JsonNode.Parse(json);
+            // Comments are skipped so that transformers can be written as JSONC (e.g. in .jolt.jsonc files).
+            var token = Nodes.JsonNode.Parse(json, documentOptions: _documentOptions);
 
             return FromObject(token);
         }

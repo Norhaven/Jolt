@@ -4,10 +4,43 @@
 	"scopeName": "source.jolt",
 	"patterns": [
 		{
+			"include": "#comments"
+		},
+		{
 			"include": "#value"
 		}
 	],
 	"repository": {
+		"comments": {
+			"comment": "JSONC comments, which only .jolt.jsonc transformers may have (the language server reports them in .jolt.json ones).",
+			"patterns": [
+				{
+					"name": "comment.block.jolt",
+					"begin": "/\\*",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.jolt"
+						}
+					},
+					"end": "\\*/",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.jolt"
+						}
+					}
+				},
+				{
+					"name": "comment.line.double-slash.jolt",
+					"begin": "//",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.jolt"
+						}
+					},
+					"end": "$"
+				}
+			]
+		},
 		"value": {
 			"comment": "§1 property-value: any JSON value, where strings may carry Jolt expressions.",
 			"patterns": [
@@ -48,6 +81,9 @@
 			},
 			"patterns": [
 				{
+					"include": "#comments"
+				},
+				{
 					"include": "#expression-key"
 				},
 				{
@@ -68,6 +104,9 @@
 						}
 					},
 					"patterns": [
+						{
+							"include": "#comments"
+						},
 						{
 							"include": "#value"
 						}
@@ -91,6 +130,9 @@
 				}
 			},
 			"patterns": [
+				{
+					"include": "#comments"
+				},
 				{
 					"include": "#value"
 				},

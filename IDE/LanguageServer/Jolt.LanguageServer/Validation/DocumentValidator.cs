@@ -58,14 +58,25 @@ namespace Jolt.LanguageServer.Validation
 
         private static readonly ConcurrentDictionary<ExceptionCode, string> _codes = new ConcurrentDictionary<ExceptionCode, string>();
 
-        public static List<Diagnostic> Validate(string text, DocumentContext context, ValidationSettings settings)
+        public const string CommentNotAllowedMessage = "Comments are only allowed in .jolt.jsonc transformers. Rename this file to use the .jolt.jsonc extension, or remove the comment.";
+
+        /// <summary>
+        /// Validates a transformer document.
+        /// </summary>
+        /// <param name="text">The document's text.</param>
+        /// <param name="context">What the host application provides to the transformer.</param>
+        /// <param name="settings">The validation settings.</param>
+        /// <param name="allowComments">Whether the document may have comments (as a .jolt.jsonc file may), which are
+        /// otherwise reported (see <see cref="JsonComments.AreAllowedIn(string?)"/>).</param>
+        public static List<Diagnostic> Validate(string text, DocumentContext context, ValidationSettings settings, bool allowComments = true)
         {
             var lines = new TextLines(text);
             JsonSyntaxNode root;
+            IReadOnlyList<JsonCommentSpan> comments;
 
             try
             {
-                root = JsonSyntaxParser.Parse(text);
+                root = JsonSyntaxParser.Parse(text, out comments);
             }
             catch (JsonSyntaxException ex)
             {
@@ -81,8 +92,20 @@ namespace Jolt.LanguageServer.Validation
                 };
             }
 
-            return GetTransformers(root)
-                .SelectMany(x => ValidateTransformer(text, x, lines, context, settings))
+            // Jolt reads the transformer with its comments blanked out, at the same offsets, since the version of the
+            // library in use may not skip comments itself.
+            var jsonText = JsonComments.Blank(text, comments);
+            var commentDiagnostics = allowComments
+                ? Enumerable.Empty<Diagnostic>()
+                : comments.Select(x => new Diagnostic
+                {
+                    Range = lines.GetRange(x.Start, x.End),
+                    Severity = DiagnosticSeverity.Error,
+                    Message = CommentNotAllowedMessage
+                });
+
+            return commentDiagnostics
+                .Concat(GetTransformers(root).SelectMany(x => ValidateTransformer(jsonText, x, lines, context, settings)))
                 .ToList();
         }
 

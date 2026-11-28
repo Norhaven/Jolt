@@ -12,7 +12,7 @@ import {
 	readInputDocument,
 	resolvePath
 } from './language/inputPaths';
-import { getInputName, inputSuffix, inputsRootFolder } from './language/preview';
+import { getInputName, inputFileGlob, inputsRootFolder } from './language/preview';
 import { listInputs, PreviewController } from './preview';
 
 const reportMissingSetting = 'jolt.preview.reportMissingPaths';
@@ -44,7 +44,7 @@ export class InputPathsController implements vscode.Disposable {
 
 	constructor(private readonly preview: PreviewController) {
 		const selector: vscode.DocumentSelector = { language: 'jolt' };
-		const watcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/*${inputSuffix}`);
+		const watcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/${inputFileGlob}`);
 		const inputChanged = (uri: vscode.Uri) => {
 			if (isInputFile(uri)) {
 				this.cache.clear();

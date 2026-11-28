@@ -15,7 +15,7 @@ export function formatValidationSummary(files: readonly FileProblems[]): string 
 	const validated = `Validated ${count(files.length, 'Jolt transformer')}`;
 
 	if (files.length === 0) {
-		return 'There are no Jolt transformers (*.jolt.json files) in the workspace to validate.';
+		return 'There are no Jolt transformers (*.jolt.json or *.jolt.jsonc files) in the workspace to validate.';
 	}
 
 	if (filesWithProblems === 0) {

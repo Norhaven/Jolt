@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
-import { getTransformerPrefix, transformerSuffix } from './language/preview';
+import { getTransformerPrefix, transformerGlob, transformerSuffix } from './language/preview';
 import { getAllTransformerReferences, getTransformerReferenceAt, TransformerReference } from './language/transformerReferences';
 
 /** Where a transformer named by #transformWith is: its file, or else where a methods file lists it. */
@@ -23,7 +23,7 @@ export class TransformerNavigation implements vscode.DefinitionProvider, vscode.
 
 	constructor(private readonly methods: CustomMethodsService) {
 		const selector: vscode.DocumentSelector = { language: 'jolt' };
-		const watcher = vscode.workspace.createFileSystemWatcher(`**/*${transformerSuffix}`, false, true, false);
+		const watcher = vscode.workspace.createFileSystemWatcher(transformerGlob, false, true, false);
 		const forget = () => {
 			this.transformers = undefined;
 		};
@@ -137,7 +137,7 @@ export class TransformerNavigation implements vscode.DefinitionProvider, vscode.
 	}
 
 	private getTransformers(): Promise<vscode.Uri[]> {
-		this.transformers ??= Promise.resolve(vscode.workspace.findFiles(`**/*${transformerSuffix}`));
+		this.transformers ??= Promise.resolve(vscode.workspace.findFiles(transformerGlob));
 
 		return this.transformers;
 	}

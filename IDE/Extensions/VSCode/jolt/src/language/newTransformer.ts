@@ -1,4 +1,4 @@
-import { inputSuffix, transformerSuffix } from './preview';
+import { getTransformerPrefix, inputSuffix } from './preview';
 
 /** The name of the sample input file created with a new transformer. */
 export const sampleInputName = 'example';
@@ -7,10 +7,11 @@ const invalidFileNameCharacters = /[<>:"/\\|?*\u0000-\u001f]/;
 const reservedFileNames = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 
 /**
- * Gets a new transformer's name from what was typed, without the .jolt.json (or .json) that may have been typed too.
+ * Gets a new transformer's name from what was typed, without the .jolt.json, .jolt.jsonc (or .json) that may have been
+ * typed too.
  */
 export function normalizeTransformerName(typed: string): string {
-	return typed.trim().replace(/\.jolt\.json$/i, '').replace(/\.json$/i, '').trim();
+	return typed.trim().replace(/\.jolt\.jsonc?$/i, '').replace(/\.json$/i, '').trim();
 }
 
 /**
@@ -32,10 +33,11 @@ export function validateTransformerName(typed: string, existingFileNames: readon
 		return `"${name}" can't be used as a file name.`;
 	}
 
-	const fileName = name + transformerSuffix;
+	// A .jolt.json and a .jolt.jsonc transformer of the same name would share their preview inputs and their name.
+	const existing = existingFileNames.find(x => getTransformerPrefix(x)?.toLowerCase() === name.toLowerCase());
 
-	if (existingFileNames.some(x => x.toLowerCase() === fileName.toLowerCase())) {
-		return `${fileName} already exists in this folder.`;
+	if (existing !== undefined) {
+		return `${existing} already exists in this folder.`;
 	}
 
 	return undefined;
@@ -43,9 +45,10 @@ export function validateTransformerName(typed: string, existingFileNames: readon
 
 /**
  * The files of a new transformer: the transformer itself, and a sample input file for previewing it, which together
- * show the main parts of Jolt (paths, methods, pipes, variables, and loops).
+ * show the main parts of Jolt (paths, methods, pipes, variables, and loops). The input file is named with the given
+ * ending (.input.json, or .input.jsonc when new files are created as JSONC).
  */
-export function createTransformerFiles(eol = '\n'): { transformer: string; input: string; inputFileName: string } {
+export function createTransformerFiles(eol = '\n', inputFileSuffix = inputSuffix): { transformer: string; input: string; inputFileName: string } {
 	const transformer = {
 		customer: '#valueOf($.customer.name)->#toUpperCase()',
 		'@items': '#valueOf($.order.items)',
@@ -71,5 +74,5 @@ export function createTransformerFiles(eol = '\n'): { transformer: string; input
 	};
 	const format = (value: unknown) => JSON.stringify(value, undefined, 4).replace(/\n/g, eol) + eol;
 
-	return { transformer: format(transformer), input: format(input), inputFileName: sampleInputName + inputSuffix };
+	return { transformer: format(transformer), input: format(input), inputFileName: sampleInputName + inputFileSuffix };
 }

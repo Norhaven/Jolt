@@ -1,4 +1,4 @@
-Welcome to the Jolt language extension! It helps you write, check, and try out your Jolt transformers (files using the `*.jolt.json` extension) without leaving the editor:
+Welcome to the Jolt language extension! It helps you write, check, and try out your Jolt transformers (files using the `*.jolt.json` extension, or `*.jolt.jsonc` to [write comments](#comments) in them) without leaving the editor:
 
 * **[Syntax coloring](#syntax-coloring)** for the Jolt expressions embedded in your JSON.
 * **[Completions](#method--variable-completion)**, **[snippets](#code-snippets)**, **[hover documentation](#method-information-on-hover)**, and **[signature help](#signature-help)** for library methods, your [custom methods](#custom-method-completions), and the variables in scope.
@@ -59,6 +59,21 @@ You can also **Rename** (`F2`) a variable or **Find All References** (`Shift+F12
 ### Signature Help
 
 While you're writing a method's arguments, its signature is shown with the current parameter highlighted, including any optional parameters that the completion snippet left out. This also works for piped methods (where the pipe supplies the first parameter) and for your custom methods. To bring it back up within a method's arguments, press `Ctrl+Space`, which also shows completions, or `Ctrl+Shift+Space` for the signature alone.
+
+### Comments
+
+A transformer in a `.jolt.jsonc` file may have comments (`// ...` and `/* ... */`, as JSONC allows), which explain what its parts do without being part of the Jolt language. The Jolt library skips them when it reads a transformer. **Toggle Line Comment** (`Ctrl+/`) and **Toggle Block Comment** (`Shift+Alt+A`) add and remove them, and everything else works as it does in a `.jolt.json` file. A `.jolt.json` file is kept to strict JSON, so comments in one are reported as errors.
+
+```jsonc
+{
+    // The customer's name, as the receiving system expects it.
+    "name": "#valueOf($.customer.name)->#toUpperCase()" /* e.g. "ADA" */
+}
+```
+
+Both kinds of file are found by name in the same way, e.g. `#transformWith($.address, 'address')` goes to `address.jolt.json` or `address.jolt.jsonc`, and their preview inputs are kept in `.jolt/address/` either way, so a folder shouldn't have both.
+
+Preview input files may be written as JSONC too (`.input.jsonc`), and the output expected from one is saved as `.expected.jsonc`. To have **Jolt: New Transformer** and **New Input** create these JSONC files, turn on `jolt.files.createAsJsonc`.
 
 ### Formatting & Outline
 
@@ -246,6 +261,7 @@ It also contributes the following settings:
 * `jolt.validation.enabled`: validate transformers as you edit them. Defaults to true.
 * `jolt.validation.allTransformers`: validate every transformer in the workspace, including those that aren't open, as **Jolt: Validate All Transformers** does. Defaults to false.
 * `jolt.validation.allowUnsafeMethods`: don't report the use of unsafe library methods, for when your application enables them. Defaults to false.
+* `jolt.files.createAsJsonc`: create new transformers and preview input files as JSONC (`.jolt.jsonc` and `.input.jsonc`), so that they can have [comments](#comments). Expected outputs are saved with their input file's kind of ending (`.expected.jsonc` for an `.input.jsonc` file). Defaults to false.
 * `jolt.preview.reportMissingPaths`: point out the paths that none of a transformer's input files have a value at. Defaults to true.
 * `jolt.library.path`: a Jolt library (`Jolt.dll`, or a folder that has one) to validate and preview transformers with instead of the included one. It must have the same major version as the included one. Empty by default.
 * `jolt.library.checkProjectVersion`: point out when your projects use another version of the Jolt package than transformers are validated with. Defaults to true.

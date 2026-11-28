@@ -31,6 +31,28 @@ namespace Jolt.LanguageServer.Tests
         }
 
         [Fact]
+        public void Comments_AreAllowedByDefault_AndIssuesStillLandOnTheirText()
+        {
+            const string text = "{ /* note */ \"result\": \"#valueOf($.a) + @missing\" } // end";
+
+            var diagnostic = Assert.Single(Validate(text));
+
+            Assert.Equal("@missing", Covered(text, diagnostic));
+        }
+
+        [Fact]
+        public void Comments_AreReportedWhenNotAllowed()
+        {
+            const string text = "{ /* note */ \"result\": \"#valueOf($.a)\" } // end";
+
+            var diagnostics = DocumentValidator.Validate(text, NoExternals, ValidationSettings.Default, allowComments: false);
+
+            Assert.Equal(new[] { "/* note */", "// end" }, diagnostics.Select(x => Covered(text, x)));
+            Assert.All(diagnostics, x => Assert.Equal(DocumentValidator.CommentNotAllowedMessage, x.Message));
+            Assert.All(diagnostics, x => Assert.Equal(DiagnosticSeverity.Error, x.Severity));
+        }
+
+        [Fact]
         public void UndeclaredVariable_CoversTheVariable()
         {
             const string text = "{ \"result\": \"#valueOf($.a) + @missing\" }";

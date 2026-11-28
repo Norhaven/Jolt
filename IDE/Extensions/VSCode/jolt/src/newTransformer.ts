@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { createTransformerFiles, normalizeTransformerName, validateTransformerName } from './language/newTransformer';
-import { inputsRootFolder, transformerSuffix } from './language/preview';
+import { inputsRootFolder } from './language/preview';
+import { getNewFileSuffixesFor } from './newFiles';
 import { openPreviewCommand } from './preview';
 import { markWalkthroughProgress } from './walkthroughProgress';
 
@@ -39,8 +40,9 @@ export function registerNewTransformerCommand(): vscode.Disposable {
 		}
 
 		const transformerName = normalizeTransformerName(typed);
-		const transformerUri = vscode.Uri.joinPath(folder, transformerName + transformerSuffix);
-		const files = createTransformerFiles();
+		const suffixes = getNewFileSuffixesFor(folder);
+		const transformerUri = vscode.Uri.joinPath(folder, transformerName + suffixes.transformer);
+		const files = createTransformerFiles(undefined, suffixes.input);
 		const inputUri = vscode.Uri.joinPath(folder, inputsRootFolder, transformerName, files.inputFileName);
 		const encoder = new TextEncoder();
 

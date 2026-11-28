@@ -33,12 +33,12 @@ let documentCount = 0;
 
 /**
  * Writes a transformer to a new file in the workspace (so that its methods file applies) and opens it in an editor.
- * The text may mark the cursor with ¦, whose position is returned.
+ * The text may mark the cursor with ¦, whose position is returned. The file name ending may be .jolt.jsonc instead.
  */
-export async function openTransformer(textWithCursor: string): Promise<{ document: vscode.TextDocument; position: vscode.Position }> {
+export async function openTransformer(textWithCursor: string, suffix = '.jolt.json'): Promise<{ document: vscode.TextDocument; position: vscode.Position }> {
 	const offset = textWithCursor.indexOf(cursor);
 	const text = textWithCursor.replace(cursor, '');
-	const uri = workspaceFile(`Test${++documentCount}.jolt.json`);
+	const uri = workspaceFile(`Test${++documentCount}${suffix}`);
 
 	await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(text));
 

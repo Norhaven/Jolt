@@ -6,6 +6,7 @@ import {
 	compareWithExpected,
 	createInputTemplate,
 	ExpectedComparison,
+	expectedFileGlob,
 	ExpectedLensState,
 	expectedSuffix,
 	getCalledMethodNames,
@@ -13,17 +14,20 @@ import {
 	getInputName,
 	getPreviewLenses,
 	getTransformerPrefix,
-	inputSuffix,
+	inputFileGlob,
 	inputsRootFolder,
+	isExpectedFileName,
 	normalizeInputName,
 	PreviewState,
 	previewLensLine,
 	renderPreview,
 	TransformResult,
-	transformerSuffix,
+	transformerFileDescription,
+	transformerGlob,
 	validateInputName
 } from './language/preview';
 import { enableValidation, isValidationEnabled, LanguageServerController } from './languageServer';
+import { getNewFileSuffixesFor } from './newFiles';
 import { TransformerNavigation } from './transformerNavigation';
 import { markWalkthroughProgress } from './walkthroughProgress';
 
@@ -102,9 +106,9 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		private readonly methods: CustomMethodsService,
 		private readonly navigation: TransformerNavigation) {
 
-		const transformerWatcher = vscode.workspace.createFileSystemWatcher(`**/*${transformerSuffix}`);
-		const watcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/*${inputSuffix}`);
-		const expectedWatcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/*${expectedSuffix}`);
+		const transformerWatcher = vscode.workspace.createFileSystemWatcher(transformerGlob);
+		const watcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/${inputFileGlob}`);
+		const expectedWatcher = vscode.workspace.createFileSystemWatcher(`**/${inputsRootFolder}/*/${expectedFileGlob}`);
 
 		this.disposables.push(
 			this.outputChanged,
@@ -192,7 +196,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 
 		if (!transformerUri) {
 			if (uri) {
-				void vscode.window.showErrorMessage('Only a Jolt transformer (a .jolt.json file) can be previewed.');
+				void vscode.window.showErrorMessage(`Only a Jolt transformer (a ${transformerFileDescription} file) can be previewed.`);
 			}
 
 			return;
@@ -234,7 +238,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		const transformerUri = this.getTransformerUri(uri);
 
 		if (!transformerUri) {
-			void vscode.window.showErrorMessage('Open a Jolt transformer (a .jolt.json file) or its preview to choose an input for it.');
+			void vscode.window.showErrorMessage(`Open a Jolt transformer (a ${transformerFileDescription} file) or its preview to choose an input for it.`);
 			return;
 		}
 
@@ -294,7 +298,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		const transformerUri = this.getTransformerUri(uri);
 
 		if (!transformerUri) {
-			void vscode.window.showErrorMessage('Open a Jolt transformer (a .jolt.json file) or its preview to create an input for it.');
+			void vscode.window.showErrorMessage(`Open a Jolt transformer (a ${transformerFileDescription} file) or its preview to create an input for it.`);
 			return;
 		}
 
@@ -323,7 +327,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			return undefined;
 		}
 
-		const inputUri = vscode.Uri.joinPath(folder, normalizeInputName(typed) + inputSuffix);
+		const inputUri = vscode.Uri.joinPath(folder, normalizeInputName(typed) + getNewFileSuffixesFor(transformerUri).input);
 		const transformer = await vscode.workspace.openTextDocument(transformerUri);
 		const customMethods = new Set((await this.methods.getContextFor(transformer))?.methods?.map(x => x.name) ?? []);
 		const mocked = getCalledMethodNames(transformer.getText()).filter(x => customMethods.has(x));
@@ -427,7 +431,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			.flatMap(group => group.tabs)
 			.map(tab => tab.input instanceof vscode.TabInputText ? tab.input.uri : undefined)
 			.filter((x): x is vscode.Uri => x !== undefined && isTransformer(x));
-		const found = (await vscode.workspace.findFiles(`**/*${transformerSuffix}`, excludedFolders))
+		const found = (await vscode.workspace.findFiles(transformerGlob, excludedFolders))
 			.sort((a, b) => a.path.localeCompare(b.path));
 		const existing = new Set(found.map(x => x.toString()));
 		const lastUri = last && existing.has(last) ? vscode.Uri.parse(last) : undefined;
@@ -436,7 +440,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 
 		if (candidates.length === 0) {
 			const create = 'New Transformer';
-			const answer = await vscode.window.showInformationMessage('There are no Jolt transformers (.jolt.json files) in the workspace to preview yet.', create);
+			const answer = await vscode.window.showInformationMessage(`There are no Jolt transformers (${transformerFileDescription} files) in the workspace to preview yet.`, create);
 
 			if (answer === create) {
 				await vscode.commands.executeCommand(newTransformerCommand);
@@ -777,7 +781,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	 * Compares the previews again whose input file's expected output has changed (on disk, or in an editor).
 	 */
 	private expectedChanged(uri: vscode.Uri): void {
-		if (!basename(uri).toLowerCase().endsWith(expectedSuffix)) {
+		if (!isExpectedFileName(basename(uri))) {
 			return;
 		}
 

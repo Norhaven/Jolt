@@ -19,6 +19,27 @@ namespace Jolt.LanguageServer.Tests
         }
 
         [Fact]
+        public void Run_WithComments_TransformsAsWithoutThem()
+        {
+            var result = Run("// header\n{ /* the name */ \"name\": \"#valueOf($.customer.name)\" }", "{ \"input\": { \"customer\": { \"name\": \"Ada\" } } }");
+
+            Assert.Equal("Ada", Output(result).GetProperty("name").GetString());
+        }
+
+        [Fact]
+        public void Run_WithCommentsInTheInputFile_UsesItsInputAndMocks()
+        {
+            const string inputFile = "// The customer to preview with\n{ \"input\": { /* who */ \"customer\": { \"name\": \"Ada\", \"site\": \"https://example.com\" } },\n  \"mocks\": { \"lookupRegion\": { \"returns\": \"EMEA\" /* always */ } } }";
+            var context = new DocumentContext(new[] { "lookupRegion" }, null);
+
+            var output = Output(Run("{ \"name\": \"#valueOf($.customer.name)\", \"site\": \"#valueOf($.customer.site)\", \"region\": \"#lookupRegion($.customer.name)\" }", inputFile, context));
+
+            Assert.Equal("Ada", output.GetProperty("name").GetString());
+            Assert.Equal("https://example.com", output.GetProperty("site").GetString());
+            Assert.Equal("EMEA", output.GetProperty("region").GetString());
+        }
+
+        [Fact]
         public void Run_TransformsTheInputDocument()
         {
             var result = Run("{ \"name\": \"#valueOf($.customer.name)\" }", "{ \"input\": { \"customer\": { \"name\": \"Ada\" } } }");

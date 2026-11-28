@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { formatValidationSummary } from '../language/workspaceValidation';
 
 test('no transformers to validate', () => {
-	assert.equal(formatValidationSummary([]), 'There are no Jolt transformers (*.jolt.json files) in the workspace to validate.');
+	assert.equal(formatValidationSummary([]), 'There are no Jolt transformers (*.jolt.json or *.jolt.jsonc files) in the workspace to validate.');
 });
 
 test('no problems found', () => {

@@ -1,12 +1,12 @@
 import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
+import { transformerGlob } from './language/preview';
 import { FileProblems, formatValidationSummary } from './language/workspaceValidation';
 import { enableValidation, isValidationEnabled, LanguageServerController } from './languageServer';
 
 export const validateWorkspaceCommand = 'jolt.validateWorkspace';
 
 const allTransformersSetting = 'jolt.validation.allTransformers';
-const transformerGlob = '**/*.jolt.json';
 
 /** How many transformers are read and validated at once. */
 const concurrency = 4;

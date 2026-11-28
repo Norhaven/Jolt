@@ -2,6 +2,12 @@
 
 All notable changes to the Jolt Language extension will be documented in this file.
 
+### Unreleased
+
+- Transformers can be written in `.jolt.jsonc` files, which may have comments (`// ...` and `/* ... */`). Every feature works in them as it does in `.jolt.json` files, which are kept to strict JSON, with any comments in them reported as errors. Comments are colored, and **Toggle Line Comment** and **Toggle Block Comment** add them
+- Preview input files can be written as JSONC (`.input.jsonc`), with the output expected from them saved as `.expected.jsonc`
+- The `jolt.files.createAsJsonc` setting (off by default) creates new transformers and input files as JSONC (`.jolt.jsonc` and `.input.jsonc`)
+
 ### 2.1.0
 
 - Semantic highlighting for methods and variables, which tells custom methods apart from standard library methods (updating when a `methods.json` file is saved), and lambda parameters, loop items, aliases, and pattern captures apart from declared variables. It keeps the contributed colors in the default themes, and also colors Jolt in other themes that support semantic highlighting

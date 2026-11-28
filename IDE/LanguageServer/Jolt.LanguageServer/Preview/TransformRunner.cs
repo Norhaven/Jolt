@@ -1,6 +1,7 @@
 using Jolt.Evaluation;
 using Jolt.Exceptions;
 using Jolt.Json.DotNet;
+using Jolt.LanguageServer.Mapping;
 using Jolt.LanguageServer.Protocol;
 using Jolt.LanguageServer.Validation;
 using Jolt.Library;
@@ -41,6 +42,9 @@ namespace Jolt.LanguageServer.Preview
         {
             var result = new TransformResult();
             var called = calledTransformers ?? Array.Empty<CalledTransformer>();
+
+            // Comments (in .jolt.jsonc transformers) are blanked out, since the Jolt library in use may not skip them.
+            transformerText = JsonComments.Blank(transformerText);
 
             if (input.Error != null || input.Source is null)
             {
@@ -132,8 +136,9 @@ namespace Jolt.LanguageServer.Preview
                 }
 
                 var file = GetFileName(transformer.Uri);
+                var text = JsonComments.Blank(transformer.Text);
 
-                if (IsTestDocument(transformer.Text))
+                if (IsTestDocument(text))
                 {
                     warnings.Add($"'{transformer.Name}' is a Jolt test file ({file}), so #transformWith calls to it fail in the preview.");
 
@@ -141,7 +146,7 @@ namespace Jolt.LanguageServer.Preview
                 }
 
                 var externalMethods = transformer.Context.ExternalMethods?.Union(mocked, StringComparer.Ordinal).ToArray();
-                var errorCount = DocumentValidator.Validate(transformer.Text, new DocumentContext(externalMethods, transformer.Context.Transformers), settings)
+                var errorCount = DocumentValidator.Validate(text, new DocumentContext(externalMethods, transformer.Context.Transformers), settings)
                     .Count(x => x.Severity == DiagnosticSeverity.Error);
 
                 if (errorCount > 0)
@@ -149,7 +154,7 @@ namespace Jolt.LanguageServer.Preview
                     warnings.Add($"The transformer '{transformer.Name}' ({file}) has {errorCount} {(errorCount == 1 ? "error" : "errors")}, so #transformWith calls to it may fail.");
                 }
 
-                registrations.Add(new TransformerRegistration(transformer.Name, transformer.Text));
+                registrations.Add(new TransformerRegistration(transformer.Name, text));
             }
 
             return registrations;

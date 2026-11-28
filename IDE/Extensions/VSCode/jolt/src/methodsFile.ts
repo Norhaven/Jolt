@@ -3,7 +3,7 @@ import { CustomMethodsService } from './customMethodsService';
 import { methodsFileName } from './language/customMethods';
 import { libraryMethods } from './language/library';
 import { addToExistingMethodsFile, createMethodsFileText, findUnlistedNames, TransformerToDescribe } from './language/methodsFileTemplate';
-import { transformerSuffix } from './language/preview';
+import { transformerGlob } from './language/preview';
 import { chooseFolder } from './newTransformer';
 import { markWalkthroughProgress } from './walkthroughProgress';
 
@@ -80,7 +80,7 @@ export function registerCreateMethodsFileCommand(methods: CustomMethodsService):
 
 /** Reads the transformers in and below a folder, along with the names that the methods files applying to them list. */
 async function describeTransformers(folder: vscode.Uri, methods: CustomMethodsService): Promise<TransformerToDescribe[]> {
-	const files = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, `**/*${transformerSuffix}`), excludedFolders);
+	const files = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, transformerGlob), excludedFolders);
 	const decoder = new TextDecoder();
 	const transformers: TransformerToDescribe[] = [];
 

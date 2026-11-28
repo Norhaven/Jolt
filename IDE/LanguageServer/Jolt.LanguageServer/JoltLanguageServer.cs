@@ -1,4 +1,5 @@
 using Jolt.LanguageServer.Hosting;
+using Jolt.LanguageServer.Mapping;
 using Jolt.LanguageServer.Preview;
 using Jolt.LanguageServer.Protocol;
 using Jolt.LanguageServer.Validation;
@@ -203,7 +204,7 @@ namespace Jolt.LanguageServer
                 settings = _settings;
             }
 
-            return Task.Run(() => DocumentValidator.Validate(parameters.Text, context, settings), cancellation);
+            return Task.Run(() => DocumentValidator.Validate(parameters.Text, context, settings, JsonComments.AreAllowedIn(parameters.TextDocument.Uri)), cancellation);
         }
 
         /// <summary>
@@ -328,7 +329,7 @@ namespace Jolt.LanguageServer
                         await Task.Delay(delay, cancellation).ConfigureAwait(false);
                     }
 
-                    var diagnostics = DocumentValidator.Validate(text, context, settings);
+                    var diagnostics = DocumentValidator.Validate(text, context, settings, JsonComments.AreAllowedIn(uri));
 
                     cancellation.ThrowIfCancellationRequested();
 

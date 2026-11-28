@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace Jolt.LanguageServer.Preview
@@ -48,7 +51,7 @@ namespace Jolt.LanguageServer.Preview
             // JSON parser, which records the offset of every character in every string.
             try
             {
-                using var document = JsonDocument.Parse(text);
+                using var document = JsonDocument.Parse(WithoutComments(text));
                 var root = document.RootElement;
 
                 if (root.ValueKind != JsonValueKind.Object)
@@ -92,6 +95,30 @@ namespace Jolt.LanguageServer.Preview
 
                 return Invalid($"The input file isn't valid JSON{location}.");
             }
+        }
+
+        /// <summary>
+        /// Rewrites an input file without its comments (as a .input.jsonc file may have), so that the raw text of its
+        /// source document and mocks can be read by any version of the Jolt library. Text without a '/' can't have a
+        /// comment, so it's used as it is.
+        /// </summary>
+        /// <exception cref="JsonException">The text is not valid JSON.</exception>
+        private static string WithoutComments(string text)
+        {
+            if (text.IndexOf('/') < 0)
+            {
+                return text;
+            }
+
+            using var document = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip });
+            using var buffer = new MemoryStream();
+
+            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+            {
+                document.RootElement.WriteTo(writer);
+            }
+
+            return Encoding.UTF8.GetString(buffer.ToArray());
         }
 
         private static PreviewInput Invalid(string error) => new PreviewInput(null, new Dictionary<string, PreviewMock>(), error);

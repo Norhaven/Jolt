@@ -26,7 +26,9 @@ namespace Jolt.Json.Newtonsoft
 
             jsonReader.DateParseHandling = DateParseHandling.None;
 
-            var token = JToken.Load(jsonReader);
+            // Comments are ignored (including any before the root value) so that transformers can be written as
+            // JSONC (e.g. in .jolt.jsonc files).
+            var token = JToken.Load(jsonReader, new JsonLoadSettings { CommentHandling = CommentHandling.Ignore });
 
             return FromObject(token);
         }

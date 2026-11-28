@@ -29,12 +29,46 @@ namespace Jolt.LanguageServer.Tests
         [InlineData("{ \"a\" 1 }", 6)]
         [InlineData("[1, 2", 5)]
         [InlineData("{ \"a\": \"unterminated }", 7)]
-        [InlineData("{ // comment\n }", 2)]
+        [InlineData("{ /* never closed }", 2)]
         public void InvalidJson_IsReportedAtItsOffset(string text, int offset)
         {
             var ex = Assert.Throws<JsonSyntaxException>(() => JsonSyntaxParser.Parse(text));
 
             Assert.Equal(offset, ex.Offset);
+        }
+
+        [Fact]
+        public void Comments_AreSkippedAndRecorded()
+        {
+            const string text = "// first\n{ /* key */ \"a\": 1 // after\n, \"b\": \"// not a comment\" }";
+
+            var root = (JsonObjectSyntax)JsonSyntaxParser.Parse(text, out var comments);
+
+            Assert.Equal(new[] { "a", "b" }, root.Properties.Select(x => x.Key.Value));
+            Assert.Equal("// not a comment", ((JsonStringSyntax)root.Properties[1].Value).Value);
+            Assert.Equal(new[] { "// first", "/* key */", "// after" }, comments.Select(x => text.Substring(x.Start, x.End - x.Start)));
+        }
+
+        [Fact]
+        public void BlankedComments_KeepOffsetsAndLineBreaks()
+        {
+            const string text = "{ /* a\nb */ \"a\": 1 } // end";
+
+            JsonSyntaxParser.Parse(text, out var comments);
+            var blanked = JsonComments.Blank(text, comments);
+
+            Assert.Equal("{     \n     \"a\": 1 }       ", blanked);
+            Assert.Equal(1, JsonNode.Parse(blanked)!["a"]!.GetValue<int>());
+        }
+
+        [Theory]
+        [InlineData("file:///c%3A/t/orders.jolt.json", false)]
+        [InlineData("file:///c%3A/t/Orders.JOLT.JSON", false)]
+        [InlineData("file:///c%3A/t/orders.jolt.jsonc", true)]
+        [InlineData("untitled:Untitled-1", true)]
+        public void Comments_AreOnlyAllowedOutsideJoltJsonFiles(string uri, bool allowed)
+        {
+            Assert.Equal(allowed, JsonComments.AreAllowedIn(uri));
         }
 
         [Fact]

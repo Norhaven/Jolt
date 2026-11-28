@@ -1,7 +1,7 @@
 // Getting started: the New Transformer command and the walkthrough.
 import { strict as assert } from 'node:assert';
 import * as vscode from 'vscode';
-import { activateExtension, closeAllEditors, extensionId, waitFor, workspaceFile } from './helpers';
+import { activateExtension, closeAllEditors, extensionId, waitFor, withSetting, workspaceFile } from './helpers';
 
 interface WalkthroughStep {
 	id: string;
@@ -45,6 +45,26 @@ suite('Getting started', () => {
 		const again = await vscode.commands.executeCommand<vscode.Uri | undefined>('jolt.newTransformer', folder, 'orders');
 
 		assert.equal(again, undefined);
+	});
+
+	test('New Transformer creates JSONC files when the setting asks for them', async () => {
+		await activateExtension();
+
+		const folder = workspaceFile('OnboardingJsonc');
+
+		await vscode.workspace.fs.createDirectory(folder);
+
+		const created = await withSetting('jolt.files.createAsJsonc', true, () =>
+			Promise.resolve(vscode.commands.executeCommand<vscode.Uri>('jolt.newTransformer', folder, 'orders')));
+		const transformerUri = vscode.Uri.joinPath(folder, 'orders.jolt.jsonc');
+
+		assert.equal(created?.toString(), transformerUri.toString());
+		await vscode.workspace.fs.stat(vscode.Uri.joinPath(folder, '.jolt', 'orders', 'example.input.jsonc'));
+
+		// The preview finds the JSONC input file and runs the sample with it.
+		await waitFor(() => vscode.workspace.textDocuments
+			.find(x => x.uri.scheme === 'jolt-preview' && x.uri.query === transformerUri.toString())?.getText().includes('Ran in'),
+			'the preview of the new JSONC transformer');
 	});
 
 	test('Create Methods File lists the methods that transformers use, and adds those missing from an existing one', async () => {

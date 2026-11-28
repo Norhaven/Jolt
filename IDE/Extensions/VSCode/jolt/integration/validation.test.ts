@@ -49,6 +49,29 @@ suite('Validation', () => {
 		await waitFor(() => joltDiagnostics(document.uri).length === 0, 'the problem to be cleared after the edit');
 	});
 
+	test('comments are allowed in .jolt.jsonc transformers, and reported in .jolt.json ones', async () => {
+		const text = '// A comment\n{ /* the value */ "a": "#valuOf($.a)" }\n';
+		const isComment = (x: vscode.Diagnostic) => x.message.startsWith('Comments are only allowed in .jolt.jsonc');
+
+		const jsonc = (await openTransformer(text, '.jolt.jsonc')).document;
+
+		assert.equal(jsonc.languageId, 'jolt');
+
+		// The method is still reported where it is, after the comments, and the comments are not.
+		const method = await waitForDiagnostic(jsonc.uri, unknownMethod);
+
+		assert.equal(jsonc.getText(method.range), '#valuOf');
+		assert.deepEqual(joltDiagnostics(jsonc.uri).filter(isComment), []);
+
+		const json = (await openTransformer(text)).document;
+
+		await waitForDiagnostic(json.uri, unknownMethod);
+
+		const comments = joltDiagnostics(json.uri).filter(isComment).map(x => json.getText(x.range));
+
+		assert.deepEqual(comments, ['// A comment', '/* the value */']);
+	});
+
 	test('custom methods from the methods file are not reported', async () => {
 		const { document } = await openTransformer('{ "a": "#greet($.name)", "b": "#notAMethod($.name)" }');
 

@@ -5,8 +5,16 @@
   "embeddedLangs": ["jolt-expr"],
   "patterns": [{ "include": "#value" }],
   "repository": {
+    "comments": {
+      "comment": "JSONC comments, which .jolt.jsonc transformers may have.",
+      "patterns": [
+        { "begin": "/\\*", "end": "\\*/", "name": "comment.block.jolt" },
+        { "match": "//.*$", "name": "comment.line.double-slash.jolt" }
+      ]
+    },
     "value": {
       "patterns": [
+        { "include": "#comments" },
         { "include": "#expression-string" },
         { "include": "#property-key" },
         { "include": "#plain-string" },
