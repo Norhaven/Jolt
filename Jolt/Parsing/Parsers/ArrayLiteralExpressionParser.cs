@@ -43,10 +43,18 @@ namespace Jolt.Parsing.Parsers
 
                 elements.Add(element);
 
-                if (_reader.CurrentToken.Category == ExpressionTokenCategory.ParameterSeparator)
+                if (_reader.CurrentToken?.Category == ExpressionTokenCategory.ParameterSeparator)
                 {
                     _reader.ConsumeCurrent();
                     continue;
+                }
+
+                // Anything else after an element (e.g. "[ 1, ) ]" or "[ 1 2 ]") would otherwise be read again without
+                // being consumed, which never ends.
+
+                if (_reader.CurrentToken != null && _reader.CurrentToken.Category != ExpressionTokenCategory.EndOfIndexerOrArrayLiteral)
+                {
+                    throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.UnableToParseArrayLiteralElementAtPosition, _reader.Position);
                 }
             }
 

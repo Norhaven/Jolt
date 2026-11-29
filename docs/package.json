@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "generate": "node scripts/generate-methods.mjs",
+    "generate": "node scripts/generate-methods.mjs && node scripts/generate-error-codes.mjs",
     "engine": "dotnet publish playground/Jolt.Playground.csproj -c Release -o playground/publish && node scripts/copy-playground-engine.mjs playground/publish/wwwroot",
     "predev": "npm run generate",
     "dev": "astro dev",

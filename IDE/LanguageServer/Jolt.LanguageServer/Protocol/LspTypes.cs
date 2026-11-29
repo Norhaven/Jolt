@@ -140,9 +140,19 @@ namespace Jolt.LanguageServer.Protocol
 
         public string? Code { get; set; }
 
+        /// <summary>
+        /// Gets or sets where the code is explained, which clients show as a link on the code.
+        /// </summary>
+        public CodeDescription? CodeDescription { get; set; }
+
         public string Source { get; set; } = "Jolt";
 
         public string Message { get; set; } = string.Empty;
+    }
+
+    internal sealed class CodeDescription
+    {
+        public string Href { get; set; } = string.Empty;
     }
 
     internal enum DiagnosticSeverity

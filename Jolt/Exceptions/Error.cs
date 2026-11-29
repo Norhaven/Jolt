@@ -70,7 +70,9 @@ namespace Jolt.Exceptions
         {
             [ExceptionCode.UnableToLocateInstanceMethod] = "Unable to locate instance method '{0}' during method resolution, no method context was provided",
             [ExceptionCode.UnableToLocateTypeForStaticMethod] = "Unable to locate defining type '{0}' for method '{1}' during method resolution",
-            [ExceptionCode.UnableToLocateStaticMethodWithProvidedType] = "Unable to locate static method '{0}' during method resolution within type '{1}'"
+            [ExceptionCode.UnableToLocateStaticMethodWithProvidedType] = "Unable to locate static method '{0}' during method resolution within type '{1}'",
+            // Also an execution error, when the method context given at transformation time doesn't have the method.
+            [ExceptionCode.UnableToLocateInstanceMethodWithProvidedMethodContext] = "Unable to locate instance method '{0}' on type '{1}'"
         };
 
         private static readonly Dictionary<ExceptionCode, string> _executionErrorsByCode = new Dictionary<ExceptionCode, string>
@@ -96,7 +98,7 @@ namespace Jolt.Exceptions
 
             [ExceptionCode.UnableToCompleteIncludeIfLibraryCallDueToNonBooleanCondition] = "Unable to complete #includeIf() call, failed to identify condition value '{0}' as a boolean value",
             [ExceptionCode.UnableToParseEvalLibraryCallExpression] = "Unable to parse expression '{0}' within #eval call as a path or literal value",
-            [ExceptionCode.UnableToPerformLoopLibraryCallOnNonLoopableToken] = "Unable to loop using non-enumerable token of type '{token.Type}'",
+            [ExceptionCode.UnableToPerformLoopLibraryCallOnNonLoopableToken] = "Unable to loop using non-enumerable token of type '{0}'",
             [ExceptionCode.UnableToPerformLoopLibraryCallOnNonLoopableSourceToken] = "Unable to loop over non-enumerable source token of type '{0}'",
             [ExceptionCode.UnableToPerformLoopLibraryCallDueToMissingContentTemplate] = "Unable to locate loop content template for unsupported token type '{0}'",
             [ExceptionCode.MethodCallActualParameterCountExceedsFormalParameterCount] = "The number of parameters passed to method '{0}' exceed the allowed amount of '{1}'",
@@ -149,10 +151,10 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToUseMethodWithinMatchBlock] = "Unable to use method '{0}' within a match case block",
             [ExceptionCode.UnableToUseMatchCaseMethodOutsideOfMatchBlock] = "Unable to use match case method '{0}' outside of a match block",
             [ExceptionCode.UnableToEvaluateResultOfGivenExpressionDueToNonBooleanResult] = "Unable to evaluate the result of the #given() expression due to evaluating as non-boolean",
-            [ExceptionCode.UnableToEvaluateResultOfMatchCaseExpressionDueToNonBooleanResult] = "Unable to evaluate the result of the case match expression do to evaluating as non-boolean",
+            [ExceptionCode.UnableToEvaluateResultOfMatchCaseExpressionDueToNonBooleanResult] = "Unable to evaluate the result of the case match expression due to evaluating as non-boolean",
             [ExceptionCode.MatchCaseBlockMustBeAnObject] = "Unable to evaluate case block, it must be an object",
             [ExceptionCode.MatchCaseBlockMustBeAnObjectWithExactlyOneProperty] = "Unable to evaluate case block, it must be an object with a single property",
-            [ExceptionCode.UnableToParseMatchCaseBlockValueExpression] = "Unable to parse case block value expession '{0}'"
+            [ExceptionCode.UnableToParseMatchCaseBlockValueExpression] = "Unable to parse case block value expression '{0}'"
         };
 
         public static JoltException CreateParsingErrorFrom(ExceptionCode code, JoltException? innerException, params object[] parameters)

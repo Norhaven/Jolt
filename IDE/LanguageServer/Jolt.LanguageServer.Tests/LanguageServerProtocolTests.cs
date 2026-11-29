@@ -162,6 +162,10 @@ namespace Jolt.LanguageServer.Tests
 
             Assert.Equal(1, withoutContext.GetArrayLength());
 
+            // Each code links to the page that explains it.
+            Assert.Equal("JLT562", withoutContext[0].GetProperty("code").GetString());
+            Assert.Equal("https://joltlang.com/reference/errors/jlt562/", withoutContext[0].GetProperty("codeDescription").GetProperty("href").GetString());
+
             var withContext = await _client.InvokeWithParameterObjectAsync<JsonElement>(JoltLanguageServer.ValidateRequest, new { textDocument = new { uri = Uri }, text, methods = new object[0] });
 
             Assert.Equal(2, withContext.GetArrayLength());

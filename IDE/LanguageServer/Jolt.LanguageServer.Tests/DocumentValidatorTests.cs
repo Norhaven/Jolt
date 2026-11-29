@@ -62,7 +62,26 @@ namespace Jolt.LanguageServer.Tests
             Assert.Equal("@missing", Covered(text, diagnostic));
             Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
             Assert.Equal("JLT562", diagnostic.Code);
+            Assert.Equal("https://joltlang.com/reference/errors/jlt562/", diagnostic.CodeDescription?.Href);
             Assert.Equal("Jolt", diagnostic.Source);
+        }
+
+        [Theory]
+        [InlineData("JLT108", "https://joltlang.com/reference/errors/jlt108/")]
+        [InlineData("UnableToFindMethodImplementation", null)]
+        [InlineData(null, null)]
+        public void CodeDescription_LinksOnlyDocumentedCodes(string? code, string? expectedHref)
+        {
+            Assert.Equal(expectedHref, DocumentValidator.GetCodeDescription(code)?.Href);
+        }
+
+        [Fact]
+        public void InvalidJson_HasNoCodeOrLink()
+        {
+            var diagnostic = Assert.Single(Validate("{ \"result\": "));
+
+            Assert.Null(diagnostic.Code);
+            Assert.Null(diagnostic.CodeDescription);
         }
 
         [Fact]

@@ -30,6 +30,7 @@ public sealed class ValidationIssue
 
 | Property | Meaning |
 | -------- | ------- |
+| `Code` | What went wrong. Each code, such as `JLT562`, is explained in the [error code reference](../../reference/errors/). |
 | `TransformerExpressionPath` | Path to the property or array element containing the expression. |
 | `IsInPropertyName` | A property's name and value share one path, so this says whether the issue is in the **name** expression rather than the value. |
 | `Span` | When known, the issue's location within the expression as `Start` and `Length`. |
@@ -44,4 +45,6 @@ What `Span` covers depends on the issue:
 | Syntax error | The token where parsing failed |
 | Syntax error at the end of the expression, such as a missing `)` | An empty span at the end |
 
-The [VS Code extension](../../getting-started/vscode-extension/) uses this same validation to show problems as you type.
+The [VS Code extension](../../getting-started/vscode-extension/) uses this same validation to show problems as you type, with each problem's code linking to its page in the [error code reference](../../reference/errors/).
+
+Validation reports every use of an unsafe method, such as `#eval`, as an `UnsafeMethodUsage` issue, even when your application [allows unsafe methods](../options/#unsafe-methods).

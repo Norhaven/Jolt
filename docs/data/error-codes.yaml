@@ -1,0 +1,1299 @@
+# Jolt error code reference: what each JLT code means and how to fix it.
+#
+# scripts/generate-error-codes.mjs turns this into:
+#   - one page per code         src/content/docs/reference/errors/<code>.md (e.g. jlt562.md)
+#   - the overview page         src/content/docs/reference/errors/index.md
+#   - the sidebar groups        src/generated/errors-sidebar.json
+#   - executable examples       src/generated/error-examples.json
+#
+# The codes, their ExceptionCode names and their message templates are read from the Jolt source
+# (Jolt/Exceptions/ExceptionCode.cs and Jolt/Exceptions/Error.cs), so they're not repeated here. Generation fails
+# when a code is missing from this file, when this file has a code that Jolt doesn't, or when a name doesn't match.
+#
+# Fields for each code:
+#   code       The code, e.g. JLT562.
+#   name       Its ExceptionCode member name, checked against the source.
+#   summary    One sentence saying what went wrong, shown in the overview table and as the page description.
+#   details    Optional markdown: when it happens, in more depth.
+#   fix        Markdown: how to fix it.
+#   message    Optional: the message as shown on the page, when the template's placeholders read badly.
+#   example    Optional. With `source` and `transformer`, it's exported as a test that checks that Validate() or
+#              Transform() reports the code. `fixed` is a corrected transformer, which is checked to validate and
+#              transform without any issues. With `expression` (and optionally `fixedExpression`) instead, it's only
+#              shown on the page.
+#   see        Optional links: a library method (`#substring`) or a page under src/content/docs (`guide/variables`).
+#   unused     true for a code that Jolt defines but doesn't currently raise.
+#   internal   true for a code that points to a problem inside Jolt rather than in a transformer or host.
+
+codes:
+
+  # ── Parsing ──────────────────────────────────────────────────────────
+
+  - code: JLT100
+    name: MissingRequiredMethodParameter
+    summary: A method was called without one of the arguments it requires.
+    details: |
+      Every library method has a fixed set of required parameters, listed on its reference page. When a method is [piped](../../../guide/methods-and-piping/) with `->`, the piped value is its first argument, so the remaining arguments still need to be given.
+    fix: Pass the missing argument. The message names the parameter and the type it expects.
+    example:
+      source: { "name": "Ada Lovelace" }
+      transformer: { "initial": "#substring($.name)" }
+      fixed: { "initial": "#substring($.name, 0..1)" }
+    see: ["#substring", guide/methods-and-piping]
+
+  - code: JLT101
+    name: ExpectedTokenButFoundEndOfExpression
+    summary: The expression ended before it was complete, such as a method call without its closing parenthesis or a string without its closing quote.
+    fix: Finish the expression. Check that every `(`, `[` and `{` is closed and every string literal has its closing `'`.
+    example:
+      source: { "name": "Ada" }
+      transformer: { "name": "#valueOf($.name" }
+      fixed: { "name": "#valueOf($.name)" }
+    see: [guide/syntax]
+
+  - code: JLT102
+    name: ExpectedTokenButFoundDifferentToken
+    summary: Jolt expected a particular symbol at this point in the expression, but found something else.
+    details: |
+      This is reported when the structure of the expression requires a specific symbol, such as the `:` between a property name and its value in an [object literal](../../../guide/complex-literals/). The message names the symbol that was expected and the one that was found.
+    fix: Add the expected symbol, or remove whatever is in its place.
+    example:
+      source: {}
+      transformer: { "person": "{ 'name' 'Ada' }" }
+      fixed: { "person": "{ 'name': 'Ada' }" }
+    see: [guide/complex-literals, guide/syntax]
+
+  - code: JLT103
+    name: UnableToParseParenthesizedExpressionAtPosition
+    summary: The contents of a pair of parentheses couldn't be read as an expression.
+    details: |
+      Parentheses group a single expression, such as `(@a + @b) * 2`. Empty parentheses, or parentheses that contain something other than an expression, can't be read.
+    fix: Put a complete expression inside the parentheses, or remove them.
+    example:
+      expression: "() + 1"
+      fixedExpression: "(#valueOf($.a) + 1) * 2"
+    see: [guide/operators]
+
+  - code: JLT104
+    name: UnableToCloseParenthesizedExpressionAtPosition
+    summary: A parenthesized expression is missing its closing parenthesis.
+    fix: Add the `)` that closes the group, after the end of the expression it contains.
+    example:
+      expression: "(#valueOf($.a) + 1 * 2"
+      fixedExpression: "(#valueOf($.a) + 1) * 2"
+    see: [guide/operators]
+
+  - code: JLT105
+    name: UnableToParseExpressionStartingWithDescription
+    summary: An expression couldn't be read from the text it starts with.
+    fix: Check the expression's syntax against the [language guide](../../../guide/syntax/).
+    unused: true
+
+  - code: JLT106
+    name: UnableToUseMultipleRangeOperatorsWithinSameExpression
+    summary: A range used more than one `..` operator.
+    fix: A range has a single `..` between its start and end, such as `1..3`.
+    unused: true
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT107
+    name: UnableToParseRangeExpressionFormatIsInvalid
+    summary: A range expression wasn't in a format Jolt can read.
+    fix: Write ranges as `start..end`, where either end may be left out (`2..`, `..3`) or counted from the end with `^` (`..^1`).
+    unused: true
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT108
+    name: UnableToFindMethodImplementation
+    summary: The expression calls a method that isn't a library method or a registered external method.
+    details: |
+      Method names are case-sensitive, so `#valueof` isn't `#valueOf`. A custom method must be registered with the transformer, either with the `[JoltExternalMethod]` attribute or with a `MethodRegistration`, before the transformer is used.
+
+      In VS Code, a method that the extension doesn't know about is only reported when it's close to the name of a library method, unless the custom methods are listed in a `.jolt/methods.json` file.
+    fix: Correct the method's name, or register your external method with the transformer.
+    example:
+      source: { "name": "Ada" }
+      transformer: { "name": "#valueof($.name)" }
+      fixed: { "name": "#valueOf($.name)" }
+    see: [reference/library, host/external-methods, host/manual-registration]
+
+  - code: JLT109
+    name: UnableToCompleteParsingOfPipedMethodCall
+    summary: A method piped with `->` or `?->` couldn't be read.
+    details: |
+      What follows a pipe operator must be a complete method call, such as `->#toUpperCase()`. The value on the left of the pipe becomes the method's first argument.
+    fix: Check the method call after the pipe operator, including its name and parentheses.
+    example:
+      expression: "#valueOf($.name)->#toUpperCase("
+      fixedExpression: "#valueOf($.name)->#toUpperCase()"
+    see: [guide/methods-and-piping]
+
+  - code: JLT110
+    name: ExpectedStartOfMethodCallButFoundDifferentTokenAtPosition
+    summary: A piped method call didn't start with `#`.
+    fix: Start the method call after `->` with `#`, such as `->#trim()`.
+    unused: true
+    see: [guide/methods-and-piping]
+
+  - code: JLT111
+    name: ExpectedStringLiteralPropertyNameButFoundDifferentToken
+    summary: What follows the `into` keyword isn't a quoted property name or a variable.
+    details: |
+      Methods that produce a property, such as `#foreach`, `#using`, `#match` and `#includeIf`, name it with `into`, followed by either a property name in single quotes (`into 'items'`) or a variable to store the result in (`into @items`).
+    fix: Put the property name in single quotes, or use a variable.
+    example:
+      source: { "items": [ 1, 2 ] }
+      transformer: { "#foreach(@x in $.items) into doubled": [ { "value": "@x * 2" } ] }
+      fixed: { "#foreach(@x in $.items) into 'doubled'": [ { "value": "@x * 2" } ] }
+    see: ["#foreach", guide/variables]
+
+  - code: JLT112
+    name: UnableToCategorizeTokenAtPosition
+    summary: The expression contains a character that isn't part of Jolt's syntax at that point.
+    details: |
+      For example, Jolt has no `%` (modulo) operator. A JSON Path name with characters such as spaces needs bracket notation (`$['first name']`), and string literals use single quotes rather than double quotes.
+    fix: Remove or replace the character. See [operators](../../../guide/operators/) for the operators Jolt supports.
+    example:
+      source: { "count": 7 }
+      transformer: { "remainder": "#valueOf($.count) % 2" }
+      fixed: { "remainder": "#valueOf($.count) - #valueOf($.count) / 2 * 2" }
+    see: [guide/operators, guide/syntax]
+
+  - code: JLT113
+    name: UnableToLocateExpectedCharactersInExpression
+    summary: Jolt couldn't find where a part of the expression, such as a name or number, ends.
+    fix: Check the expression around the reported position for a name or number that's interrupted by an unexpected character.
+    see: [guide/syntax]
+
+  - code: JLT114
+    name: UnableToLocateSpecificExpectedCharactersInExpression
+    summary: Jolt couldn't find the characters it expected to end a part of the expression.
+    fix: The message lists the characters that were expected. Add them, or check the expression for an unexpected character before them.
+    see: [guide/syntax]
+
+  - code: JLT115
+    name: ExpectedBooleanLiteralTokenButFoundUnknownToken
+    summary: A boolean literal was expected, but some other value was found.
+    fix: Use `true` or `false`.
+    unused: true
+
+  - code: JLT116
+    name: UnableToParseLambdaExpressionBodyAtPosition
+    summary: A lambda has no body after its `:`, or its body couldn't be read.
+    details: |
+      A lambda is written as one or more parameters, a `:`, and an expression that uses them, such as `@x: @x.price * 2`.
+    fix: Write the expression that the lambda evaluates after the `:`.
+    see: [guide/lambdas]
+
+  - code: JLT117
+    name: UnableToParsePropertyDereferenceChain
+    summary: A chain of property accesses on a variable couldn't be read.
+    fix: Check the variable's property accesses, such as `@x.address.city`.
+    unused: true
+    see: [guide/variables]
+
+  - code: JLT118
+    name: ExpectedInKeywordButFoundUnexpectedToken
+    summary: A loop's variable isn't followed by the `in` keyword.
+    fix: Write the loop as `#foreach(@item in <source>)`, or `#foreach(@item;@index in <source>)` for the index as well.
+    example:
+      source: { "items": [ 1, 2 ] }
+      transformer: { "#foreach(@x is $.items) into 'doubled'": [ { "value": "@x * 2" } ] }
+      fixed: { "#foreach(@x in $.items) into 'doubled'": [ { "value": "@x * 2" } ] }
+    see: ["#foreach"]
+
+  - code: JLT119
+    name: UnableToParseEnumerationSourceForVariable
+    summary: A loop has nothing to loop over after `in`, or what follows it couldn't be read.
+    fix: Give the loop a JSON Path or a variable to loop over after `in`.
+    see: ["#foreach"]
+
+  - code: JLT120
+    name: ExpectedRangeVariableAfterSemicolonButFoundTokenInstead
+    summary: The second variable after a `;`, such as a loop's index variable, doesn't start with `@`.
+    fix: Start the variable's name with `@`, such as `@x;@i`.
+    example:
+      source: { "items": [ "a", "b" ] }
+      transformer: { "#foreach(@x;i in $.items) into 'indexed'": [ { "index": "@i" } ] }
+      fixed: { "#foreach(@x;@i in $.items) into 'indexed'": [ { "index": "@i" } ] }
+    see: ["#foreach", guide/lambdas]
+
+  - code: JLT121
+    name: ExpectedAsKeywordButFoundUnexpectedToken
+    summary: A word was found where Jolt expected the `as` keyword (or the `array` type).
+    details: |
+      `#using` and `#match` name the value they work on with `as`, such as `#using($.order as @order)`. Inside `#is`, `array` is the only type name that starts with "a".
+    fix: Use the `as` keyword, or correct the type name.
+    example:
+      source: { "order": { "id": 1 } }
+      transformer: { "#using($.order at @o) into 'order'": [ "#setAt(@o.id, 2)" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.id, 2)" ] }
+    see: ["#using", "#match"]
+
+  - code: JLT122
+    name: UnableToParseVariableAlias
+    summary: The `as` keyword isn't followed by a variable.
+    fix: Follow `as` with a variable name that starts with `@`, such as `as @order`.
+    example:
+      source: { "order": { "id": 1 } }
+      transformer: { "#using($.order as o) into 'order'": [ "#setAt(@o.id, 2)" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.id, 2)" ] }
+    see: ["#using", "#match"]
+
+  - code: JLT123
+    name: ExpectedZeroOrOneComparisonSymbolsInExpressionButFoundMoreThanOne
+    summary: An expression chains more than one comparison operator (`<`, `>`, `<=`, `>=`).
+    details: |
+      Jolt doesn't read `1 < @x < 5` as a range check. Each comparison needs its own operands.
+    fix: Combine separate comparisons with `&&` or `||`.
+    example:
+      source: { "age": 30 }
+      transformer: { "isAdult": "#valueOf($.age) >= 18 < 65" }
+      fixed: { "isAdult": "#valueOf($.age) >= 18 && #valueOf($.age) < 65" }
+    see: [guide/operators, reference/operator-precedence]
+
+  - code: JLT124
+    name: ExpectedNumericLiteralFollowingNegativeSign
+    summary: A `-` sign at the start of a value isn't followed by a number.
+    details: |
+      A leading `-` is only allowed as part of a number literal, such as `-5`. Jolt has no unary minus for variables or method results.
+    fix: Subtract the value from zero instead, such as `0 - @x`.
+    example:
+      source: { "amount": 5 }
+      transformer: { "@amount": "#valueOf($.amount)", "values": "[ -@amount ]" }
+      fixed: { "@amount": "#valueOf($.amount)", "values": "[ 0 - @amount ]" }
+    see: [guide/operators]
+
+  - code: JLT125
+    name: UnableToParseIndexerExpressionAtPosition
+    summary: The brackets after a variable don't contain an index or a range.
+    fix: Put an index (`@x[0]`, `@x[^1]`) or a range (`@x[1..3]`) inside the brackets.
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT126
+    name: UnableToCloseIndexerExpressionAtPosition
+    summary: An index or range isn't followed by its closing `]`.
+    fix: Put a single index or range inside the brackets, followed by `]`.
+    example:
+      source: { "items": [ 1, 2, 3 ] }
+      transformer: { "@items": "#valueOf($.items)", "firstTwo": "@items[0 1]" }
+      fixed: { "@items": "#valueOf($.items)", "firstTwo": "@items[0..2]" }
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT127
+    name: UnableToIndexOrSliceVariablePair
+    summary: A pair of variables, such as the `@acc;@current` parameters of a lambda, was indexed as if it were one value.
+    fix: Index one of the variables on its own, such as `@current[0]`.
+    example:
+      expression: "#reduce($.rows, @acc;@row[0]: @acc + @row)"
+      fixedExpression: "#reduce($.rows, @acc;@row: @acc + @row[0])"
+    see: [guide/indexing-and-slicing, guide/lambdas]
+
+  - code: JLT128
+    name: ExpectedIndexOrSliceRangeButFoundOtherExpression
+    summary: Something other than an index or a range was used inside the brackets after a value.
+    fix: Use a number (`[0]`, `[^1]`) or a range (`[1..3]`). To read a property, use `.name` or a JSON Path instead.
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT129
+    name: ExpectedNumericValueOrRangeExpressionButEncounteredTooManyDots
+    summary: A number or range contained more `.` characters than it can have.
+    fix: A decimal number has one `.` (`1.5`) and a range has `..` (`1..3`).
+    unused: true
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT130
+    name: InvalidRangeExpressionFormat
+    summary: A range wasn't in a format Jolt can read.
+    fix: Write ranges as `start..end`, such as `1..3`, `2..` or `..^1`.
+    unused: true
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT131
+    name: ExpectedNullCoalescingOperatorButFoundSingleQuestionMark
+    summary: A single `?` was found where Jolt expected `??`, `?.` or `?->`.
+    details: |
+      Jolt has no `condition ? a : b` operator. A `?` is only part of the null-coalescing `??`, null-safe `?.` and null-conditional `?->` operators.
+    fix: Use `#if(condition, a, b)` for a choice between values, or `??` to give a default for a null value.
+    example:
+      source: { "score": 80 }
+      transformer: { "result": "#valueOf($.score) > 50 ? 'pass'" }
+      fixed: { "result": "#if(#valueOf($.score) > 50, 'pass', 'fail')" }
+    see: ["#if", guide/null-handling]
+
+  - code: JLT132
+    name: ExpectedDotAfterQuestionMarkForNullSafePropertyAccessButFoundDifferentToken
+    summary: A `?` after a variable or property isn't followed by `.` for null-safe access.
+    fix: Write null-safe access as `?.`, such as `@order?.customer`.
+    example:
+      source: { "order": { "customer": "Ada" } }
+      transformer: { "@order": "#valueOf($.order)", "customer": "@order?customer" }
+      fixed: { "@order": "#valueOf($.order)", "customer": "@order?.customer" }
+    see: [guide/null-handling]
+
+  - code: JLT133
+    name: UnableToParseArrayLiteralElementAtPosition
+    summary: An element of an array literal is missing or couldn't be read.
+    details: |
+      Elements are separated by commas, so anything else after an element, such as a `)` or a second element without a comma, can't be read. An element that's left empty, as in `[ 1, , 3 ]`, isn't reported, and is null.
+    fix: Check that each element is a literal, a variable or a method call, with a comma between each one.
+    example:
+      source: {}
+      transformer: { "values": "[ 1, 2 3 ]" }
+      fixed: { "values": "[ 1, 2, 3 ]" }
+    see: [guide/complex-literals]
+
+  - code: JLT134
+    name: ExpectedDotForRangeOperatorOrNumericPrecisionButFoundDifferentToken
+    summary: A number is followed by `.` and then something that isn't a digit or a second `.`.
+    fix: Write a decimal number as digits on both sides of the `.` (`1.5`), or a range with `..` (`1..3`).
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT135
+    name: UnrecognizedNumericLiteralFormat
+    summary: A number was written in a form Jolt doesn't recognize.
+    fix: Write numbers as digits with an optional decimal part, such as `42` or `3.14`.
+    see: [guide/syntax]
+
+  - code: JLT136
+    name: UnableToParseRangeIndexExpressionAtPosition
+    summary: One end of a range couldn't be read as an index.
+    fix: Use a number, a variable or a method call for each end of the range, such as `1..@count`.
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT137
+    name: UnableToReduceLiteralFollowedByRangeExpression
+    summary: A method argument that starts with a number and `..` isn't followed by a valid end for the range.
+    fix: Complete the range, such as `1..3`, or leave its end out (`1..`) to run to the end.
+    see: [guide/indexing-and-slicing, "#substring", "#slice"]
+
+  - code: JLT138
+    name: UnableToReduceRangeVariableFollowedByRangeExpression
+    summary: A method argument that starts with a variable and `..` isn't followed by a valid end for the range.
+    fix: Complete the range, such as `@start..@end`, or leave its end out (`@start..`) to run to the end.
+    see: [guide/indexing-and-slicing, "#substring", "#slice"]
+
+  - code: JLT139
+    name: UnableToReduceMethodCallFollowedByRangeExpression
+    summary: A method argument that starts with a method call and `..` isn't followed by a valid end for the range.
+    fix: Complete the range, such as `#indexOf($.s, ' ')..#length($.s)`, or leave its end out to run to the end.
+    see: [guide/indexing-and-slicing, "#substring", "#slice"]
+
+  - code: JLT140
+    name: ExpectedIntoKeywordButFoundUnexpectedToken
+    summary: A word was found where Jolt expected the `into` keyword (or the `integer` type).
+    details: |
+      Methods that produce a property name their output with `into`, such as `#foreach(@x in $.items) into 'result'`. Inside `#is`, `integer` is the only type name that starts with "i".
+    fix: Use the `into` keyword, or correct the type name.
+    example:
+      source: { "items": [ 1, 2 ] }
+      transformer: { "#foreach(@x in $.items) in 'doubled'": [ { "value": "@x * 2" } ] }
+      fixed: { "#foreach(@x in $.items) into 'doubled'": [ { "value": "@x * 2" } ] }
+    see: ["#foreach", "#is"]
+
+  - code: JLT141
+    name: ExpectedNamedPropertyOrRangeVariableButFoundUnexpectedToken
+    summary: The `into` keyword was used in a property value.
+    details: |
+      `into` names the property that a method in a property name produces. It can't be used in a property's value.
+    fix: Move the expression into the property's name.
+    example:
+      source: { "items": [ 1, 2 ] }
+      transformer: { "doubled": "#foreach(@x in $.items) into 'doubled'" }
+      fixed: { "#foreach(@x in $.items) into 'doubled'": [ { "value": "@x * 2" } ] }
+    see: ["#foreach", guide/syntax]
+
+  - code: JLT142
+    name: ExpectedPipedMethodCallAfterArrowOperatorButFoundDifferentToken
+    summary: A pipe operator (`->` or `?->`) isn't followed by a method call that starts with `#`.
+    fix: Start the piped method's name with `#`, such as `->#toUpperCase()`.
+    example:
+      source: { "name": "Ada" }
+      transformer: { "name": "#valueOf($.name)->toUpperCase()" }
+      fixed: { "name": "#valueOf($.name)->#toUpperCase()" }
+    see: [guide/methods-and-piping]
+
+  - code: JLT143
+    name: ExpectedZeroOrOneEqualitySymbolsInExpressionButFoundMoreThanOne
+    summary: An expression chains more than one equality operator (`==`, `!=`).
+    details: |
+      The operators are counted across the whole expression, so parentheses don't help: `(@a == @b) == true` is reported as well.
+    fix: Compare two values at a time, and combine the comparisons with `&&` or `||`. A comparison already gives a boolean, so comparing it with `true` isn't needed.
+    example:
+      source: { "a": 1, "b": 1 }
+      transformer: { "same": "#valueOf($.a) == #valueOf($.b) == true" }
+      fixed: { "same": "#valueOf($.a) == #valueOf($.b)" }
+    see: [guide/operators, reference/operator-precedence]
+
+  - code: JLT144
+    name: UnableToParseObjectLiteralPropertyNameAtPosition
+    summary: A property name in an object literal couldn't be read.
+    fix: 'Write each property name as a string literal in single quotes, such as `{ ''name'': @x }`.'
+    example:
+      expression: "{ name: 'Ada' }"
+      fixedExpression: "{ 'name': 'Ada' }"
+    see: [guide/complex-literals]
+
+  - code: JLT145
+    name: ObjectLiteralPropertyNameCannotBeNullEmptyOrWhitespaceAtPosition
+    summary: A property name in an object literal is empty or only whitespace.
+    fix: Give the property a name.
+    example:
+      source: {}
+      transformer: { "person": "{ '': 'Ada' }" }
+      fixed: { "person": "{ 'name': 'Ada' }" }
+    see: [guide/complex-literals]
+
+  - code: JLT146
+    name: ObjectLiteralPropertyNameMustBeStringAtPosition
+    summary: A property name in an object literal isn't a string, such as a number.
+    fix: 'Put the name in single quotes, such as `{ ''1'': ''one'' }`.'
+    example:
+      source: {}
+      transformer: { "lookup": "{ 1: 'one' }" }
+      fixed: { "lookup": "{ '1': 'one' }" }
+    see: [guide/complex-literals]
+
+  - code: JLT147
+    name: UnableToParseObjectLiteralPropertyValueAtPosition
+    summary: The value of a property in an object literal couldn't be read.
+    details: |
+      A property with nothing after its `:`, as in `{ 'name': }`, isn't reported, and is null.
+    fix: Give the property a value, which can be a literal, a variable or a method call.
+    see: [guide/complex-literals]
+
+  # ── Method resolution ────────────────────────────────────────────────
+
+  - code: JLT300
+    name: UnableToLocateTypeForStaticMethod
+    summary: The type named in a static method's registration couldn't be found.
+    details: |
+      This is raised when the transformer is created, while it registers your external methods. A type given by name has to be found by `Type.GetType`, which needs an assembly-qualified name for a type outside of Jolt's own assemblies.
+    fix: Register the method with `MethodRegistration.FromStaticMethod(typeof(YourType), nameof(YourType.YourMethod))`, so the type is given directly.
+    see: [host/manual-registration, host/external-methods]
+
+  - code: JLT301
+    name: UnableToLocateStaticMethodWithProvidedType
+    summary: A static method's registration names a method that its type doesn't have.
+    details: |
+      This is raised when the transformer is created. The method must be public and static, and its name is case-sensitive.
+    fix: Check the method's name, and use `nameof` so that the compiler checks it for you.
+    see: [host/manual-registration]
+
+  - code: JLT501
+    name: UnableToLocateInstanceMethod
+    summary: An instance method was registered, but no object to call it on (the method context) was provided.
+    details: |
+      Instance methods are called on the method context object that you pass when creating the transformer. Without one, they can't be registered.
+    fix: Pass an instance of the class that defines the method, such as `JoltJsonTransformer.DefaultWith<TransformerMethods>(transformerJson, new TransformerMethods())`, or make the method static.
+    see: [host/external-methods, host/manual-registration]
+
+  # ── Execution ────────────────────────────────────────────────────────
+
+  - code: JLT502
+    name: UnableToApplyChangesToUnsupportedParentToken
+    summary: Jolt tried to write a result into a part of the output that can't hold it.
+    fix: Please [raise an issue](https://github.com/Norhaven/Jolt/issues/new/choose) with the transformer and source document that caused it.
+    internal: true
+
+  - code: JLT503
+    name: EncounteredMultipleNonSystemMethodsWithSameNameOrAlias
+    summary: More than one registered external method has the name or alias that the transformer calls.
+    details: |
+      A transformer calls an external method by its name, or by the alias given in `[JoltExternalMethod("alias")]` or in its `MethodRegistration`. Two methods with the same name, such as overloads, can't be told apart.
+    fix: Give each method a unique name or alias.
+    see: [host/external-methods, host/manual-registration]
+
+  - code: JLT504
+    name: UnableToEvaluateExpressionWithOperatorAndArguments
+    summary: A comparison operator can't compare these two values.
+    details: |
+      `==` and `!=` can compare any two values. `<`, `>`, `<=` and `>=` only compare numbers, so they can't be used with null, or with strings, booleans, objects or arrays.
+    fix: Make sure that both sides are numbers. Give a default for values that may be null with `??`, and convert strings that hold numbers with `#toInteger` or `#toDecimal`.
+    example:
+      source: { "score": null }
+      transformer: { "passed": "#valueOf($.score) > 50" }
+      fixed: { "passed": "(#valueOf($.score) ?? 0) > 50" }
+    see: [guide/operators, guide/null-handling]
+
+  - code: JLT505
+    name: UnableToEvaluateExpressionWithNullArgument
+    summary: A math operator (`+`, `-`, `*`, `/`) was used with a null or missing value.
+    fix: Give a default for the value with `??`, or check it with `#exists` first.
+    example:
+      source: { "price": 10 }
+      transformer: { "total": "#valueOf($.price) + #valueOf($.shipping)" }
+      fixed: { "total": "#valueOf($.price) + (#valueOf($.shipping) ?? 0)" }
+    see: [guide/null-handling, guide/operators]
+
+  - code: JLT506
+    name: UnableToEvaluateExpressionWithBooleanArgument
+    summary: A math operator (`+`, `-`, `*`, `/`) was used with a boolean value.
+    fix: Use `#if` to turn the boolean into a number, or check that the value is the one you meant.
+    example:
+      source: { "base": 10, "express": true }
+      transformer: { "cost": "#valueOf($.base) + #valueOf($.express)" }
+      fixed: { "cost": "#valueOf($.base) + #if(#valueOf($.express), 5, 0)" }
+    see: ["#if", guide/operators]
+
+  - code: JLT507
+    name: UnableToEvaluateExpressionWithOnlyStrings
+    summary: A math operator other than `+` was used with two strings.
+    details: |
+      `+` joins two strings together, but `-`, `*` and `/` can't be used with them.
+    fix: Convert strings that hold numbers with `#toInteger` or `#toDecimal` first, or use a string method such as `#replace`.
+    example:
+      source: { "a": "10", "b": "4" }
+      transformer: { "difference": "#valueOf($.a) - #valueOf($.b)" }
+      fixed: { "difference": "#toInteger($.a) - #toInteger($.b)" }
+    see: ["#toInteger", "#toDecimal", guide/operators]
+
+  - code: JLT508
+    name: UnableToEvaluateExpressionWithMismatchedTypes
+    summary: A math operator was used with two kinds of value that can't be combined, such as a string and a number.
+    details: |
+      `+` only joins strings when both sides are strings, so a string and a number can't be added together.
+    fix: Convert one side so that both are the same kind, with `#toString`, `#toInteger` or `#toDecimal`. To join several values into a string, `#append` converts them for you.
+    example:
+      source: { "label": "Count: ", "count": 5 }
+      transformer: { "label": "#valueOf($.label) + #valueOf($.count)" }
+      fixed: { "label": "#valueOf($.label) + #toString($.count)" }
+    see: ["#toString", "#append", guide/operators]
+
+  - code: JLT509
+    name: UnableToConvertValueToInteger
+    summary: A whole number literal in the expression is too large to be read.
+    details: |
+      Whole numbers are read as 64-bit integers, which go up to 9,223,372,036,854,775,807.
+    fix: Use a smaller number, or a decimal number such as `99999999999999999999.0`.
+    example:
+      source: {}
+      transformer: { "values": "[ 99999999999999999999 ]" }
+      fixed: { "values": "[ 9999999999 ]" }
+    see: [guide/syntax]
+
+  - code: JLT510
+    name: UnableToConvertValueToDecimal
+    summary: A decimal number literal in the expression couldn't be read.
+    fix: Write decimal numbers as digits on both sides of a single `.`, such as `3.14`.
+    see: [guide/syntax]
+
+  - code: JLT511
+    name: UnableToConvertValueToBoolean
+    summary: A boolean literal in the expression couldn't be read.
+    fix: Use `true` or `false`.
+    see: [guide/syntax]
+
+  - code: JLT512
+    name: UnableToConvertToBestTypeForLiteralValue
+    summary: A literal value in the expression has a type that Jolt can't evaluate.
+    fix: Please [raise an issue](https://github.com/Norhaven/Jolt/issues/new/choose) with the expression that caused it.
+    internal: true
+
+  - code: JLT513
+    name: UnableToUseMethodWithinPropertyName
+    summary: A method that can only be used in a property value was used in a property name.
+    details: |
+      Each library method's reference page says where it can be used. Property names can hold methods such as `#foreach`, `#using`, `#match`, `#includeIf`, `#nameOf`, `#joinWith` and `#eval`.
+    fix: Move the method into the property's value. To name a property from a value, loop over it with `#foreach` and use `#nameOf`.
+    example:
+      source: { "key": "id" }
+      transformer: { "#toUpperCase($.key)": 1 }
+      fixed: { "key": "#toUpperCase($.key)" }
+    see: [reference/library, "#nameOf"]
+
+  - code: JLT514
+    name: UnableToUseMethodWithinPropertyValue
+    summary: A method that can only be used in a property name was used in a property value.
+    details: |
+      Methods that produce a property, such as `#foreach`, `#using`, `#match` and `#includeIf`, go in a property's name, with the property's value as their template.
+    fix: Move the method into the property's name, and name the property it produces with `into`.
+    example:
+      source: { "show": true }
+      transformer: { "details": "#includeIf($.show)" }
+      fixed: { "#includeIf($.show) into 'details'": { "visible": true } }
+    see: ["#includeIf", reference/library]
+
+  - code: JLT515
+    name: UnableToApplyMethodResultsWithUnknownEvaluationMode
+    summary: Jolt evaluated a method in a context it doesn't recognize.
+    fix: Please [raise an issue](https://github.com/Norhaven/Jolt/issues/new/choose) with the transformer that caused it.
+    internal: true
+
+  - code: JLT516
+    name: UnableToInvokeInstanceMethodWithoutMethodContext
+    summary: An external instance method was called, but the transformer has no method context to call it on.
+    details: |
+      This happens when the method context is removed (for example with `UseMethodContext(null)`) after the instance method was registered.
+    fix: Keep the method context that the instance method belongs to on the transformer's context, or make the method static.
+    see: [host/external-methods]
+
+  - code: JLT517
+    name: UnableToLocateInstanceMethodWithProvidedMethodContext
+    summary: An instance method was registered, but the method context object doesn't have a public method with that name.
+    details: |
+      This is raised when the transformer is created and registers the method, or when the method is called if the method context has changed since then.
+    fix: Check the method's name and that it's public, and that the method context is an instance of the class that defines it. Use `nameof` so that the compiler checks the name.
+    see: [host/manual-registration, host/external-methods]
+
+  - code: JLT518
+    name: UnableToInvokeMethodWithUnknownCallType
+    summary: A registered method can't be called, because Jolt doesn't recognize how it was registered.
+    fix: Please [raise an issue](https://github.com/Norhaven/Jolt/issues/new/choose) with how the method was registered.
+    internal: true
+
+  - code: JLT519
+    name: UnableToCompleteIncludeIfLibraryCallDueToNonBooleanCondition
+    summary: The condition given to `#includeIf` isn't a boolean.
+    fix: Give `#includeIf` a boolean, such as a comparison or `#exists($.some.path)`.
+    example:
+      source: { "nickname": "Ada" }
+      transformer: { "#includeIf($.nickname) into 'nickname'": { "value": "#valueOf($.nickname)" } }
+      fixed: { "#includeIf(#exists($.nickname)) into 'nickname'": { "value": "#valueOf($.nickname)" } }
+    see: ["#includeIf", "#exists"]
+
+  - code: JLT520
+    name: UnableToParseEvalLibraryCallExpression
+    summary: The text given to `#eval` couldn't be read as an expression.
+    fix: Check the expression held by the value that `#eval` evaluates.
+    example:
+      expression: "#eval('1 +')"
+      fixedExpression: "#eval('1 + 2')"
+    see: ["#eval"]
+
+  - code: JLT521
+    name: UnableToPerformLoopLibraryCallOnNonLoopableToken
+    summary: A loop's template, the property's value, isn't an array or an object.
+    details: |
+      `#foreach` builds its output from its template. An array with one element produces an array, and an object produces an object.
+    fix: Make the property's value an array with one template element, or an object.
+    example:
+      source: { "items": [ 1, 2 ] }
+      transformer: { "#foreach(@x in $.items) into 'doubled'": "@x * 2" }
+      fixed: { "#foreach(@x in $.items) into 'doubled'": [ "@x * 2" ] }
+    see: ["#foreach"]
+
+  - code: JLT522
+    name: UnableToPerformLoopLibraryCallOnNonLoopableSourceToken
+    summary: A loop's source isn't an array or an object.
+    fix: Loop over an array or an object. Check the JSON Path, and that the value isn't null or missing.
+    example:
+      source: { "items": "a,b" }
+      transformer: { "#foreach(@x in $.items) into 'upper'": [ "#toUpperCase(@x)" ] }
+      fixed: { "upper": "#splitOn($.items, ',')->#select(@x: #toUpperCase(@x))" }
+    see: ["#foreach"]
+
+  - code: JLT523
+    name: UnableToPerformLoopLibraryCallDueToMissingContentTemplate
+    summary: A loop's template couldn't be found.
+    fix: Please [raise an issue](https://github.com/Norhaven/Jolt/issues/new/choose) with the transformer that caused it.
+    internal: true
+    see: ["#foreach"]
+
+  - code: JLT524
+    name: MethodCallActualParameterCountExceedsFormalParameterCount
+    summary: A method was called with more arguments than it takes.
+    details: |
+      When a method is [piped](../../../guide/methods-and-piping/) with `->`, the piped value is its first argument, so it isn't passed again.
+    fix: Remove the extra arguments. Each library method's reference page lists its parameters.
+    example:
+      source: { "name": "ada" }
+      transformer: { "name": "#valueOf($.name)->#toUpperCase($.name)" }
+      fixed: { "name": "#valueOf($.name)->#toUpperCase()" }
+    see: [reference/library, guide/methods-and-piping]
+
+  - code: JLT526
+    name: UnableToPerformLoopLibraryCallDueToInvalidParameter
+    summary: A loop's source isn't a JSON Path or a variable.
+    fix: Loop over a JSON Path, or store the value in a variable first and loop over that.
+    example:
+      expression: "#foreach(@x in #valueOf($.items)) into 'copy'"
+      fixedExpression: "#foreach(@x in $.items) into 'copy'"
+    see: ["#foreach", guide/variables]
+
+  - code: JLT527
+    name: ExpectedLambdaResultToBeBooleanButFoundDifferentToken
+    summary: A lambda that should give true or false gave another kind of value.
+    fix: 'Make the lambda''s expression a condition, such as `@x: @x.price > 10`.'
+    unused: true
+    see: [guide/lambdas]
+
+  - code: JLT528
+    name: EncounteredValueInDereferenceChainButExpectedObject
+    summary: A property was read from a value, such as a string or number, that isn't an object.
+    fix: Check the shape of the data. Only objects have properties to read with `.`.
+    example:
+      source: { "person": { "name": "Ada Lovelace" } }
+      transformer: { "@person": "#valueOf($.person)", "first": "@person.name.first" }
+      fixed: { "@person": "#valueOf($.person)", "first": "#splitOn(@person.name, ' ')[0]" }
+    see: [guide/variables]
+
+  - code: JLT529
+    name: EncounteredNonObjectInDereferenceChainButExpectedObject
+    summary: A property was read from an array, which only has elements.
+    fix: Index the array first, such as `@order.items[0].name`, or use `#select` to read the property from each element.
+    example:
+      source: { "order": { "items": [ { "name": "pen" } ] } }
+      transformer: { "@order": "#valueOf($.order)", "firstItem": "@order.items.name" }
+      fixed: { "@order": "#valueOf($.order)", "firstItem": "@order.items[0].name" }
+    see: [guide/indexing-and-slicing, "#select"]
+
+  - code: JLT530
+    name: AttemptedToDereferenceMissingPath
+    summary: A property was read from a value that is null or missing.
+    details: |
+      Reading a property that doesn't exist gives null, but reading a property *of* that null value is an error. Each `?.` only guards the value to its left.
+    fix: Use the null-safe `?.` operator, which gives null instead.
+    example:
+      source: { "customer": { "address": null } }
+      transformer: { "@customer": "#valueOf($.customer)", "city": "@customer.address.city" }
+      fixed: { "@customer": "#valueOf($.customer)", "city": "@customer.address?.city" }
+    see: [guide/null-handling]
+
+  - code: JLT531
+    name: UnableToRemoveNodeFromNonObjectParent
+    summary: '`#removeAt` was asked to remove something that isn''t a property of an object.'
+    fix: Give `#removeAt` the path of an object's property, through the `#using` variable, such as `#removeAt(@order.notes)`.
+    see: ["#removeAt", guide/using-blocks]
+
+  - code: JLT532
+    name: UnableToSetPropertyOnNonObjectReference
+    summary: '`#setAt` was asked to set a property on a value that isn''t an object.'
+    details: |
+      `#setAt` creates missing objects along its path, but it can't add a property to a string, number, boolean or array.
+    fix: Check the path given to `#setAt` against the shape of the data.
+    see: ["#setAt", guide/using-blocks]
+
+  - code: JLT533
+    name: UnableToPerformUsingLibraryCallOnNonArrayToken
+    summary: A `#using` block's value isn't an array of statements.
+    fix: Make the property's value an array of statement strings, such as `[ "#setAt(@o.id, 1)" ]`.
+    example:
+      source: { "order": { "id": 1 } }
+      transformer: { "#using($.order as @o) into 'order'": "#setAt(@o.id, 2)" }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.id, 2)" ] }
+    see: ["#using", guide/using-blocks]
+
+  - code: JLT534
+    name: UnableToPerformUsingLibraryCallDueToInvalidParameter
+    summary: The value given to `#using` or `#match` isn't a JSON Path or a variable.
+    fix: Give it a JSON Path, or store the value in a variable first and use that.
+    example:
+      expression: "#using(#valueOf($.order) as @o) into 'order'"
+      fixedExpression: "#using($.order as @o) into 'order'"
+    see: ["#using", "#match", guide/using-blocks]
+
+  - code: JLT535
+    name: UnableToPerformUsingLibraryCallOnNonObjectToken
+    summary: The value given to `#using` isn't an object.
+    details: |
+      `#using` changes the properties of an object, so it can't be used with an array, a single value, or a null or missing value.
+    fix: Check the JSON Path or variable given to `#using`.
+    example:
+      source: { "orders": [ { "id": 1 } ] }
+      transformer: { "#using($.orders as @o) into 'orders'": [ "#setAt(@o.id, 2)" ] }
+      fixed: { "#using($.orders[0] as @o) into 'firstOrder'": [ "#setAt(@o.id, 2)" ] }
+    see: ["#using", guide/using-blocks]
+
+  - code: JLT536
+    name: UnableToUseMethodWithinStatementBlock
+    summary: A method that isn't a statement was used as an entry in a `#using` block.
+    details: |
+      Each entry in a `#using` block must be a statement: `#setAt`, `#removeAt` or `#when`.
+    fix: 'Use a statement method, such as `#setAt(@o.name, #toUpperCase(@o.name))`.'
+    example:
+      source: { "order": { "name": "pen" } }
+      transformer: { "#using($.order as @o) into 'order'": [ "#toUpperCase(@o.name)" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.name, #toUpperCase(@o.name))" ] }
+    see: [guide/using-blocks, "#setAt"]
+
+  - code: JLT537
+    name: UnableToUseMethodOutsideOfStatementBlock
+    summary: A statement method (`#setAt`, `#removeAt` or `#when`) was used outside of a `#using` block.
+    fix: Put the statement in the array of a `#using` block.
+    example:
+      source: { "order": { "id": 1 } }
+      transformer: { "@o": "#valueOf($.order)", "order": "#setAt(@o.id, 2)" }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.id, 2)" ] }
+    see: [guide/using-blocks]
+
+  - code: JLT538
+    name: UnableToUseMethodWithinNonRootStatementBlock
+    summary: A statement method was used inside another expression, rather than as an entry of a `#using` block.
+    details: |
+      A statement can only be an entry of a `#using` block on its own, or a statement given to `#when`. It can't be an argument of another statement, such as the value given to `#setAt`. (Using a statement as an argument of a method that isn't a statement, such as `#if`, is reported as [JLT536](../jlt536/).)
+    fix: Make each statement its own entry in the `#using` block, and use `#when` to run a statement conditionally.
+    example:
+      source: { "order": { "id": 1, "notes": "x" } }
+      transformer: { "#using($.order as @o) into 'order'": [ "#setAt(@o.id, #removeAt(@o.notes))" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.id, 2)", "#removeAt(@o.notes)" ] }
+    see: ["#when", guide/using-blocks]
+
+  - code: JLT539
+    name: AttemptedToIndirectlyModifyVariableWithinUsingBlock
+    summary: A statement in a `#using` block changes a variable other than the block's own.
+    fix: Only change the variable named by the `#using` block's `as`. Use another `#using` block for other values.
+    example:
+      source: { "order": { "id": 1 }, "customer": { "id": 2 } }
+      transformer: { "@customer": "#valueOf($.customer)", "#using($.order as @o) into 'order'": [ "#setAt(@customer.id, 3)" ] }
+      fixed: { "#using($.customer as @c) into 'customer'": [ "#setAt(@c.id, 3)" ] }
+    see: [guide/using-blocks]
+
+  - code: JLT540
+    name: UnableToResolveNewPropertyNameForUnsupportedResultOfType
+    summary: An expression in a property name gave a value that can't be used as a property name, such as an object or array.
+    fix: Make the expression in the property name give a string, number or boolean, or name the property with `into`.
+    see: ["#nameOf", "#joinWith"]
+
+  - code: JLT541
+    name: ExternalMethodInvocationCausedAnException
+    summary: A method that Jolt called raised an error of its own, which is given as the inner exception.
+    details: |
+      Standard library methods are called the same way as your external methods, so this code also wraps errors from them. The message names the method by its .NET name (for example, `LoopOnArrayOrObjectAtPath` for `#foreach`), and the `InnerException` has the error that the method raised, with its own code.
+    fix: Look at the inner exception's code and message for the actual problem. In a transformer, `#try`'s `@e.code` gives this code, so check the inner error in your host code.
+    example:
+      source: { "items": [ 1, 2 ] }
+      transformer: { "#foreach(@x in $.items) into 'doubled'": "@x * 2" }
+      fixed: { "#foreach(@x in $.items) into 'doubled'": [ "@x * 2" ] }
+    see: [host/external-methods, guide/error-handling]
+
+  - code: JLT542
+    name: UnableToUseLambdaAsArgumentForNonDelegateParameter
+    summary: A lambda was passed to an external method's parameter that doesn't take one.
+    details: |
+      A lambda can be passed to an external method's parameter of a delegate type (such as `Func<long, long>`), or to one of type `object`, which receives the lambda itself.
+    fix: Pass a value instead, or change the parameter to a delegate type.
+    see: [host/external-methods, host/manual-registration]
+
+  - code: JLT543
+    name: DelegateParameterRequiresLambdaArgument
+    summary: An external method's delegate parameter was given a value instead of a lambda.
+    fix: 'Pass a lambda for the parameter, such as `@x: @x * 2`.'
+    see: [host/external-methods, guide/lambdas]
+
+  - code: JLT544
+    name: UnableToConvertJsonArrayToRequiredParameterType
+    summary: A JSON array couldn't be converted to the type of an external method's parameter.
+    fix: Use a parameter type that an array can be converted to, such as an array or `IEnumerable<T>` of a JSON-compatible type, or `IJsonArray`.
+    see: [host/external-methods]
+
+  - code: JLT545
+    name: UnableToConvertToCurrentParameterEnumerableType
+    summary: An external method's `IEnumerable<T>` parameter has an element type that Jolt can't convert array elements to.
+    fix: Use `IEnumerable<T>` with `string`, `long`, `double`, `bool`, `IJsonToken`, `IJsonObject` or `IJsonArray` elements.
+    see: [host/external-methods]
+
+  - code: JLT546
+    name: UnableToConvertLambdaToRequiredDelegateParameterType
+    summary: A lambda couldn't be converted to an external method's delegate parameter type.
+    fix: Use a `Func<...>` delegate type for the parameter.
+    unused: true
+    see: [host/external-methods]
+
+  - code: JLT547
+    name: UnableToConvertToSupportedEnumerableType
+    summary: A sequence returned by an external method couldn't be converted to JSON.
+    fix: Return an array, a list, or an `IJsonToken`.
+    unused: true
+    see: [host/external-methods]
+
+  - code: JLT548
+    name: AttemptedToIndexOrSliceNullVariableValue
+    summary: A variable holding null was indexed or sliced.
+    fix: Check that the variable holds a string or array before indexing it, or give it a default with `??`.
+    example:
+      source: { "tags": null }
+      transformer: { "@tags": "#valueOf($.tags)", "first": "@tags[0]" }
+      fixed: { "@tags": "#valueOf($.tags) ?? [ 'none' ]", "first": "@tags[0]" }
+    see: [guide/indexing-and-slicing, guide/null-handling]
+
+  - code: JLT549
+    name: AttemptedToIndexOrSliceNonStringAndNonArrayValue
+    summary: A value that isn't a string or an array was indexed or sliced.
+    fix: Only strings and arrays can be indexed. Check the shape of the data, or convert a number to a string first with `#toString`.
+    example:
+      source: { "code": 1234 }
+      transformer: { "firstDigit": "#valueOf($.code)[0]" }
+      fixed: { "firstDigit": "#toString($.code)[0]" }
+    see: [guide/indexing-and-slicing]
+
+  - code: JLT550
+    name: UnableToEvaluateRangeWithNullIndex
+    summary: An index or one end of a range was null or missing.
+    fix: Give the index a default with `??`, or check that the value it comes from exists.
+    example:
+      source: { "items": [ "a", "b" ] }
+      transformer: { "@items": "#valueOf($.items)", "selected": "@items[#valueOf($.index)]" }
+      fixed: { "@items": "#valueOf($.items)", "selected": "@items[#valueOf($.index) ?? 0]" }
+    see: [guide/indexing-and-slicing, guide/null-handling]
+
+  - code: JLT551
+    name: UnableToEvaluateRangeWithNonIntegerIndex
+    summary: An index or one end of a range wasn't a whole number.
+    fix: Use whole numbers for indexes. Convert other values with `#toInteger`.
+    example:
+      source: { "items": [ "a", "b" ], "index": "1" }
+      transformer: { "@items": "#valueOf($.items)", "selected": "@items[#valueOf($.index)]" }
+      fixed: { "@items": "#valueOf($.items)", "selected": "@items[#toInteger($.index)]" }
+    see: [guide/indexing-and-slicing, "#toInteger"]
+
+  - code: JLT552
+    name: ExpectedLogicalAndOperatorButFoundSingleAmpersand
+    summary: A single `&` was used, but Jolt's logical AND is `&&`.
+    fix: Use `&&`.
+    example:
+      source: { "a": true, "b": true }
+      transformer: { "both": "#valueOf($.a) & #valueOf($.b)" }
+      fixed: { "both": "#valueOf($.a) && #valueOf($.b)" }
+    see: [guide/operators]
+
+  - code: JLT553
+    name: ExpectedLogicalOrOperatorButFoundSinglePipe
+    summary: A single `|` was used, but Jolt's logical OR is `||`.
+    fix: Use `||`.
+    example:
+      source: { "a": true, "b": false }
+      transformer: { "either": "#valueOf($.a) | #valueOf($.b)" }
+      fixed: { "either": "#valueOf($.a) || #valueOf($.b)" }
+    see: [guide/operators]
+
+  - code: JLT554
+    name: UnableToEvaluateLogicalExpressionWithNonBooleanArgument
+    summary: '`&&` or `||` was used with a value that isn''t a boolean.'
+    details: |
+      Jolt doesn't treat values such as non-empty strings or non-zero numbers as true.
+    fix: Turn the value into a condition, such as `#exists(...)`, `#any(...)` or a comparison.
+    example:
+      source: { "name": "Ada", "active": true }
+      transformer: { "show": "#valueOf($.name) && #valueOf($.active)" }
+      fixed: { "show": "#exists($.name) && #valueOf($.active)" }
+    see: [guide/operators, "#exists"]
+
+  - code: JLT555
+    name: UnableToEvaluateBooleanExpressionWithCurrentOperator
+    summary: An operator was used with boolean values that it can't combine.
+    fix: Use `&&`, `||`, `==` or `!=` with booleans.
+    unused: true
+    see: [guide/operators]
+
+  - code: JLT556
+    name: ExpectedDoubleEqualForEqualityComparisonButFoundSingleEqual
+    summary: A single `=` was used, but Jolt's equality comparison is `==`.
+    fix: 'Use `==`. Variables are set by naming them in a property name, such as `"@total": "..."`, rather than with `=`.'
+    example:
+      source: { "status": "open" }
+      transformer: { "isOpen": "#valueOf($.status) = 'open'" }
+      fixed: { "isOpen": "#valueOf($.status) == 'open'" }
+    see: [guide/operators, guide/variables]
+
+  - code: JLT557
+    name: UnableToEvaluateLogicalNotExpressionWithNonBooleanOperand
+    summary: '`!` was used with a value that isn''t a boolean.'
+    details: |
+      `!` binds more tightly than any other operator, so `!@a == @b` negates `@a` alone. Use parentheses to negate a comparison, such as `!(@a == @b)`.
+    fix: Turn the value into a condition first, such as `!#exists(...)`, or add parentheses.
+    example:
+      source: { "nickname": "Ada" }
+      transformer: { "noNickname": "!#valueOf($.nickname)" }
+      fixed: { "noNickname": "!#exists($.nickname)" }
+    see: [guide/operators, reference/operator-precedence]
+
+  - code: JLT558
+    name: AttemptedToUseNonStatementMethodWithinWhenLibraryCall
+    summary: A method given to `#when` as its statement isn't a statement method.
+    fix: Give `#when` a statement, such as `#setAt(...)` or `#removeAt(...)`.
+    example:
+      source: { "order": { "name": "pen" } }
+      transformer: { "#using($.order as @o) into 'order'": [ "#when(true, #toUpperCase(@o.name))" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#when(true, #setAt(@o.name, #toUpperCase(@o.name)))" ] }
+    see: ["#when", guide/using-blocks]
+
+  - code: JLT559
+    name: AttemptedToUseNonMethodExpressionWithinWhenLibraryCall
+    summary: Something other than a method call was given to `#when` as its statement.
+    fix: Give `#when` a statement, such as `#setAt(...)` or `#removeAt(...)`.
+    example:
+      source: { "order": { "id": 1 } }
+      transformer: { "#using($.order as @o) into 'order'": [ "#when(true, 5)" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#when(true, #setAt(@o.id, 5))" ] }
+    see: ["#when", guide/using-blocks]
+
+  - code: JLT560
+    name: UnsafeMethodCallNotAllowed
+    summary: An unsafe method, such as `#eval`, was used without the host allowing unsafe methods.
+    details: |
+      `#eval` can run any expression, including one that comes from the source document, so it's turned off unless the host turns it on. `Validate()` reports its use as an `UnsafeMethodUsage` issue, which the VS Code extension shows as a warning.
+    fix: Avoid the method, or call `WithUnsafeAllowed()` on the `JoltOptions` that you create the transformer with, if the input is trusted. In VS Code, the `jolt.validation.allowUnsafeMethods` setting stops the warning.
+    example:
+      source: {}
+      transformer: { "sum": "#eval('1 + 2')" }
+      fixed: { "sum": "1 + 2" }
+    see: ["#eval", host/options]
+
+  - code: JLT561
+    name: UnableToLocateReferencedTransformer
+    summary: '`#transformWith` names a transformer that isn''t registered.'
+    details: |
+      Transformers are registered by name with `RegisterTransformer(new TransformerRegistration(name, json))`. `Validate()` checks the names given as string literals.
+    fix: Register the transformer, or correct its name. Names are case-sensitive.
+    example:
+      source: { "address": { "city": "London" } }
+      transformer: { "address": "#transformWith($.address, 'AddressTransformer')" }
+    see: ["#transformWith", host/transformer-composition]
+
+  - code: JLT562
+    name: AttemptedToUseUndeclaredVariable
+    summary: A variable was used that isn't declared, or isn't in scope where it's used.
+    details: |
+      A variable is declared by naming it in a property name (`"@total": "..."`), by a loop or lambda (`@x`), or with `as` in `#using` and `#match`. Variables declared in a loop's template only exist inside it, and lambda parameters only exist inside the lambda. Variable names are case-sensitive.
+    fix: Declare the variable before using it, or correct its name.
+    example:
+      source: { "price": 10, "quantity": 3 }
+      transformer: { "@price": "#valueOf($.price)", "total": "@price * @quantity" }
+      fixed: { "@price": "#valueOf($.price)", "@quantity": "#valueOf($.quantity)", "total": "@price * @quantity" }
+    see: [guide/variables, guide/lambdas]
+
+  - code: JLT563
+    name: UnableToPerformLibraryCallOnMissingPath
+    summary: A library method was given a JSON Path that doesn't exist in the source document.
+    details: |
+      Methods that check for values, such as `#exists` and `#isMissing`, accept missing paths, but most other methods need a value to work with.
+    fix: Check the path, or handle values that may be missing with `?->`, `??` or `#exists`.
+    example:
+      source: { "name": "Ada" }
+      transformer: { "nickname": "#toUpperCase($.nickname)" }
+      fixed: { "nickname": "#valueOf($.nickname)?->#toUpperCase()" }
+    see: [guide/null-handling, "#exists", "#isMissing"]
+
+  - code: JLT564
+    name: UnableToUseMethodWithinMatchBlock
+    summary: A case in a `#match` block uses a method other than `#is`, `#given` or `#default`.
+    details: |
+      A method that can't be used in a property name at all, such as `#isInteger`, is reported as [JLT513](../jlt513/) instead.
+    fix: Start each case with `#is(...)`, `#given(...)` or `#default()`.
+    example:
+      source: { "value": 5 }
+      transformer: { "#match($.value as @v) into 'kind'": [ { "#joinWith(['a', 'b'], ',')": "'integer'" }, { "#default()": "'other'" } ] }
+      fixed: { "#match($.value as @v) into 'kind'": [ { "#is(integer)": "'integer'" }, { "#default()": "'other'" } ] }
+    see: ["#match", guide/pattern-matching]
+
+  - code: JLT565
+    name: UnableToUseMatchCaseMethodOutsideOfMatchBlock
+    summary: '`#is`, `#given` or `#default` was used outside of a `#match` block.'
+    fix: Use these methods as the cases of a `#match` block. Elsewhere, use `#if` or a type check such as `#isString`.
+    example:
+      source: { "value": "x" }
+      transformer: { "#is(string)": "'text'" }
+      fixed: { "#match($.value as @v) into 'kind'": [ { "#is(string)": "'text'" }, { "#default()": "'other'" } ] }
+    see: ["#match", guide/pattern-matching]
+
+  - code: JLT566
+    name: UnableToEvaluateResultOfGivenExpressionDueToNonBooleanResult
+    summary: The expression given to `#given` isn't a boolean.
+    fix: Give `#given` a condition, such as a comparison or `#exists(...)`.
+    example:
+      source: { "value": 5 }
+      transformer: { "#match($.value as @v) into 'kind'": [ { "#given(@v)": "'found'" }, { "#default()": "'other'" } ] }
+      fixed: { "#match($.value as @v) into 'kind'": [ { "#given(@v > 0)": "'positive'" }, { "#default()": "'other'" } ] }
+    see: ["#given", guide/pattern-matching]
+
+  - code: JLT567
+    name: UnableToEvaluateResultOfMatchCaseExpressionDueToNonBooleanResult
+    summary: A `#match` case's condition didn't give true or false.
+    fix: Make each case's property name a condition built from `#is`, `#given` and `#default`, combined with `&&` or `||` if needed.
+    see: ["#match", guide/pattern-matching]
+
+  - code: JLT568
+    name: MatchCaseBlockMustBeAnObject
+    summary: An entry in a `#match` block's array isn't an object.
+    details: |
+      Each case is an object with one property: its name is the case's condition and its value is the result.
+    fix: 'Write each case as an object, such as `{ "#is(string)": "''text''" }`.'
+    example:
+      source: { "value": "x" }
+      transformer: { "#match($.value as @v) into 'kind'": [ "'text'" ] }
+      fixed: { "#match($.value as @v) into 'kind'": [ { "#default()": "'text'" } ] }
+    see: ["#match", guide/pattern-matching]
+
+  - code: JLT569
+    name: MatchCaseBlockMustBeAnObjectWithExactlyOneProperty
+    summary: A case in a `#match` block is an empty object.
+    fix: Give the case a property, whose name is the case's condition and whose value is the result.
+    example:
+      source: { "value": "x" }
+      transformer: { "#match($.value as @v) into 'kind'": [ {} ] }
+      fixed: { "#match($.value as @v) into 'kind'": [ { "#default()": "'text'" } ] }
+    see: ["#match", guide/pattern-matching]
+
+  - code: JLT570
+    name: UnableToParseMatchCaseBlockValueExpression
+    summary: The result of a `#match` case couldn't be read as an expression.
+    fix: Check the expression in the case's value. A literal string needs single quotes inside the JSON string, such as `"'text'"`.
+    see: ["#match", guide/pattern-matching]
+
+  - code: JLT571
+    name: UnableToParseMalformedExpression
+    summary: An expression couldn't be read, possibly because it's incomplete.
+    details: |
+      `Validate()` and the VS Code extension report this when the expression fails to parse in a way that doesn't have a more specific code, which is common while an expression is still being written.
+    fix: Check the expression's syntax around where the problem is marked.
+    see: [guide/syntax, host/validation]
+
+  - code: JLT572
+    name: UnexpectedContentAfterExpression
+    summary: There's more text after the end of a complete expression.
+    details: |
+      Each property name or value holds exactly one expression. An extra closing bracket, or two expressions without an operator between them, leaves text over at the end.
+    fix: Remove the extra bracket, or join the expressions with an operator.
+    example:
+      source: { "name": "Ada" }
+      transformer: { "name": "#valueOf($.name))" }
+      fixed: { "name": "#valueOf($.name)" }
+    see: [guide/syntax]
+
+  - code: JLT573
+    name: ExpectedExpressionAfterOperator
+    summary: An operator has nothing after it.
+    fix: Add the operand after the operator, or remove the operator.
+    example:
+      source: { "price": 10 }
+      transformer: { "total": "#valueOf($.price) * " }
+      fixed: { "total": "#valueOf($.price) * 2" }
+    see: [guide/operators]
+
+  - code: JLT574
+    name: UnableToPerformLibraryCallOnNullValue
+    summary: A library method was given a null value that it can't work with.
+    fix: Use the null-conditional `?->` operator to skip the method for null values, or `??` to give a default.
+    example:
+      source: { "nickname": null }
+      transformer: { "nickname": "#valueOf($.nickname)->#toUpperCase()" }
+      fixed: { "nickname": "#valueOf($.nickname)?->#toUpperCase()" }
+    see: [guide/null-handling]
+
+  - code: JLT575
+    name: UnableToOrderUnsortableArrayWithoutLambda
+    summary: '`#orderBy` or `#orderByDesc` was given an array that can''t be ordered by its values.'
+    details: |
+      Without a lambda, an array can only be ordered when it holds numbers, strings or booleans of one kind (along with any nulls).
+    fix: Give a lambda that selects the value to order each element by.
+    example:
+      source: { "people": [ { "age": 40 }, { "age": 20 } ] }
+      transformer: { "byAge": "#orderBy($.people)" }
+      fixed: { "byAge": "#orderBy($.people, @p: @p.age)" }
+    see: ["#orderBy", "#orderByDesc"]
+
+  - code: JLT576
+    name: UnableToUseNonStatementExpressionWithinStatementBlock
+    summary: An entry in a `#using` block isn't a single statement method call.
+    fix: Make each entry a call to `#setAt`, `#removeAt` or `#when`.
+    example:
+      source: { "order": { "id": 1 } }
+      transformer: { "#using($.order as @o) into 'order'": [ "@o.id" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.id, 2)" ] }
+    see: [guide/using-blocks]
+
+  - code: JLT577
+    name: UnableToPipeIntoStatementMethod
+    summary: A value was piped into a statement method with `->`.
+    fix: Call the statement directly, with its path as the first argument, such as `#setAt(@o.name, 'x')`.
+    example:
+      source: { "order": { "name": "pen" } }
+      transformer: { "#using($.order as @o) into 'order'": [ "@o.name->#removeAt()" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#removeAt(@o.name)" ] }
+    see: [guide/using-blocks]
+
+  - code: JLT578
+    name: UnableToUseStatementPathThatIsNotDereferenceOfUsingVariable
+    summary: A statement's path isn't a property of the `#using` block's variable.
+    details: |
+      Statements change the object that the `#using` block works on, so their path starts with its variable, such as `@o.status`. Paths with indexes or `?.` aren't allowed.
+    fix: Start the path with the `#using` variable.
+    example:
+      source: { "order": { "status": "open" } }
+      transformer: { "#using($.order as @o) into 'order'": [ "#setAt($.order.status, 'closed')" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#setAt(@o.status, 'closed')" ] }
+    see: [guide/using-blocks, "#setAt"]
+
+  - code: JLT579
+    name: UnableToUseStatementMethodWithoutStatements
+    summary: A method that runs statements, such as `#when`, was given none.
+    fix: 'Give it at least one statement, such as `#when(@o.total > 100, #setAt(@o.discount, true))`.'
+    see: ["#when", guide/using-blocks]
+
+  - code: JLT580
+    name: UnableToEvaluateWhenConditionWithNullValue
+    summary: The condition given to `#when` is null or missing.
+    fix: Give the condition a default with `??`, such as `#when(@o.express ?? false, ...)`.
+    example:
+      source: { "order": { "id": 1 } }
+      transformer: { "#using($.order as @o) into 'order'": [ "#when(@o.express, #setAt(@o.priority, 1))" ] }
+      fixed: { "#using($.order as @o) into 'order'": [ "#when(@o.express ?? false, #setAt(@o.priority, 1))" ] }
+    see: ["#when", guide/null-handling]
+
+  - code: JLT581
+    name: UnableToParseJsonPath
+    summary: A JSON Path couldn't be read.
+    fix: Check that the path is complete, and that names with special characters use bracket notation, such as `$['some name']`.
+    example:
+      source: { "items": [ 1, 2 ] }
+      transformer: { "first": "#valueOf($.items[)" }
+      fixed: { "first": "#valueOf($.items[0])" }
+    see: [guide/syntax]
+
+  - code: JLT582
+    name: UnableToParseVariableName
+    summary: A variable's name isn't valid.
+    details: |
+      A variable is a single `@`, followed by a letter or underscore, and then only letters, digits or underscores.
+    fix: Rename the variable, such as `@total2` instead of `@2total`.
+    example:
+      source: { "total": 5 }
+      transformer: { "@2total": "#valueOf($.total)", "doubled": "@2total * 2" }
+      fixed: { "@total2": "#valueOf($.total)", "doubled": "@total2 * 2" }
+    see: [guide/variables]
+
+  - code: JLT583
+    name: AttemptedToIndexOrSliceNullPropertyValue
+    summary: A property holding null, or a property that doesn't exist, was indexed or sliced.
+    fix: Check the property's name, or give it a default with `??` before indexing it.
+    example:
+      source: { "order": { "items": [ "pen" ] } }
+      transformer: { "@order": "#valueOf($.order)", "first": "@order.lines[0]" }
+      fixed: { "@order": "#valueOf($.order)", "first": "@order.items[0]" }
+    see: [guide/indexing-and-slicing, guide/null-handling]
+
+  - code: JLT584
+    name: UnableToIndexOutsideOfBounds
+    summary: An index is past the start or end of the string or array.
+    details: |
+      Indexes start at `0`, and `^1` is the last element. An array with 3 elements has the indexes `0` to `2`.
+    fix: Check the length first with `#length`, or use `#take`/`#skip`, which accept counts larger than the array.
+    example:
+      source: { "items": [ "a", "b", "c" ] }
+      transformer: { "@items": "#valueOf($.items)", "last": "@items[3]" }
+      fixed: { "@items": "#valueOf($.items)", "last": "@items[^1]" }
+    see: [guide/indexing-and-slicing, "#length"]
+
+  - code: JLT585
+    name: UnableToSliceOutsideOfBounds
+    summary: A range reaches past the start or end of the string or array, or its start is after its end.
+    fix: Keep the range within the length of the value, or leave out its end (`2..`) to run to the end.
+    example:
+      source: { "items": [ "a", "b", "c" ] }
+      transformer: { "@items": "#valueOf($.items)", "rest": "@items[1..5]" }
+      fixed: { "@items": "#valueOf($.items)", "rest": "@items[1..]" }
+    see: [guide/indexing-and-slicing, "#slice", "#substring"]
+
+  - code: JLT586
+    name: UnableToUseJsonPathNameWithoutBracketNotation
+    summary: A name in a JSON Path has a character, such as `-`, that can't follow a `.`.
+    message: "Unable to parse JSON path '…', since the name '…' can't follow a dot and needs bracket notation instead (e.g. $['…'])"
+    details: |
+      A `-` in a path is read as part of the name, so a subtraction needs spaces around it.
+    fix: Use bracket notation for the name, such as `$['first-name']`.
+    example:
+      source: { "first-name": "Ada" }
+      transformer: { "name": "#valueOf($.first-name)" }
+      fixed: { "name": "#valueOf($['first-name'])" }
+    see: [guide/syntax]

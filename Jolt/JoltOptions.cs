@@ -61,7 +61,7 @@ namespace Jolt
         /// Specifies that Jolt should use the provided logger factory to include log messages during its execution.
         /// </summary>
         /// <param name="loggerFactory">The logger factory that should be used for logging.</param>
-        /// <returns>An instance of <see cref="JoltOptions"/> with the error mode change applied.</returns>
+        /// <returns>An instance of <see cref="JoltOptions"/> with the logger factory applied.</returns>
         public JoltOptions WithLogging(ILoggerFactory loggerFactory)
         {
             LoggerFactory = loggerFactory;
@@ -87,7 +87,7 @@ namespace Jolt
         /// Specifies that Jolt should include detailed tracing information during its execution, 
         /// which can be useful for debugging and understanding the transformation process.
         /// </summary>
-        /// <returns>An instance of <see cref="JoltOptions"/> with the unsafe evaluation setting applied.</returns>
+        /// <returns>An instance of <see cref="JoltOptions"/> with the execution tracing setting applied.</returns>
         public JoltOptions WithExecutionTracing()
         {
             IsExecutionTracingEnabled = true;

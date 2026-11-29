@@ -35,6 +35,16 @@ suite('Validation', () => {
 		assert.match(document.getText(variable.range), /^@?missing$/);
 	});
 
+	test('links each problem\'s code to its page in the error code reference', async () => {
+		const document = await openWorkspaceFile('Problems.jolt.json');
+
+		const variable = await waitForDiagnostic(document.uri, undeclaredVariable);
+		const code = variable.code;
+
+		assert.ok(typeof code === 'object', 'expected the code to have a link');
+		assert.equal(code.target.toString(), 'https://joltlang.com/reference/errors/jlt562/');
+	});
+
 	test('a valid transformer has no problems', async () => {
 		const { document } = await openTransformer('{ "a": "#valuOf($.a)" }');
 

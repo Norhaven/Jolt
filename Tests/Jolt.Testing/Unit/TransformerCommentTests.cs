@@ -13,7 +13,7 @@ namespace Jolt.Testing.Unit
 
         protected abstract IJsonTransformer<IJsonContext> CreateTransformer(string transformer);
 
-        protected abstract string Normalize(string? json);
+        protected abstract string Normalize(string json);
 
         [Fact]
         public void Transformer_WithComments_ShouldTransformAsWithoutThem()

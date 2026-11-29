@@ -19,6 +19,9 @@ const joltExprGrammar = readJson('./src/grammars/jolt-expr.tmLanguage.json');
 // Written by scripts/generate-methods.mjs from data/methods.yaml (runs before dev/build).
 const librarySidebar = readJson('./src/generated/library-sidebar.json', []);
 
+// Written by scripts/generate-error-codes.mjs from data/error-codes.yaml (runs before dev/build).
+const errorsSidebar = readJson('./src/generated/errors-sidebar.json', []);
+
 // The generator copies ../JoltLogo.png here when it exists.
 const hasLogo = fs.existsSync('./src/assets/jolt-logo.png');
 
@@ -74,6 +77,13 @@ export default defineConfig({
 					items: [
 						{ label: 'Operator precedence', slug: 'reference/operator-precedence' },
 						{ label: 'Grammar (EBNF)', slug: 'reference/grammar' },
+					],
+				},
+				{
+					label: 'Error Codes',
+					items: [
+						{ label: 'All error codes', slug: 'reference/errors' },
+						...errorsSidebar,
 					],
 				},
 				{

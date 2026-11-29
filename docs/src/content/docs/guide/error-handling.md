@@ -5,7 +5,7 @@ sidebar:
   order: 12
 ---
 
-By default, any error during transformation fails the entire transformation and throws an exception. To degrade gracefully when input is unexpected, catch errors inside the transformer with [`#try`](../../reference/library/try/).
+By default, any error during transformation fails the entire transformation and throws an exception. To degrade gracefully when input is unexpected, catch errors inside the transformer with [`#try`](../../reference/library/try/). (Your application can also turn on [loose error handling](../../host/options/#loose-error-handling), which leaves out whatever fails instead.)
 
 ```jolt
 {
@@ -29,7 +29,7 @@ The lambda's `@e` describes what went wrong:
 | -------- | ----------- |
 | `message` | A description of the error. |
 | `exceptionType` | The .NET type of the error, such as `System.FormatException`. |
-| `code` | The Jolt error code, such as `JLT563`, when Jolt raised the error. Null otherwise. |
+| `code` | The Jolt error code, such as `JLT563`, when Jolt raised the error. Null otherwise. See the [error code reference](../../reference/errors/) for what each code means. |
 
 `code` lets a fallback handle only the errors it expects. For example, it can treat a missing path (`JLT563`) or a null value (`JLT574`) differently from bad data:
 

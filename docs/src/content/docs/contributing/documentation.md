@@ -23,10 +23,11 @@ npm run build    # static output in docs/dist
 | Guide and host pages | `src/content/docs/**/*.md` — edit directly |
 | Library method metadata and examples | `data/methods.yaml` |
 | Longer prose for one method | `data/method-details/<methodName>.md` |
+| Error code explanations and examples | `data/error-codes.yaml` |
 | Jolt syntax highlighting | `src/grammars/*.tmLanguage.json` |
 | Sidebar structure | `astro.config.mjs` |
 
-Pages in `src/content/docs/reference/library/` are **generated**. Don't edit them; they're overwritten on every build and aren't committed.
+Pages in `src/content/docs/reference/library/` and `src/content/docs/reference/errors/` are **generated**. Don't edit them; they're overwritten on every build and aren't committed.
 
 ## Adding or changing a library method
 
@@ -74,6 +75,41 @@ Every example with `source`, `transformer`, and `output` is exported to `src/gen
 ## Methods are checked against the engine
 
 `npm run generate` also compares `methods.yaml` with the library methods the engine registers, read from `IDE/Extensions/VSCode/jolt/src/data/library-methods.json` (regenerate it with `dotnet run --project IDE/Tools/Jolt.LanguageMetadata`). It fails when a library method isn't documented, a documented method doesn't exist, or `unsafe` doesn't match. A `validIn` that differs from where the engine accepts the method is reported as a warning.
+
+## Error codes
+
+Each entry in `data/error-codes.yaml` becomes a page of the [error code reference](../../reference/errors/), at `reference/errors/<code>/` (e.g. `reference/errors/jlt562/`). The VS Code extension links each problem's code to its page, so keep those URLs stable.
+
+```yaml
+- code: JLT562
+  name: AttemptedToUseUndeclaredVariable
+  summary: A variable was used that isn't declared, or isn't in scope where it's used.
+  details: |
+    A variable is declared by naming it in a property name...
+  fix: Declare the variable before using it, or correct its name.
+  example:
+    source: { "price": 10, "quantity": 3 }
+    transformer: { "@price": "#valueOf($.price)", "total": "@price * @quantity" }
+    fixed: { "@price": "#valueOf($.price)", "@quantity": "#valueOf($.quantity)", "total": "@price * @quantity" }
+  see: [guide/variables, "#select"]
+```
+
+| Field | Required | Notes |
+| ----- | -------- | ----- |
+| `code` | yes | The code's number, as in its `[Description]` in `Jolt/Exceptions/ExceptionCode.cs`. |
+| `name` | yes | Its `ExceptionCode` member name. |
+| `summary` | yes | One sentence saying what went wrong. Used in the overview table and the page description. |
+| `details` | no | Markdown about when it happens. |
+| `fix` | yes | Markdown saying how to fix it. |
+| `message` | no | The message as shown on the page, for a template whose placeholders read badly. |
+| `example` | no | Either `source` + `transformer` (+ `fixed`), or `expression` (+ `fixedExpression`) to only show it. |
+| `see` | no | Library methods (`"#select"`, quoted because of the `#`) or page paths (`guide/variables`). |
+| `unused` | no | `true` for a code that Jolt defines but doesn't raise. |
+| `internal` | no | `true` for a code that points to a problem inside Jolt rather than in a transformer. |
+
+The rest of each page comes from the Jolt source: the message template from `Jolt/Exceptions/Error.cs`, and the group and exception type from where the code is defined. `npm run generate` fails when a code isn't documented, a documented code or name doesn't match the source, or `unused` doesn't match whether Jolt raises the code.
+
+Examples with `source` and `transformer` are exported to `src/generated/error-examples.json`. `ErrorExampleTests` in `Tests/Jolt.Testing.Harness` checks that each one raises its code, from `Validate()` or from `Transform()`, and that its `fixed` transformer validates and transforms without any issues. Since Jolt often reports an earlier problem first, check that an example raises the code you meant, rather than another one, by running the tests.
 
 ## The playground
 

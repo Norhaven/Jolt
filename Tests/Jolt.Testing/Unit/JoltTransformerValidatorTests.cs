@@ -137,5 +137,22 @@ namespace Jolt.Testing.Unit
 
             expression.Substring(span.Start, span.Length).Should().Be(expectedText, "because that is the part of the expression with the issue");
         }
+
+        [Theory]
+        [InlineData(TestType.DotNet, "[ 1, ) ]")]
+        [InlineData(TestType.DotNet, "[ ) ]")]
+        [InlineData(TestType.DotNet, "[ 1 2 ]")]
+        [InlineData(TestType.Newtonsoft, "[ 1, ) ]")]
+        public void ValidateTransformer_WithUnexpectedTokenAfterArrayLiteralElement_ShouldReportIssue(TestType testType, string expression)
+        {
+            var context = CreateContext(testType);
+            var transformer = context.JsonTokenReader.Read($"{{ \"result\": {System.Text.Json.JsonSerializer.Serialize(expression)} }}").AsObject();
+
+            // These were once read again and again without end, so the validation is given a time limit.
+            var validation = System.Threading.Tasks.Task.Run(() => new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray());
+
+            validation.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("because validating an array literal should finish");
+            validation.Result.Any(x => x.Code == ExceptionCode.UnableToParseArrayLiteralElementAtPosition).Should().BeTrue("because the token after the element can't be read");
+        }
     }
 }

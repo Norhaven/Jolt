@@ -101,6 +101,8 @@ It's also important to note that any updates to the `methods.json` file will onl
 
 As you edit a transformer, it is validated by the Jolt library itself (the same validation as `JoltTransformer.Validate()`), and any problems are shown in the editor and the Problems panel. This includes invalid JSON, expression syntax errors, undeclared variables, methods used where they aren't allowed, the wrong number of arguments to a method, and the use of unsafe methods (as warnings). In a Jolt test file (with a `testGroups` array), the transformer in each test is validated on its own.
 
+Each problem's code (e.g. `JLT562`) links to its page in the [error code reference](https://joltlang.com/reference/errors/), which explains what it means and how to fix it, with an example.
+
 Without a `.jolt/methods.json` file, calls to methods that aren't in the standard library aren't reported, since they may be custom methods that the extension doesn't know about. The exception is a name that's very close to a standard library method (e.g. `#valeuOf`), which is reported as a warning since it's most likely a misspelling.
 
 Validation also uses your `.jolt/methods.json` files in a trusted workspace. Calls to methods that aren't standard library methods or listed in an applicable `methods.json` file are reported as unknown, and when no `methods.json` file applies to a transformer, unknown methods aren't reported at all. Similarly, you can list the names of the transformers that your application registers, so that `#transformWith()` calls using any other transformer name are reported:

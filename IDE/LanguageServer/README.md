@@ -27,7 +27,7 @@ The server uses full document sync (`textDocumentSync.change` is 1) and handles 
 | `workspace/didChangeConfiguration` | Applies settings, either as given or under a `jolt` property, and revalidates open documents. |
 | `shutdown`, `exit` | Stop validating, then exit. |
 
-Diagnostics use `Jolt` as their source and Jolt's documented error code (e.g. `JLT562`) as their code. Unsafe method usage is a warning, and everything else is an error.
+Diagnostics use `Jolt` as their source and Jolt's documented error code (e.g. `JLT562`) as their code, with a `codeDescription` linking to the code's page in the error code reference (e.g. `https://joltlang.com/reference/errors/jlt562/`), which the docs site generates from `docs/data/error-codes.yaml`. Unsafe method usage is a warning, and everything else is an error.
 
 ### Settings
 

@@ -58,6 +58,12 @@ namespace Jolt.LanguageServer.Validation
 
         private static readonly ConcurrentDictionary<ExceptionCode, string> _codes = new ConcurrentDictionary<ExceptionCode, string>();
 
+        /// <summary>
+        /// The page of the documentation site that explains each error code, e.g. .../reference/errors/jlt562/. The site
+        /// generates these from docs/data/error-codes.yaml.
+        /// </summary>
+        public const string ErrorCodePageUrlFormat = "https://joltlang.com/reference/errors/{0}/";
+
         public const string CommentNotAllowedMessage = "Comments are only allowed in .jolt.jsonc transformers. Rename this file to use the .jolt.jsonc extension, or remove the comment.";
 
         /// <summary>
@@ -211,13 +217,15 @@ namespace Jolt.LanguageServer.Validation
         private static Diagnostic ToDiagnostic(ValidationIssue issue, Misspelling? misspelling, JsonPathIndex index, TextLines lines, OccurrenceTracker occurrences)
         {
             var (start, end) = Locate(issue, index, occurrences);
+            var code = GetCode(issue.Code);
 
             return new Diagnostic
             {
                 Range = lines.GetRange(start, end),
                 // A misspelling is a warning, as it might still be a custom method that the editor doesn't know about.
                 Severity = issue.Type == ValidationIssueType.UnsafeMethodUsage || misspelling != null ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
-                Code = GetCode(issue.Code),
+                Code = code,
+                CodeDescription = GetCodeDescription(code),
                 Message = misspelling is Misspelling x
                     ? $"Unknown method '#{x.Name}'. Did you mean '#{x.Suggestion}'? If it's a custom method, list it in a .jolt/methods.json file."
                     : GetMessage(issue)
@@ -372,6 +380,15 @@ namespace Jolt.LanguageServer.Validation
         /// </summary>
         private static string GetCode(ExceptionCode code) => _codes.GetOrAdd(code, x =>
             typeof(ExceptionCode).GetField(x.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description ?? x.ToString());
+
+        /// <summary>
+        /// Gets the link to the page that explains a documented code (e.g. JLT562). A code without a JLT number, such as
+        /// one from a newer Jolt library that this server doesn't know the number of, has no page to link to.
+        /// </summary>
+        internal static CodeDescription? GetCodeDescription(string? code) =>
+            code != null && System.Text.RegularExpressions.Regex.IsMatch(code, @"^JLT\d+$")
+                ? new CodeDescription { Href = string.Format(ErrorCodePageUrlFormat, code.ToLowerInvariant()) }
+                : null;
 
         /// <summary>
         /// An unknown method name, and the standard library method it was most likely meant to be.

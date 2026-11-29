@@ -7,6 +7,8 @@ All notable changes to the Jolt Language extension will be documented in this fi
 - Transformers can be written in `.jolt.jsonc` files, which may have comments (`// ...` and `/* ... */`). Every feature works in them as it does in `.jolt.json` files, which are kept to strict JSON, with any comments in them reported as errors. Comments are colored, and **Toggle Line Comment** and **Toggle Block Comment** add them
 - Preview input files can be written as JSONC (`.input.jsonc`), with the output expected from them saved as `.expected.jsonc`
 - The `jolt.files.createAsJsonc` setting (off by default) creates new transformers and input files as JSONC (`.jolt.jsonc` and `.input.jsonc`)
+- Each problem's code (e.g. `JLT562`) in the editor and the Problems panel links to its page in the [error code reference](https://joltlang.com/reference/errors/), which explains what it means and how to fix it
+- The included Jolt library reports an array literal with something other than `,` or `]` after an element (e.g. `[ 1, ) ]` or `[ 1 2 ]`) as `JLT133`, where validating it never finished before
 
 ### 2.1.0
 

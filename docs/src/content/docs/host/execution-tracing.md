@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Call `WithExecutionTracing` on the `JoltOptions` you pass when creating the transformer to turn on performance measurement. Every method call is timed and checkpointed.
+Call `WithExecutionTracing` on the [`JoltOptions`](../options/) you pass when creating the transformer to turn on performance measurement. Every method call is timed and checkpointed.
 
 ## Reading traces
 
