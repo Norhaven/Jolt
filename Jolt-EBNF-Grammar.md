@@ -95,7 +95,7 @@ additive-expr
     ;
 
 multiplicative-expr
-    = unary-expr { ( "*" | "/" ) unary-expr }
+    = unary-expr { ( "*" | "/" | "%" ) unary-expr }
     ;
 
 ### Unary logical-NOT prefixes the entire postfix-expr, pipe chain included.

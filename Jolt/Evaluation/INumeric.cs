@@ -38,6 +38,13 @@ namespace Jolt.Evaluation
         object? Divide(object? value);
 
         /// <summary>
+        /// Gets the remainder after dividing the numeric value by an object, as the C# % operator does.
+        /// </summary>
+        /// <param name="value">The value to divide by.</param>
+        /// <returns>An instance of <see cref="object"/> if successful, null otherwise.</returns>
+        object? Modulo(object? value);
+
+        /// <summary>
         /// Determines whether the numeric value is equal to the provided parameter.
         /// </summary>
         /// <param name="value">The value to compare.</param>

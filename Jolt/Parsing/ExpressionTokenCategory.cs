@@ -102,6 +102,8 @@ namespace Jolt.Parsing
         [Description("a discard character")]
         Discard,
         [Description("the start of a null-conditional piped method call")]
-        StartOfNullConditionalPipedMethodCall
+        StartOfNullConditionalPipedMethodCall,
+        [Description("a modulo operator")]
+        Modulo
     }
 }

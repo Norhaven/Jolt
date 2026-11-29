@@ -36,6 +36,11 @@ namespace Jolt.Evaluation
             _value = value;
         }
 
+        /// <summary>
+        /// Gets whether the numeric value is zero, of any numeric type.
+        /// </summary>
+        public bool IsZero => _value.ConvertTo<double>() == 0;
+
         public object? Add(object? value)
         {
             return PerformOperationWith(value, Operator.Addition, (left, right) => left + right, (left, right) => left + right);
@@ -44,6 +49,14 @@ namespace Jolt.Evaluation
         public object? Divide(object? value)
         {
             return PerformOperationWith(value, Operator.Division, (left, right) => left / right, (left, right) => left / right);
+        }
+
+        public object? Modulo(object? value)
+        {
+            // Unlike division, a remainder of two whole numbers is always a whole number, so it's found with integers
+            // when both operands are, which also keeps it exact for those that a double can't represent.
+
+            return PerformOperationWith(value, Operator.Modulo, (left, right) => left % right, (left, right) => left % right);
         }
 
         public bool IsGreaterThan(object? value) => (bool)PerformOperationWith(value, Operator.GreaterThan, (left, right) => left.CompareTo(right) > 0, (left, right) => left.CompareTo(right) > 0);

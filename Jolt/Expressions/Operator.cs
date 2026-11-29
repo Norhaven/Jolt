@@ -21,6 +21,7 @@ namespace Jolt.Expressions
         CloseGroup,
         NullCoalescing,
         LogicalAnd,
-        LogicalOr
+        LogicalOr,
+        Modulo
     }
 }

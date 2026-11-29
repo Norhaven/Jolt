@@ -228,6 +228,7 @@ namespace Jolt.Parsing
                 case ExpressionToken.CloseCurlyBrace:
                 case ExpressionToken.Plus:
                 case ExpressionToken.ForwardSlash:
+                case ExpressionToken.Percent:
                 case ExpressionToken.Equal:
                 case ExpressionToken.Not:
                 case ExpressionToken.LessThan:
@@ -324,6 +325,7 @@ namespace Jolt.Parsing
             ExpressionToken.Plus,
             ExpressionToken.Star,
             ExpressionToken.ForwardSlash,
+            ExpressionToken.Percent,
             ExpressionToken.Equal,
             ExpressionToken.Not,
             ExpressionToken.LessThan,
@@ -532,6 +534,10 @@ namespace Jolt.Parsing
             else if (stream.CurrentToken == ExpressionToken.ForwardSlash)
             {
                 yield return TokenFromCurrent(stream, ExpressionTokenCategory.Division);
+            }
+            else if (stream.CurrentToken == ExpressionToken.Percent)
+            {
+                yield return TokenFromCurrent(stream, ExpressionTokenCategory.Modulo);
             }
             else if (stream.CurrentToken == ExpressionToken.Discard)
             {

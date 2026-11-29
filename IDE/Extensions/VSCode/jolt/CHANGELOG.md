@@ -9,6 +9,8 @@ All notable changes to the Jolt Language extension will be documented in this fi
 - The `jolt.files.createAsJsonc` setting (off by default) creates new transformers and input files as JSONC (`.jolt.jsonc` and `.input.jsonc`)
 - Each problem's code (e.g. `JLT562`) in the editor and the Problems panel links to its page in the [error code reference](https://joltlang.com/reference/errors/), which explains what it means and how to fix it
 - The included Jolt library reports an array literal with something other than `,` or `]` after an element (e.g. `[ 1, ) ]` or `[ 1 2 ]`) as `JLT133`, where validating it never finished before
+- The included Jolt library has a modulo operator, `%` (e.g. `"#valueOf($.count) % 2 == 1"`), with the same precedence as `*` and `/`, which is colored as the other math operators are, and which the refactorings parenthesize around as they do them
+- The included Jolt library reports dividing by zero, with `/` or `%`, as `JLT587`, where the preview showed an unrelated error from .NET before
 
 ### 2.1.0
 

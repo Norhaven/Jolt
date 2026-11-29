@@ -22,6 +22,7 @@ namespace Jolt.Parsing
         public const char LessThan = '<';
         public const char Star = '*';
         public const char ForwardSlash = '/';
+        public const char Percent = '%';
         public const char Not = '!';
         public const char DecimalPoint = '.';
         public const char RangeEndIndexer = '^';

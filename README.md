@@ -148,7 +148,7 @@ This will create the following output when used to transform the same source JSO
 
 # Math And Equality
 
-The usual basic math operators are implemented, namely addition, subtraction, multiplication, and division, using `+`, `-`, `*`, and `/` respectively, along with comparison and equality as `==`, `!=`, `>`, `>=`, `<`, and `<=`. Operations can be parenthesized as well. These are all used much like you're used to and can take the results of methods as operands. For example, assuming the following source JSON:
+The usual basic math operators are implemented, namely addition, subtraction, multiplication, division, and modulo (the remainder after division), using `+`, `-`, `*`, `/`, and `%` respectively, along with comparison and equality as `==`, `!=`, `>`, `>=`, `<`, and `<=`. Operations can be parenthesized as well. These are all used much like you're used to and can take the results of methods as operands. For example, assuming the following source JSON:
 ```json
 {
     "first": 5,
@@ -873,6 +873,7 @@ Also, here is a small table of how Jolt regards levels of operator precedence to
 | Subtraction | `-` | 5
 | Multiplication | `*` | 6
 | Division | `/` | 6
+| Modulo | `%` | 6
 | Logical Not (Unary) | `!` | 7
 
 For reference, the full EBNF grammar lives [over here.](Jolt-EBNF-Grammar.md)

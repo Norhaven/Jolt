@@ -724,7 +724,7 @@
 				},
 				{
 					"name": "keyword.operator.arithmetic.jolt",
-					"match": "[+\\-*/]"
+					"match": "[+\\-*/%]"
 				}
 			]
 		},

@@ -12,7 +12,9 @@
     "dereferencedMissingProperty": "AttemptedToDereferenceMissingPath",
     "tooManyEqualitySymbols": "ExpectedZeroOrOneEqualitySymbolsInExpressionButFoundMoreThanOne",
     "unexpectedTrailingContent": "UnexpectedContentAfterExpression",
-    "missingOperand": "ExpectedExpressionAfterOperator"
+    "missingOperand": "ExpectedExpressionAfterOperator",
+    "mathOnStrings": "UnableToEvaluateExpressionWithOnlyStrings",
+    "divideByZero": "UnableToDivideByZero"
   },
   "possibleExternalMethodSources": {
     "ExternalMixedMethods": "Jolt.Testing.Resources.TestMethods.ExternalMixedMethods, Jolt.Testing.Resources, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
@@ -56,6 +58,192 @@
             "and": false,
             "or": true,
             "coalesced": "default"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Modulo operator",
+      "source": {
+        "seven": 7,
+        "negativeSeven": -7,
+        "sevenAndAHalf": 7.5,
+        "twenty": 20,
+        "values": [ 1, 2, 3, 4, 5, 6 ],
+        "nested": {
+          "value": 7
+        },
+        "text": "seven"
+      },
+      "tests": [
+        {
+          "name": "Modulo gives the remainder of whole numbers, with or without whitespace",
+          "transformer": {
+            "spaced": "#valueOf($.seven) % 3",
+            "unspaced": "#valueOf($.seven)%3",
+            "noRemainder": "#valueOf($.twenty) % 5"
+          },
+          "result": {
+            "spaced": 1,
+            "unspaced": 1,
+            "noRemainder": 0
+          }
+        },
+        {
+          "name": "Modulo gives a remainder with the sign of the dividend, as in C#",
+          "transformer": {
+            "negativeDividend": "#valueOf($.negativeSeven) % 3",
+            "negativeDivisor": "#valueOf($.seven) % -3",
+            "bothNegative": "#valueOf($.negativeSeven) % -3"
+          },
+          "result": {
+            "negativeDividend": -1,
+            "negativeDivisor": 1,
+            "bothNegative": -1
+          }
+        },
+        {
+          "name": "Modulo gives the remainder of non-whole numbers",
+          "transformer": {
+            "fraction": "#valueOf($.sevenAndAHalf) % 2",
+            "whole": "#valueOf($.sevenAndAHalf) % 2.5"
+          },
+          "result": {
+            "fraction": 1.5,
+            "whole": 0
+          }
+        },
+        {
+          "name": "Modulo has the same precedence as multiplication and division and is evaluated left to right",
+          "transformer": {
+            "moduloThenMultiply": "#valueOf($.seven) % 4 * 2",
+            "multiplyThenModulo": "(2 * #valueOf($.seven) % 4)",
+            "divideThenModulo": "#valueOf($.seven) / 2 % 2",
+            "chained": "#valueOf($.twenty) % 7 % 4",
+            "grouped": "#valueOf($.twenty) % (7 % 4)"
+          },
+          "result": {
+            "moduloThenMultiply": 6,
+            "multiplyThenModulo": 2,
+            "divideThenModulo": 1.5,
+            "chained": 2,
+            "grouped": 2
+          }
+        },
+        {
+          "name": "Modulo binds tighter than addition, subtraction, and comparison",
+          "transformer": {
+            "addition": "(1 + #valueOf($.seven) % 3)",
+            "subtraction": "#valueOf($.twenty) - #valueOf($.seven) % 4 * 2",
+            "comparison": "#valueOf($.seven) % 2 == 1"
+          },
+          "result": {
+            "addition": 2,
+            "subtraction": 14,
+            "comparison": true
+          }
+        },
+        {
+          "name": "Modulo works with variables and lambda parameters",
+          "transformer": {
+            "@x": "#valueOf($.nested)",
+            "dereferenced": "@x.value%3",
+            "evens": "#where($.values, @n: @n % 2 == 0)"
+          },
+          "result": {
+            "dereferenced": 1,
+            "evens": [ 2, 4, 6 ]
+          }
+        },
+        {
+          "name": "Modulo with eval() and literals produces correct result",
+          "transformer": {
+            "value": "#eval('17 % 5 + 1')"
+          },
+          "result": {
+            "value": 3
+          }
+        },
+        {
+          "name": "Modulo on strings throws an exception",
+          "transformer": {
+            "value": "#valueOf($.text) % #valueOf($.text)"
+          },
+          "exceptionCode": "mathOnStrings"
+        },
+        {
+          "name": "Modulo without a right operand throws an exception",
+          "transformer": {
+            "value": "#valueOf($.seven) %"
+          },
+          "exceptionCode": "missingOperand"
+        }
+      ]
+    },
+    {
+      "name": "Dividing by zero",
+      "source": {
+        "seven": 7,
+        "sevenAndAHalf": 7.5,
+        "zero": 0,
+        "decimalZero": 0.0
+      },
+      "tests": [
+        {
+          "name": "Division of a whole number by zero throws an exception",
+          "transformer": {
+            "value": "#valueOf($.seven) / #valueOf($.zero)"
+          },
+          "exceptionCode": "divideByZero"
+        },
+        {
+          "name": "Division of a non-whole number by zero throws an exception",
+          "transformer": {
+            "value": "#valueOf($.sevenAndAHalf) / 0"
+          },
+          "exceptionCode": "divideByZero"
+        },
+        {
+          "name": "Division by a non-whole zero throws an exception",
+          "transformer": {
+            "value": "#valueOf($.seven) / #valueOf($.decimalZero)"
+          },
+          "exceptionCode": "divideByZero"
+        },
+        {
+          "name": "Modulo of a whole number by zero throws an exception",
+          "transformer": {
+            "value": "#valueOf($.seven) % #valueOf($.zero)"
+          },
+          "exceptionCode": "divideByZero"
+        },
+        {
+          "name": "Modulo of a non-whole number by zero throws an exception",
+          "transformer": {
+            "value": "#valueOf($.sevenAndAHalf) % #valueOf($.decimalZero)"
+          },
+          "exceptionCode": "divideByZero"
+        },
+        {
+          "name": "Zero divided by a number is zero",
+          "transformer": {
+            "division": "#valueOf($.zero) / #valueOf($.seven)",
+            "modulo": "#valueOf($.zero) % #valueOf($.seven)"
+          },
+          "result": {
+            "division": 0,
+            "modulo": 0
+          }
+        },
+        {
+          "name": "Dividing by zero can be caught by its code",
+          "transformer": {
+            "division": "#try(#valueOf($.seven) / #valueOf($.zero), @e: @e.code)",
+            "modulo": "#try(#valueOf($.seven) % #valueOf($.zero), @e: @e.code)"
+          },
+          "result": {
+            "division": "JLT587",
+            "modulo": "JLT587"
           }
         }
       ]

@@ -287,6 +287,8 @@ namespace Jolt.Exceptions
         [Description("JLT585")]
         UnableToSliceOutsideOfBounds,
         [Description("JLT586")]
-        UnableToUseJsonPathNameWithoutBracketNotation
+        UnableToUseJsonPathNameWithoutBracketNotation,
+        [Description("JLT587")]
+        UnableToDivideByZero
     }
 }

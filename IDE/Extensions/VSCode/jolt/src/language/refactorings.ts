@@ -95,11 +95,11 @@ const kinds: Record<string, TokenKind> = {
 
 /** Binary operators, by how tightly they bind (higher binds tighter), as in Jolt's operator precedence table. */
 const precedence: Record<string, number> = {
-	'??': 0, '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6
+	'??': 0, '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6
 };
 const operatorCategories = new Set([
 	'NullCoalescing', 'LogicalOr', 'LogicalAnd', 'EqualComparison', 'NotEqualComparison', 'LessThanComparison', 'GreaterThanComparison',
-	'LessThanOrEqualComparison', 'GreaterThanOrEqualComparison', 'Addition', 'Subtraction', 'Multiplication', 'Division'
+	'LessThanOrEqualComparison', 'GreaterThanOrEqualComparison', 'Addition', 'Subtraction', 'Multiplication', 'Division', 'Modulo'
 ]);
 /** Operators whose right side is only evaluated when needed, so moving it elsewhere would always evaluate it. */
 const shortCircuiting = new Set(['??', '||', '&&']);

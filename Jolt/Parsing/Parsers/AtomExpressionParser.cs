@@ -82,6 +82,7 @@ namespace Jolt.Parsing.Parsers
             {
                 Operator.Multiplication => 6,
                 Operator.Division => 6,
+                Operator.Modulo => 6,
                 Operator.Addition => 5,
                 Operator.Subtraction => 5,
                 Operator.LessThan => 4,
@@ -153,6 +154,7 @@ namespace Jolt.Parsing.Parsers
                 ExpressionTokenCategory.Subtraction => Operator.Subtraction,
                 ExpressionTokenCategory.Multiplication => Operator.Multiplication,
                 ExpressionTokenCategory.Division => Operator.Division,
+                ExpressionTokenCategory.Modulo => Operator.Modulo,
                 ExpressionTokenCategory.NotEqualComparison => Operator.NotEquals,
                 ExpressionTokenCategory.NullCoalescing => Operator.NullCoalescing,
                 ExpressionTokenCategory.LogicalAnd => Operator.LogicalAnd,

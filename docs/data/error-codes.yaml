@@ -151,12 +151,12 @@ codes:
     name: UnableToCategorizeTokenAtPosition
     summary: The expression contains a character that isn't part of Jolt's syntax at that point.
     details: |
-      For example, Jolt has no `%` (modulo) operator. A JSON Path name with characters such as spaces needs bracket notation (`$['first name']`), and string literals use single quotes rather than double quotes.
+      For example, string literals use single quotes rather than double quotes, Jolt has no `~` operator, and a JSON Path name with characters such as spaces needs bracket notation (`$['first name']`).
     fix: Remove or replace the character. See [operators](../../../guide/operators/) for the operators Jolt supports.
     example:
-      source: { "count": 7 }
-      transformer: { "remainder": "#valueOf($.count) % 2" }
-      fixed: { "remainder": "#valueOf($.count) - #valueOf($.count) / 2 * 2" }
+      source: { "role": "admin" }
+      transformer: { "isAdmin": "#valueOf($.role) == \"admin\"" }
+      fixed: { "isAdmin": "#valueOf($.role) == 'admin'" }
     see: [guide/operators, guide/syntax]
 
   - code: JLT113
@@ -518,7 +518,7 @@ codes:
 
   - code: JLT505
     name: UnableToEvaluateExpressionWithNullArgument
-    summary: A math operator (`+`, `-`, `*`, `/`) was used with a null or missing value.
+    summary: A math operator (`+`, `-`, `*`, `/`, `%`) was used with a null or missing value.
     fix: Give a default for the value with `??`, or check it with `#exists` first.
     example:
       source: { "price": 10 }
@@ -528,7 +528,7 @@ codes:
 
   - code: JLT506
     name: UnableToEvaluateExpressionWithBooleanArgument
-    summary: A math operator (`+`, `-`, `*`, `/`) was used with a boolean value.
+    summary: A math operator (`+`, `-`, `*`, `/`, `%`) was used with a boolean value.
     fix: Use `#if` to turn the boolean into a number, or check that the value is the one you meant.
     example:
       source: { "base": 10, "express": true }
@@ -540,7 +540,7 @@ codes:
     name: UnableToEvaluateExpressionWithOnlyStrings
     summary: A math operator other than `+` was used with two strings.
     details: |
-      `+` joins two strings together, but `-`, `*` and `/` can't be used with them.
+      `+` joins two strings together, but `-`, `*`, `/` and `%` can't be used with them.
     fix: Convert strings that hold numbers with `#toInteger` or `#toDecimal` first, or use a string method such as `#replace`.
     example:
       source: { "a": "10", "b": "4" }
@@ -1297,3 +1297,15 @@ codes:
       transformer: { "name": "#valueOf($.first-name)" }
       fixed: { "name": "#valueOf($['first-name'])" }
     see: [guide/syntax]
+
+  - code: JLT587
+    name: UnableToDivideByZero
+    summary: A division (`/`) or modulo (`%`) had zero as its right operand.
+    details: |
+      Dividing by zero has no result, whether the numbers are whole or not (`0.0` is zero too). A left operand of zero is fine, so `0 / 2` is `0`.
+    fix: 'Check for zero before dividing, with `#if` or a comparison, or catch the error with `#try` and give a fallback (its `@e.code` is `JLT587`).'
+    example:
+      source: { "total": 30, "count": 0 }
+      transformer: { "average": "#valueOf($.total) / #valueOf($.count)" }
+      fixed: { "average": "#if(#valueOf($.count) == 0, 0, #valueOf($.total) / #valueOf($.count))" }
+    see: [guide/operators, "#if", "#try"]

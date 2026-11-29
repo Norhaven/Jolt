@@ -176,6 +176,11 @@ test('only a whole operand that binds as it does now is extracted', options, asy
 	assert.match(await extractDisabled('{ "b": "«@a + @b» * 2" }'), /only part of an expression/);
 	assert.match(await extractDisabled('{ "b": "«@a + @b»->#toString()" }'), /only part of an expression/);
 	assert.equal(await extractResult('{ "b": "«@a - @b» - @c" }'), '{ "@value": "(@a - @b)", "b": "@value - @c" }');
+	// Modulo binds as tightly as multiplication and division, from left to right.
+	assert.match(await extractDisabled('{ "b": "«@a + @b» % 2" }'), /only part of an expression/);
+	assert.match(await extractDisabled('{ "b": "@a % «@b * @c»" }'), /only part of an expression/);
+	assert.equal(await extractResult('{ "b": "«@a * @b» % @c" }'), '{ "@value": "(@a * @b)", "b": "@value % @c" }');
+	assert.equal(await extractResult('{ "b": "@a + «@b % @c»" }'), '{ "@value": "(@b % @c)", "b": "@a + @value" }');
 	// Something only evaluated when needed.
 	assert.match(await extractDisabled('{ "b": "@x != null && «@x.a» > 1" }'), /only evaluated when needed/);
 	// Property names, and literal text.
@@ -223,6 +228,7 @@ test('a variable is inlined into each of its references, and its declaration rem
 
 test('a value is put in parentheses where it would otherwise bind differently', options, async () => {
 	assert.equal(await inlineResult('{ "@¦x": "(@a + 1)", "b": "@x * 2" }'), '{ "b": "(@a + 1) * 2" }');
+	assert.equal(await inlineResult('{ "@¦x": "(@a + 1)", "b": "@x % 2" }'), '{ "b": "(@a + 1) % 2" }');
 	assert.equal(await inlineResult('{ "@¦x": "!@a", "b": "@x->#toString()" }'), '{ "b": "(!@a)->#toString()" }');
 	assert.equal(await inlineResult('{ "@¦x": "@a.b", "b": "@x.c" }'), '{ "b": "@a.b.c" }');
 	assert.equal(await inlineResult('{ "@¦x": "#a()", "b": "@x[0]" }'), '{ "b": "#a()[0]" }');

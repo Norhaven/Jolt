@@ -154,7 +154,8 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToEvaluateResultOfMatchCaseExpressionDueToNonBooleanResult] = "Unable to evaluate the result of the case match expression due to evaluating as non-boolean",
             [ExceptionCode.MatchCaseBlockMustBeAnObject] = "Unable to evaluate case block, it must be an object",
             [ExceptionCode.MatchCaseBlockMustBeAnObjectWithExactlyOneProperty] = "Unable to evaluate case block, it must be an object with a single property",
-            [ExceptionCode.UnableToParseMatchCaseBlockValueExpression] = "Unable to parse case block value expression '{0}'"
+            [ExceptionCode.UnableToParseMatchCaseBlockValueExpression] = "Unable to parse case block value expression '{0}'",
+            [ExceptionCode.UnableToDivideByZero] = "Unable to divide by zero, found zero as the right operand of the '{0}' operator"
         };
 
         public static JoltException CreateParsingErrorFrom(ExceptionCode code, JoltException? innerException, params object[] parameters)

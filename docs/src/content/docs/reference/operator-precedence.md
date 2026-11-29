@@ -20,6 +20,7 @@ Higher levels bind tighter. For example, `*` binds tighter than `+`, so multipli
 | `-` | Subtraction | 5 |
 | `*` | Multiplication | 6 |
 | `/` | Division | 6 |
+| `%` | Modulo (remainder) | 6 |
 | `!` | Logical NOT (unary) | 7 |
 
 Unary `!` binds tighter than any binary operator, so it negates only the operand right after it: `!a && b` is `(!a) && b`. To negate a larger expression, parenthesize it: `!(a && b)`.

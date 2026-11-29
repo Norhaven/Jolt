@@ -7,7 +7,7 @@ sidebar:
 
 ## Math and equality
 
-Jolt implements addition, subtraction, multiplication, and division (`+`, `-`, `*`, `/`), along with comparison and equality (`==`, `!=`, `>`, `>=`, `<`, `<=`). Operations can be parenthesized, and method results can be operands.
+Jolt implements addition, subtraction, multiplication, division, and modulo (`+`, `-`, `*`, `/`, `%`), along with comparison and equality (`==`, `!=`, `>`, `>=`, `<`, `<=`). Operations can be parenthesized, and method results can be operands.
 
 ```json title="source.json"
 {
@@ -30,6 +30,42 @@ Jolt implements addition, subtraction, multiplication, and division (`+`, `-`, `
     "result": true
 }
 ```
+
+## Modulo
+
+`%` gives the remainder after dividing its left operand by its right, as it does in C#. It has the same [precedence](../../reference/operator-precedence/) as `*` and `/`, and like them is evaluated from left to right, so `#valueOf($.a) % 4 * 2` is `(#valueOf($.a) % 4) * 2`, and `+`, `-` and comparisons apply after it. The remainder has the sign of the left operand (so `-7 % 3` is `-1`), and works with non-whole numbers too.
+
+```json title="source.json"
+{
+    "count": 7,
+    "price": 7.5,
+    "items": [ 1, 2, 3, 4, 5, 6 ]
+}
+```
+
+```jolt title="transformer.json"
+{
+    "isOdd": "#valueOf($.count) % 2 == 1",
+    "remainder": "#valueOf($.count) % 3",
+    "negative": "#valueOf($.count) * -1 % 3",
+    "fraction": "#valueOf($.price) % 2",
+    "evens": "#where($.items, @n: @n % 2 == 0)"
+}
+```
+
+```json title="output.json"
+{
+    "isOdd": true,
+    "remainder": 1,
+    "negative": -1,
+    "fraction": 1.5,
+    "evens": [ 2, 4, 6 ]
+}
+```
+
+:::caution
+Dividing by zero, with `/` or `%`, raises [JLT587](../../reference/errors/jlt587/), so check for zero first when it can happen (e.g. `#if(#valueOf($.count) == 0, 0, #valueOf($.total) / #valueOf($.count))`), or catch it with [`#try`](../../reference/library/try/).
+:::
 
 ## String concatenation
 

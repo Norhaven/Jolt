@@ -298,12 +298,21 @@ namespace Jolt.Evaluation
                     var left = new Numeric(leftResult);
                     var right = new Numeric(rightResult);
 
+                    // Dividing by zero has no result. Left to .NET, whole numbers would throw a DivideByZeroException and
+                    // others would give Infinity or NaN, which can't be written to JSON, so it's reported for both.
+
+                    if (binary.Operator.IsAnyOf(Operator.Division, Operator.Modulo) && right.IsZero)
+                    {
+                        throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToDivideByZero, binary.Operator == Operator.Division ? ExpressionToken.ForwardSlash : ExpressionToken.Percent);
+                    }
+
                     return binary.Operator switch
                     {
                         Operator.Addition => left.Add(right),
                         Operator.Subtraction => left.Subtract(right),
                         Operator.Multiplication => left.Multiply(right),
                         Operator.Division => left.Divide(right),
+                        Operator.Modulo => left.Modulo(right),
                         _ => default
                     };
                 }
