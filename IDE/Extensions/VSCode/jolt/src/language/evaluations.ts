@@ -31,6 +31,17 @@ export interface EvaluationSummary {
 	errorCount?: number;
 	errorCode?: string;
 	errorMessage?: string;
+	/**
+	 * The errors within the error, outermost first. A method call's error only says which method failed (JLT541), so
+	 * its inner error is the one that says what went wrong.
+	 */
+	innerErrors?: EvaluationError[];
+}
+
+/** An error within an evaluation's error. */
+export interface EvaluationError {
+	code?: string;
+	message: string;
 }
 
 /** Which evaluations get inlay hints: whole expressions only, their parts as well, or none. */
@@ -125,6 +136,10 @@ export function findHoverEvaluations(evaluations: readonly EvaluationSummary[], 
 	return [...(parts.length > 0 ? [parts[0]] : []), ...(whole ? [whole] : [])];
 }
 
+function formatCode(code: string | undefined): string {
+	return code ? ` (${code})` : '';
+}
+
 const kindNames: Record<EvaluationKind, string> = {
 	expression: 'Expression',
 	methodCall: 'Method call',
@@ -157,7 +172,11 @@ export function formatHoverMarkdown(evaluation: EvaluationSummary, text?: string
 	if (evaluation.errorCount) {
 		const failed = evaluation.count === 1 ? 'Failed' : `Failed ${evaluation.errorCount} of ${evaluation.count} times`;
 
-		lines.push('', `⚠ ${failed}: ${evaluation.errorMessage ?? 'an error occurred'}${evaluation.errorCode ? ` (${evaluation.errorCode})` : ''}`);
+		lines.push('', `⚠ ${failed}: ${evaluation.errorMessage ?? 'an error occurred'}${formatCode(evaluation.errorCode)}`);
+
+		for (const inner of evaluation.innerErrors ?? []) {
+			lines.push('', `Caused by: ${inner.message}${formatCode(inner.code)}`);
+		}
 	}
 
 	const longest = evaluation.count > 1 ? ` · longest ${formatMilliseconds(evaluation.maxMilliseconds)}` : '';

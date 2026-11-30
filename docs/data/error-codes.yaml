@@ -849,8 +849,8 @@ codes:
     name: ExternalMethodInvocationCausedAnException
     summary: A method that Jolt called raised an error of its own, which is given as the inner exception.
     details: |
-      Standard library methods are called the same way as your external methods, so this code also wraps errors from them. The message names the method by its .NET name (for example, `LoopOnArrayOrObjectAtPath` for `#foreach`), and the `InnerException` has the error that the method raised, with its own code.
-    fix: Look at the inner exception's code and message for the actual problem. In a transformer, `#try`'s `@e.code` gives this code, so check the inner error in your host code.
+      Standard library methods are called the same way as your external methods, so this code also wraps errors from them. The message names the method as a transformer calls it (for example, `foreach`, or the alias an external method was registered with), and the `InnerException` has the error that the method raised. That's a `JoltException` with its own code, or for an error that came from .NET (such as a `FormatException`), that error itself.
+    fix: Look at the inner exception's code and message for the actual problem. In a transformer, `#try`'s `@e` describes the inner error rather than this one, so `@e.code` is the inner error's code (or null for an error from .NET) and `@e.message` its message.
     example:
       source: { "items": [ 1, 2 ] }
       transformer: { "#foreach(@x in $.items) into 'doubled'": "@x * 2" }

@@ -1210,10 +1210,27 @@ namespace Jolt.Evaluation
 
                 throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToInvokeMethodWithUnknownCallType, method.CallType);
             }
-            catch (TargetInvocationException ex) when (ex.InnerException is JoltException jex)
+            catch (TargetInvocationException ex) when (ex.InnerException != null)
             {
-                throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.ExternalMethodInvocationCausedAnException, jex, method.Name);
+                // Reflection wraps whatever the method raised, which says nothing more, so the method's own error is kept.
+
+                throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.ExternalMethodInvocationCausedAnException, ex.InnerException, GetReportedName(method));
             }
+            catch (Exception ex) when (!(ex is JoltException))
+            {
+                // Calling the method failed without it running (e.g. its arguments didn't match), which is reported the same way.
+
+                throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.ExternalMethodInvocationCausedAnException, ex, GetReportedName(method));
+            }
+        }
+
+        /// <summary>
+        /// Gets the name that a method is called by in a transformer (e.g. "foreach" rather than the .NET name
+        /// "LoopOnArrayOrObjectAtPath"), or its .NET name when it has no alias.
+        /// </summary>
+        private static string GetReportedName(MethodSignature method)
+        {
+            return string.IsNullOrWhiteSpace(method.Alias) ? method.Name : method.Alias;
         }
     }
 }

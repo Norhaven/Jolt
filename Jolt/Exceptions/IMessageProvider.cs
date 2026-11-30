@@ -49,7 +49,7 @@ namespace Jolt.Exceptions
         /// <param name="exceptionCode">The exception code for this error.</param>
         /// <param name="parameters">Parameters to apply to the message template.</param>
         /// <returns>An instance of <see cref="JoltException"/> with the error information.</returns>
-        JoltException CreateErrorFor<T>(MessageCategory category, ExceptionCode exceptionCode, JoltException innerException, params object[] parameters);
+        JoltException CreateErrorFor<T>(MessageCategory category, ExceptionCode exceptionCode, Exception innerException, params object[] parameters);
 
         /// <summary>
         /// Writes an information level message.

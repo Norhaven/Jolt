@@ -12,6 +12,8 @@ All notable changes to the Jolt Language extension will be documented in this fi
 - The included Jolt library has a modulo operator, `%` (e.g. `"#valueOf($.count) % 2 == 1"`), with the same precedence as `*` and `/`, which is colored as the other math operators are, and which the refactorings parenthesize around as they do them
 - The included Jolt library reports dividing by zero, with `/` or `%`, as `JLT587`, where the preview showed an unrelated error from .NET before
 - While a transformer's preview is open, each expression shows what it evaluated to in the latest run and how long it took, as an inlay hint after it (e.g. `= 42 · 0.3 ms`, or `×12 = 10, … · 3.1 ms` in a loop). Hovering over an expression, or a method call, variable, path or operator within it, shows its values and times, and the preview lists the slowest expressions. The `jolt.preview.intermediateValues` setting shows the parts of expressions as well (`all`), or none (`off`). A Jolt library set with `jolt.library.path` needs to be of a version with evaluation observers for the language server to use it
+- Hovering over an expression that failed within a method call, or over its inlay hint, also shows the errors within the method's error (`JLT541`) with their codes, since those say what actually went wrong
+- The included Jolt library names a method that raised an error by the name a transformer calls it (e.g. `foreach`) rather than its .NET name, and reports an error from .NET within a method (e.g. a `FormatException`) as `JLT541` with that error within it, where it was reported as a .NET error of its own before
 
 ### 2.1.0
 

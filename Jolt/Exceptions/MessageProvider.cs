@@ -26,7 +26,7 @@ namespace Jolt.Exceptions
             return CreateErrorFor<T>(category, exceptionCode, default, parameters);
         }
 
-        public JoltException CreateErrorFor<T>(MessageCategory category, ExceptionCode exceptionCode, JoltException? innerException, params object[] parameters)
+        public JoltException CreateErrorFor<T>(MessageCategory category, ExceptionCode exceptionCode, Exception? innerException, params object[] parameters)
         {
             var logger = _options.LoggerFactory?.CreateLogger<T>();
 

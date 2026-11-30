@@ -132,6 +132,32 @@ namespace Jolt.LanguageServer.Tests
         }
 
         [Fact]
+        public void Run_WithEvaluations_DescribesTheErrorWithinAMethodCallsError()
+        {
+            // The loop's template is a string rather than an array or object, which the loop method itself reports.
+            const string transformer = "{ \"#foreach(@x in $.items) into 'doubled'\": \"@x * 2\" }";
+
+            var result = Run(transformer, "{ \"input\": { \"items\": [ 1, 2 ] } }");
+            var loop = result.Evaluations!.Single(x => x.Kind == "methodCall");
+
+            Assert.Equal("JLT541", loop.ErrorCode);
+            Assert.Equal("Call to method 'foreach' caused an exception, check inner exception for details", loop.ErrorMessage);
+
+            var inner = Assert.Single(loop.InnerErrors!);
+
+            Assert.Equal("JLT521", inner.Code);
+            Assert.StartsWith("Unable to loop using non-enumerable token", inner.Message);
+        }
+
+        [Fact]
+        public void Run_WithEvaluations_GivesNoInnerErrorsForAnErrorWithoutAny()
+        {
+            var result = Run("{ \"r\": \"#valueOf($.a) % 0\" }", "{ \"input\": { \"a\": 7 } }");
+
+            Assert.All(result.Evaluations!.Where(x => x.ErrorCode != null), x => Assert.Null(x.InnerErrors));
+        }
+
+        [Fact]
         public void Run_WithEvaluations_CutsLongValuesShort()
         {
             var longText = new string('a', 500);

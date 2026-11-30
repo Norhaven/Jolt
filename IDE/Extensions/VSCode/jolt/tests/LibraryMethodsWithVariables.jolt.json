@@ -6315,6 +6315,47 @@
           }
         },
         {
+          "name": "IncludeIf without an into name keeps its expression as the property name and evaluates the object",
+          "transformer": {
+            "#includeIf(#valueOf($.someValue) > 5)": {
+              "value": "#valueOf($.someValue)"
+            }
+          },
+          "result": {
+            "#includeIf(#valueOf($.someValue) > 5)": {
+              "value": 7
+            }
+          }
+        },
+        {
+          "name": "IncludeIf without an into name sets the property to null when the condition is false",
+          "transformer": {
+            "#includeIf(#valueOf($.someValue) > 10)": {
+              "value": "#valueOf($.someValue)"
+            }
+          },
+          "result": {
+            "#includeIf(#valueOf($.someValue) > 10)": null
+          }
+        },
+        {
+          "name": "IncludeIf without an into name evaluates a nested includeIf within the included object",
+          "transformer": {
+            "#includeIf(true) into 'outer'": {
+              "#includeIf(#exists($.someValue))": {
+                "value": "#valueOf($.someValue)"
+              }
+            }
+          },
+          "result": {
+            "outer": {
+              "#includeIf(#exists($.someValue))": {
+                "value": 7
+              }
+            }
+          }
+        },
+        {
           "name": "IncludeIf sets the property to null when a comparison with a method call is false",
           "transformer": {
             "#includeIf(#valueOf($.someValue) > 10) into 'result'": {
@@ -8398,6 +8439,30 @@
             "parenthesized": "3",
             "piped": 3
           }
+        }
+      ]
+    },
+    {
+      "name": "A loop's content template must be an array or an object",
+      "source": {
+        "list": [ 1, 2 ]
+      },
+      "tests": [
+        {
+          "name": "A loop with a number for its content template is an error",
+          "transformer": {
+            "#foreach(@x in $.list) into 'result'": 5
+          },
+          "exceptionCode": "externalMethodException",
+          "rootExceptionCode": "UnableToPerformLoopLibraryCallOnNonLoopableToken"
+        },
+        {
+          "name": "A loop with a string for its content template is an error",
+          "transformer": {
+            "#foreach(@x in $.list) into 'result'": "@x"
+          },
+          "exceptionCode": "externalMethodException",
+          "rootExceptionCode": "UnableToPerformLoopLibraryCallOnNonLoopableToken"
         }
       ]
     }

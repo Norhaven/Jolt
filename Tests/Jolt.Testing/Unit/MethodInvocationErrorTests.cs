@@ -1,0 +1,86 @@
+using Jolt.Exceptions;
+using Jolt.Library;
+using Jolt.Structure;
+using Jolt.Testing.Assertions;
+using System;
+using System.Collections.Generic;
+using Xunit;
+
+namespace Jolt.Testing.Unit
+{
+    /// <summary>
+    /// Verifies that an error raised within a method call is always reported as a Jolt error, naming the method as
+    /// it's called in the transformer, with the method's own error as its inner exception.
+    /// </summary>
+    public abstract class MethodInvocationErrorTests
+    {
+        public static IEnumerable<object[]> GetTestTypes()
+        {
+            yield return new object[] { TestType.DotNet };
+            yield return new object[] { TestType.Newtonsoft };
+        }
+
+        protected abstract IJsonContext CreateContext(TestType testType);
+
+        public static class FailingMethods
+        {
+            public static string FailWithDotNetError(string value) => throw new InvalidOperationException($"Unable to use '{value}'");
+        }
+
+        private JoltException TransformWithError(TestType testType, string transformer, params MethodRegistration[] methods)
+        {
+            var context = CreateContext(testType).UseTransformer(transformer).RegisterAllMethods(methods);
+            var jolt = new JoltTransformer<IJsonContext>(context);
+
+            return Assert.ThrowsAny<JoltException>(() => jolt.Transform("{ \"items\": [ 1, 2 ] }"));
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithExternalMethodRaisingNonJoltError_ShouldWrapItInJoltError(TestType testType)
+        {
+            var method = MethodRegistration.FromStaticMethod(typeof(FailingMethods), nameof(FailingMethods.FailWithDotNetError), "explode");
+
+            var error = TransformWithError(testType, "{ \"result\": \"#explode('a')\" }", method);
+
+            error.Code.Should().Be(ExceptionCode.ExternalMethodInvocationCausedAnException, "because the method raised an error of its own");
+            error.Message.Should().Be("Call to method 'explode' caused an exception, check inner exception for details", "because the method is named by its alias");
+            Assert.IsType<InvalidOperationException>(error.InnerException);
+            error.InnerException.Message.Should().Be("Unable to use 'a'", "because the method's own error is kept");
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithExternalMethodWithoutAlias_ShouldNameItsMethod(TestType testType)
+        {
+            var method = MethodRegistration.FromStaticMethod(typeof(FailingMethods), nameof(FailingMethods.FailWithDotNetError));
+
+            var error = TransformWithError(testType, "{ \"result\": \"#FailWithDotNetError('a')\" }", method);
+
+            error.Message.Should().Be("Call to method 'FailWithDotNetError' caused an exception, check inner exception for details", "because a method without an alias is named by its method name");
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithDelegateMethodRaisingNonJoltError_ShouldWrapItInJoltError(TestType testType)
+        {
+            var method = MethodRegistration.FromDelegate("explode", new Func<string>(() => throw new FormatException("Not a number")));
+
+            var error = TransformWithError(testType, "{ \"result\": \"#explode()\" }", method);
+
+            error.Code.Should().Be(ExceptionCode.ExternalMethodInvocationCausedAnException, "because the delegate raised an error of its own");
+            Assert.IsType<FormatException>(error.InnerException);
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithLibraryMethodRaisingJoltError_ShouldNameItByItsAlias(TestType testType)
+        {
+            var error = TransformWithError(testType, "{ \"#foreach(@x in $.items) into 'doubled'\": \"@x * 2\" }");
+
+            error.Code.Should().Be(ExceptionCode.ExternalMethodInvocationCausedAnException, "because the library method raised an error of its own");
+            error.Message.Should().Be("Call to method 'foreach' caused an exception, check inner exception for details", "because a library method is named as it's called in a transformer");
+            ((JoltException)error.InnerException).Code.Should().Be(ExceptionCode.UnableToPerformLoopLibraryCallOnNonLoopableToken, "because the library method's own error is kept");
+        }
+    }
+}

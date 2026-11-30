@@ -104,6 +104,22 @@ test('a hover describes the values, times and error', () => {
 	assert.match(markdown, /Time: 12 ms in all · 2.5 ms of its own · longest 6.0 ms/);
 });
 
+test('a hover describes the errors within a method call\'s error, outermost first', () => {
+	const markdown = formatHoverMarkdown(evaluation(0, 5, {
+		kind: 'methodCall',
+		values: [],
+		errorCount: 1,
+		errorCode: 'JLT541',
+		errorMessage: 'Call to method \'foreach\' caused an exception, check inner exception for details',
+		innerErrors: [
+			{ code: 'JLT541', message: 'Call to method \'toInteger\' caused an exception, check inner exception for details' },
+			{ message: 'The input string \'a\' was not in a correct format.' }
+		]
+	}));
+
+	assert.match(markdown, /⚠ Failed: Call to method 'foreach' caused an exception, check inner exception for details \(JLT541\)\n\nCaused by: Call to method 'toInteger' caused an exception, check inner exception for details \(JLT541\)\n\nCaused by: The input string 'a' was not in a correct format\.\n/);
+});
+
 test('the slowest expressions are those with the most time of their own', () => {
 	const evaluations = [
 		evaluation(0, 5, { selfMilliseconds: 1 }),

@@ -61,8 +61,16 @@ namespace Jolt.LanguageServer.Preview
             if (observation.Error != null)
             {
                 entry.ErrorCount++;
-                entry.ErrorCode ??= observation.ErrorCode;
-                entry.ErrorMessage ??= observation.Error.Message;
+
+                // The first error is the one that's described, along with the errors within it.
+                if (entry.ErrorMessage is null)
+                {
+                    var errors = TransformError.Describe(observation.Error);
+
+                    entry.ErrorCode = observation.ErrorCode;
+                    entry.ErrorMessage = observation.Error.Message;
+                    entry.InnerErrors = errors.Count > 1 ? errors.Skip(1).ToList() : null;
+                }
             }
             else if (entry.Values.Count < MaxValues)
             {
@@ -136,6 +144,7 @@ namespace Jolt.LanguageServer.Preview
                     ErrorCount = entry.ErrorCount > 0 ? entry.ErrorCount : (int?)null,
                     ErrorCode = entry.ErrorCode,
                     ErrorMessage = entry.ErrorMessage,
+                    InnerErrors = entry.InnerErrors,
                 }));
             }
 
@@ -269,6 +278,8 @@ namespace Jolt.LanguageServer.Preview
             public string? ErrorCode { get; set; }
 
             public string? ErrorMessage { get; set; }
+
+            public List<TransformError>? InnerErrors { get; set; }
         }
     }
 }

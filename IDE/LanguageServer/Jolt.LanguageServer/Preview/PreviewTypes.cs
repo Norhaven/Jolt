@@ -1,4 +1,8 @@
+using Jolt.Exceptions;
+using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Reflection;
 
 namespace Jolt.LanguageServer.Preview
 {
@@ -178,6 +182,12 @@ namespace Jolt.LanguageServer.Preview
         public string? ErrorCode { get; set; }
 
         public string? ErrorMessage { get; set; }
+
+        /// <summary>
+        /// Gets or sets the errors within the error, outermost first, when it has any. A method call's error says only
+        /// which method failed (JLT541), so its inner error is the one that says what went wrong.
+        /// </summary>
+        public List<TransformError>? InnerErrors { get; set; }
     }
 
     internal sealed class TransformError
@@ -190,5 +200,36 @@ namespace Jolt.LanguageServer.Preview
         /// Gets or sets the inner exceptions, outermost first, since the outer one often hides the actual cause.
         /// </summary>
         public List<TransformError> InnerErrors { get; set; } = new List<TransformError>();
+
+        /// <summary>
+        /// Describes an exception and each one within it, outermost first, leaving out the reflection errors that only
+        /// say a method raised the one within them.
+        /// </summary>
+        public static List<TransformError> Describe(Exception exception)
+        {
+            var errors = new List<TransformError>();
+
+            for (var current = exception; current != null; current = current.InnerException)
+            {
+                if (current is TargetInvocationException && current.InnerException != null)
+                {
+                    continue;
+                }
+
+                errors.Add(new TransformError
+                {
+                    Code = current is JoltException jolt ? GetCode(jolt.Code) : null,
+                    Message = current.Message,
+                });
+            }
+
+            return errors;
+        }
+
+        /// <summary>
+        /// Gets Jolt's documented code for an exception code (e.g. "JLT562").
+        /// </summary>
+        private static string GetCode(ExceptionCode code) =>
+            typeof(ExceptionCode).GetField(code.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description ?? code.ToString();
     }
 }

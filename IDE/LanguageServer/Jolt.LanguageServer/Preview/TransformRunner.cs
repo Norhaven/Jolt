@@ -260,34 +260,13 @@ namespace Jolt.LanguageServer.Preview
         /// </summary>
         private static TransformError ToTransformError(Exception exception)
         {
-            var errors = new List<TransformError>();
-
-            for (var current = exception; current != null; current = current.InnerException)
-            {
-                // Says nothing beyond that a method threw the exception within it.
-                if (current is TargetInvocationException && current.InnerException != null)
-                {
-                    continue;
-                }
-
-                errors.Add(new TransformError
-                {
-                    Code = current is JoltException jolt ? GetCode(jolt.Code) : null,
-                    Message = current.Message,
-                });
-            }
+            var errors = TransformError.Describe(exception);
 
             var outermost = errors[0];
             outermost.InnerErrors.AddRange(errors.Skip(1));
 
             return outermost;
         }
-
-        /// <summary>
-        /// Gets Jolt's documented code for an exception code (e.g. "JLT562").
-        /// </summary>
-        private static string GetCode(ExceptionCode code) =>
-            typeof(ExceptionCode).GetField(code.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description ?? code.ToString();
 
         private sealed class MockedMethod
         {

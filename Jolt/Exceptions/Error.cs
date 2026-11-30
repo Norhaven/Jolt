@@ -123,7 +123,7 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToEvaluateWhenConditionWithNullValue] = "Unable to evaluate a #when() condition with a null value, consider using the '??' operator to provide a default value",
             [ExceptionCode.AttemptedToIndirectlyModifyVariableWithinUsingBlock] = "Attempted to indirectly modify variable '{0}' within a using block not scoped to it",
             [ExceptionCode.UnableToResolveNewPropertyNameForUnsupportedResultOfType] = "Unable to resolve new property name for unsupported result of type '{0}'",
-            [ExceptionCode.ExternalMethodInvocationCausedAnException] = "Call to external method '{0}' caused an exception, check inner exception for details",
+            [ExceptionCode.ExternalMethodInvocationCausedAnException] = "Call to method '{0}' caused an exception, check inner exception for details",
             [ExceptionCode.UnableToUseLambdaAsArgumentForNonDelegateParameter] = "Call to external method '{0}' attempted to pass a lambda to a non-delegate parameter",
             [ExceptionCode.DelegateParameterRequiresLambdaArgument] = "Call to external method '{0}' contains a delegate parameter '{1}' but was invoked with non-lambda method",
             [ExceptionCode.UnableToConvertJsonArrayToRequiredParameterType] = "Call to external method '{0}' was unable to convert parameter '{1}' from JSON array to required parameter type",
@@ -158,12 +158,12 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToDivideByZero] = "Unable to divide by zero, found zero as the right operand of the '{0}' operator"
         };
 
-        public static JoltException CreateParsingErrorFrom(ExceptionCode code, JoltException? innerException, params object[] parameters)
+        public static JoltException CreateParsingErrorFrom(ExceptionCode code, Exception? innerException, params object[] parameters)
         {
             return BuildExceptionFrom(_parsingErrorsByCode, code, parameters, x => new JoltParsingException(code, x, innerException));
         }
 
-        public static JoltException CreateExecutionErrorFrom(ExceptionCode code, JoltException? innerException, params object[] parameters)
+        public static JoltException CreateExecutionErrorFrom(ExceptionCode code, Exception? innerException, params object[] parameters)
         {
             return BuildExceptionFrom(_executionErrorsByCode, code, parameters, x => new JoltExecutionException(code, x, innerException));
         }

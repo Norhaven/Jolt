@@ -34,7 +34,7 @@ The options can be read back from the `ErrorMode`, `LoggerFactory`, `IsLoggingEn
 
 By default, error handling is strict (`JoltErrorMode.Strict`): the first error stops the transformation, and `Transform` throws it.
 
-Jolt's own errors are thrown as a `JoltException` (a `JoltParsingException`, `JoltExecutionException` or `JoltMethodResolutionException`), whose `Code` says what went wrong. Each code has a page in the [error code reference](../../reference/errors/). An error raised inside a method, including a library method, is thrown as [`JLT541`](../../reference/errors/jlt541/), with the method's own error as its `InnerException`. An error that comes from .NET rather than from Jolt, such as a `FormatException` when `#toInteger` is given text that isn't a number, can be thrown as a `TargetInvocationException` with the original error as its `InnerException`.
+Jolt's own errors are thrown as a `JoltException` (a `JoltParsingException`, `JoltExecutionException` or `JoltMethodResolutionException`), whose `Code` says what went wrong. Each code has a page in the [error code reference](../../reference/errors/). An error raised inside a method, including a library method, is thrown as [`JLT541`](../../reference/errors/jlt541/), which names the method as a transformer calls it, with the method's own error as its `InnerException`. That's so even for an error that comes from .NET rather than from Jolt, such as a `FormatException` when `#toInteger` is given text that isn't a number.
 
 ### Loose error handling
 
