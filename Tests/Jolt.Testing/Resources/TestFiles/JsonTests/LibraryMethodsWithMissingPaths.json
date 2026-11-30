@@ -196,6 +196,30 @@
           },
           "exceptionCode": "externalMethodException",
           "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "AddSeconds throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#addSeconds($.nonExistentValue, 1)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "AddMonths throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#addMonths($.nonExistentValue, 1)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "AddYears throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#addYears($.nonExistentValue, 1)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
         }
       ]
     },

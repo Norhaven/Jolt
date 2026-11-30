@@ -104,6 +104,87 @@
       ]
     },
     {
+      "name": "addMonths",
+      "description": "Returns a string in ISO 8601 format that represents the date and time value of the provided string with the specified number of months added to it (a whole number)",
+      "example": "#addMonths($.some.path, 3)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "months",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "addSeconds",
+      "description": "Returns a string in ISO 8601 format that represents the date and time value of the provided string with the specified number of seconds added to it",
+      "example": "#addSeconds($.some.path, 90)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "seconds",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "addYears",
+      "description": "Returns a string in ISO 8601 format that represents the date and time value of the provided string with the specified number of years added to it (a whole number)",
+      "example": "#addYears($.some.path, 1)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "years",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "any",
       "description": "Returns true if the value is an array or string with contents, false otherwise (lambda parameter is optional)",
       "example": "#any($.some.path, @x: @x.someValue == 5)",

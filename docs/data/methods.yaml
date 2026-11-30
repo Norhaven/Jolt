@@ -1105,6 +1105,38 @@ methods:
         output: { "result": "2026-01-15" }
     related: [parseDateTime]
 
+  - name: addYears
+    category: dates
+    summary: Returns an ISO 8601 date and time with the specified number of years added.
+    signature: "#addYears(value, years)"
+    parameters:
+      - { name: value, type: path | string, description: "A date and time." }
+      - { name: years, type: integer, description: "Whole years to add; negative values subtract." }
+    returns: { type: string }
+    validIn: [property-value]
+    examples:
+      - title: A year later
+        source: { "start": "2024-01-15T10:30:00" }
+        transformer: { "renewal": "#addYears($.start, 1)" }
+        output: { "renewal": "2025-01-15T10:30:00.0000000" }
+    related: [addMonths, addDays]
+
+  - name: addMonths
+    category: dates
+    summary: Returns an ISO 8601 date and time with the specified number of months added.
+    signature: "#addMonths(value, months)"
+    parameters:
+      - { name: value, type: path | string, description: "A date and time." }
+      - { name: months, type: integer, description: "Whole months to add; negative values subtract." }
+    returns: { type: string }
+    validIn: [property-value]
+    examples:
+      - title: End of a shorter month
+        source: { "date": "2024-01-31T00:00:00" }
+        transformer: { "nextMonth": "#addMonths($.date, 1)" }
+        output: { "nextMonth": "2024-02-29T00:00:00.0000000" }
+    related: [addYears, addDays]
+
   - name: addDays
     category: dates
     summary: Returns an ISO 8601 date and time with the specified number of days added.
@@ -1117,7 +1149,7 @@ methods:
     examples:
       - title: One week later
         expression: "#addDays($.some.path, 7)"
-    related: [addHours, addMinutes]
+    related: [addMonths, addHours, addMinutes]
 
   - name: addHours
     category: dates
@@ -1145,7 +1177,23 @@ methods:
     examples:
       - title: Half an hour later
         expression: "#addMinutes($.some.path, 30)"
-    related: [addDays, addHours]
+    related: [addHours, addSeconds]
+
+  - name: addSeconds
+    category: dates
+    summary: Returns an ISO 8601 date and time with the specified number of seconds added.
+    signature: "#addSeconds(value, seconds)"
+    parameters:
+      - { name: value, type: path | string, description: "A date and time." }
+      - { name: seconds, type: number, description: "Seconds to add, which may have a fractional part; negative values subtract." }
+    returns: { type: string }
+    validIn: [property-value]
+    examples:
+      - title: A minute and a half later
+        source: { "start": "2024-01-15T10:30:00" }
+        transformer: { "end": "#addSeconds($.start, 90)" }
+        output: { "end": "2024-01-15T10:31:30.0000000" }
+    related: [addMinutes, addHours]
 
   # ── Types and conversion ─────────────────────────────────────────────
 

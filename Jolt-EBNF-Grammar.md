@@ -753,9 +753,12 @@ json-number
 ###   currentDateTimeUtc()
 ###   parseDateTime(path|expr [, format])
 ###   formatDateTime(path|expr, format)
+###   addYears(path|expr, n)
+###   addMonths(path|expr, n)
 ###   addDays(path|expr, n)
 ###   addHours(path|expr, n)
 ###   addMinutes(path|expr, n)
+###   addSeconds(path|expr, n)
 #
 ### ── Array / Sequence ──────────────────────────────────────────────
 ###   slice(path|expr, R)

@@ -553,67 +553,53 @@ namespace Jolt.Library.StandardLibrary
             return context.CreateTokenFrom(DateTime.UtcNow.ToString("O"));
         }
 
+        [JoltLibraryMethod("addYears")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? AddYears(object? value, object years, EvaluationContext context)
+        {
+            return AddToDateTime(value, years, "years", (dateTime, amount) => dateTime.AddYears(ToWholeNumber(amount, "years")), context);
+        }
+
+        [JoltLibraryMethod("addMonths")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? AddMonths(object? value, object months, EvaluationContext context)
+        {
+            return AddToDateTime(value, months, "months", (dateTime, amount) => dateTime.AddMonths(ToWholeNumber(amount, "months")), context);
+        }
+
         [JoltLibraryMethod("addDays")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
         public static IJsonToken? AddDays(object? value, object days, EvaluationContext context)
         {
-            var resolved = context.ResolveValueOf<string>(value);
-
-            if (resolved is null)
-            {
-                return context.CreateNullToken();
-            }
-            var daysValue = context.ResolveArgumentOf<double>(days);
-
-            try
-            {
-                var dateTime = resolved switch
-                {
-                    string text => DateTime.Parse(text),
-                    IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => DateTime.Parse(jsonValue.ToTypeOf<string>()),
-                    _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add days to unsupported object type '{value?.GetType()}'")
-                };
-
-                return context.CreateTokenFrom(dateTime.AddDays(daysValue).ToString("O"));
-            }
-            catch (OverflowException ex)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add {daysValue} days to date time: {ex.Message}");
-            }
+            return AddToDateTime(value, days, "days", (dateTime, amount) => dateTime.AddDays(amount), context);
         }
 
         [JoltLibraryMethod("addHours")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
         public static IJsonToken? AddHours(object? value, object hours, EvaluationContext context)
         {
-            var resolved = context.ResolveValueOf<string>(value);
-
-            if (resolved is null)
-            {
-                return context.CreateNullToken();
-            }
-            var hoursValue = context.ResolveArgumentOf<double>(hours);
-
-            try
-            {
-                var dateTime = resolved switch
-                {
-                    string text => DateTime.Parse(text),
-                    IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => DateTime.Parse(jsonValue.ToTypeOf<string>()),
-                    _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add hours to unsupported object type '{value?.GetType()}'")
-                };
-
-                return context.CreateTokenFrom(dateTime.AddHours(hoursValue).ToString("O"));
-            }
-            catch (OverflowException ex)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add {hoursValue} hours to date time: {ex.Message}");
-            }
+            return AddToDateTime(value, hours, "hours", (dateTime, amount) => dateTime.AddHours(amount), context);
         }
 
         [JoltLibraryMethod("addMinutes")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
         public static IJsonToken? AddMinutes(object? value, object minutes, EvaluationContext context)
+        {
+            return AddToDateTime(value, minutes, "minutes", (dateTime, amount) => dateTime.AddMinutes(amount), context);
+        }
+
+        [JoltLibraryMethod("addSeconds")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? AddSeconds(object? value, object seconds, EvaluationContext context)
+        {
+            return AddToDateTime(value, seconds, "seconds", (dateTime, amount) => dateTime.AddSeconds(amount), context);
+        }
+
+        /// <summary>
+        /// Adds an amount of a unit (e.g. days) to a date and time given as a string, which may be negative to subtract
+        /// it, and gives the result as an ISO 8601 string. A null date and time gives null.
+        /// </summary>
+        private static IJsonToken? AddToDateTime(object? value, object amount, string unitName, Func<DateTime, double, DateTime> add, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -621,7 +607,8 @@ namespace Jolt.Library.StandardLibrary
             {
                 return context.CreateNullToken();
             }
-            var minutesValue = context.ResolveArgumentOf<double>(minutes);
+
+            var amountValue = context.ResolveArgumentOf<double>(amount);
 
             try
             {
@@ -629,15 +616,29 @@ namespace Jolt.Library.StandardLibrary
                 {
                     string text => DateTime.Parse(text),
                     IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => DateTime.Parse(jsonValue.ToTypeOf<string>()),
-                    _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add minutes to unsupported object type '{value?.GetType()}'")
+                    _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add {unitName} to unsupported object type '{value?.GetType()}'")
                 };
 
-                return context.CreateTokenFrom(dateTime.AddMinutes(minutesValue).ToString("O"));
+                return context.CreateTokenFrom(add(dateTime, amountValue).ToString("O"));
             }
             catch (OverflowException ex)
             {
-                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add {minutesValue} minutes to date time: {ex.Message}");
+                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add {amountValue} {unitName} to date time: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Gets an amount of a unit that .NET only adds whole amounts of (months and years), which isn't rounded, since
+        /// a part of a month or year has no fixed length.
+        /// </summary>
+        private static int ToWholeNumber(double amount, string unitName)
+        {
+            if (amount != Math.Truncate(amount) || amount < int.MinValue || amount > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), $"Unable to add {amount} {unitName} to date time, {unitName} must be a whole number");
+            }
+
+            return (int)amount;
         }
     }
 }

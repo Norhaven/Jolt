@@ -74,6 +74,20 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithPartOfAMonthOrYear_ShouldBeAnErrorRatherThanRounded(TestType testType)
+        {
+            foreach (var method in new[] { "addMonths", "addYears" })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}('2024-01-15T10:30:00', 1.5)\" }}");
+
+                error.Message.Should().Be($"Call to method '{method}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains("must be a whole number", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void Transform_WithLibraryMethodRaisingJoltError_ShouldNameItByItsAlias(TestType testType)
         {
             var error = TransformWithError(testType, "{ \"#foreach(@x in $.items) into 'doubled'\": \"@x * 2\" }");

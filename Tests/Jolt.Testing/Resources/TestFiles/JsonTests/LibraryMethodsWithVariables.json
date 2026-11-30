@@ -6726,6 +6726,69 @@
           }
         },
         {
+          "name": "AddSeconds works with positive, negative and fractional second values",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "positive": "#addSeconds(@x, 90)",
+            "negative": "#addSeconds(@x, -30)",
+            "fractional": "#addSeconds(@x, 1.5)"
+          },
+          "result": {
+            "positive": "2024-01-15T10:31:30.0000000",
+            "negative": "2024-01-15T10:29:30.0000000",
+            "fractional": "2024-01-15T10:30:01.5000000"
+          }
+        },
+        {
+          "name": "AddMonths works with positive and negative month values, across years",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "positive": "#addMonths(@x, 2)",
+            "negative": "#addMonths(@x, -1)",
+            "acrossYears": "#addMonths(@x, 14)"
+          },
+          "result": {
+            "positive": "2024-03-15T10:30:00.0000000",
+            "negative": "2023-12-15T10:30:00.0000000",
+            "acrossYears": "2025-03-15T10:30:00.0000000"
+          }
+        },
+        {
+          "name": "AddMonths gives the last day of a shorter month rather than overflowing into the next",
+          "transformer": {
+            "leapYear": "#addMonths('2024-01-31T00:00:00', 1)",
+            "otherYear": "#addMonths('2023-01-31T00:00:00', 1)"
+          },
+          "result": {
+            "leapYear": "2024-02-29T00:00:00.0000000",
+            "otherYear": "2023-02-28T00:00:00.0000000"
+          }
+        },
+        {
+          "name": "AddYears works with positive and negative year values, and a range variable",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "@years": 10,
+            "positive": "#addYears(@x, 1)",
+            "negative": "#addYears(@x, -4)",
+            "variable": "#addYears(@x, @years)"
+          },
+          "result": {
+            "positive": "2025-01-15T10:30:00.0000000",
+            "negative": "2020-01-15T10:30:00.0000000",
+            "variable": "2034-01-15T10:30:00.0000000"
+          }
+        },
+        {
+          "name": "AddYears from the 29th of February gives the 28th in a year that isn't a leap year",
+          "transformer": {
+            "resultValue": "#addYears('2024-02-29T08:00:00', 1)"
+          },
+          "result": {
+            "resultValue": "2025-02-28T08:00:00.0000000"
+          }
+        },
+        {
           "name": "Date arithmetic chain: parseDateTime then format",
           "transformer": {
             "@parsed": "#parseDateTime($.customFormattedDate, 'MM/dd/yyyy')",
@@ -7982,14 +8045,20 @@
             "formatDateTime": "#formatDateTime(@v.date, @v.format)",
             "addDays": "#addDays(@v.date, @v.count)",
             "addHours": "#addHours(@v.date, @v.count)",
-            "addMinutes": "#addMinutes(@v.date, @v.count)"
+            "addMinutes": "#addMinutes(@v.date, @v.count)",
+            "addSeconds": "#addSeconds(@v.date, @v.count)",
+            "addMonths": "#addMonths(@v.date, @v.count)",
+            "addYears": "#addYears(@v.date, @v.count)"
           },
           "result": {
             "parseDateTime": "2024-01-15T10:30:00.0000000",
             "formatDateTime": "2024-01-15",
             "addDays": "2024-01-17T10:30:00.0000000",
             "addHours": "2024-01-15T12:30:00.0000000",
-            "addMinutes": "2024-01-15T10:32:00.0000000"
+            "addMinutes": "2024-01-15T10:32:00.0000000",
+            "addSeconds": "2024-01-15T10:30:02.0000000",
+            "addMonths": "2024-03-15T10:30:00.0000000",
+            "addYears": "2026-01-15T10:30:00.0000000"
           }
         },
         {
