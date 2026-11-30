@@ -8,7 +8,8 @@
     "usedNonStatementMethodInWhen": "AttemptedToUseNonStatementMethodWithinWhenLibraryCall",
     "externalMethodException": "ExternalMethodInvocationCausedAnException",
     "nullValueInLibraryCall": "UnableToPerformLibraryCallOnNullValue",
-    "dereferencedMissingProperty": "AttemptedToDereferenceMissingPath"
+    "dereferencedMissingProperty": "AttemptedToDereferenceMissingPath",
+    "nonNumericValueInNumericMethod": "UnableToPerformNumericLibraryCallOnNonNumericValue"
   },
   "testGroups": [
     {
@@ -8463,6 +8464,120 @@
           },
           "exceptionCode": "externalMethodException",
           "rootExceptionCode": "UnableToPerformLoopLibraryCallOnNonLoopableToken"
+        }
+      ]
+    },
+    {
+      "name": "Abs, floor and ceiling work on a single number",
+      "source": {
+        "negativeInteger": -3,
+        "negativeDecimal": -2.5,
+        "positiveDecimal": 2.5,
+        "wholeDecimal": -2.0,
+        "fraction": 0.25,
+        "text": "5",
+        "flag": true,
+        "values": { "price": -7.75 }
+      },
+      "tests": [
+        {
+          "name": "Abs gives the magnitude of whole and decimal numbers, keeping whole numbers whole",
+          "transformer": {
+            "integer": "#abs($.negativeInteger)",
+            "decimal": "#abs($.negativeDecimal)",
+            "wholeDecimal": "#abs($.wholeDecimal)",
+            "literal": "#abs(-4)",
+            "positive": "#abs($.positiveDecimal)"
+          },
+          "result": {
+            "integer": 3,
+            "decimal": 2.5,
+            "wholeDecimal": 2,
+            "literal": 4,
+            "positive": 2.5
+          }
+        },
+        {
+          "name": "Floor rounds down to a whole number, toward negative infinity",
+          "transformer": {
+            "negative": "#floor($.negativeDecimal)",
+            "positive": "#floor($.positiveDecimal)",
+            "fraction": "#floor($.fraction)",
+            "integer": "#floor($.negativeInteger)"
+          },
+          "result": {
+            "negative": -3,
+            "positive": 2,
+            "fraction": 0,
+            "integer": -3
+          }
+        },
+        {
+          "name": "Ceiling rounds up to a whole number, toward positive infinity",
+          "transformer": {
+            "negative": "#ceiling($.negativeDecimal)",
+            "positive": "#ceiling($.positiveDecimal)",
+            "fraction": "#ceiling($.fraction)",
+            "negativeFraction": "#ceiling(-0.25)",
+            "integer": "#ceiling($.negativeInteger)"
+          },
+          "result": {
+            "negative": -2,
+            "positive": 3,
+            "fraction": 1,
+            "negativeFraction": 0,
+            "integer": -3
+          }
+        },
+        {
+          "name": "Numeric methods work with variables, dereferences, expressions and pipes",
+          "transformer": {
+            "@v": "#valueOf($.values)",
+            "@d": "#valueOf($.negativeDecimal)",
+            "variable": "#floor(@d)",
+            "dereference": "#abs(@v.price)",
+            "expression": "#ceiling(#valueOf($.positiveDecimal) * 3)",
+            "piped": "#valueOf($.negativeDecimal)->#abs()->#ceiling()"
+          },
+          "result": {
+            "variable": -3,
+            "dereference": 7.75,
+            "expression": 8,
+            "piped": 3
+          }
+        },
+        {
+          "name": "Abs of a string is an error, even one that holds a number",
+          "transformer": {
+            "result": "#abs($.text)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "nonNumericValueInNumericMethod"
+        },
+        {
+          "name": "Floor of a boolean is an error",
+          "transformer": {
+            "result": "#floor($.flag)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "nonNumericValueInNumericMethod"
+        },
+        {
+          "name": "Ceiling of an object is an error",
+          "transformer": {
+            "result": "#ceiling($.values)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "nonNumericValueInNumericMethod"
+        },
+        {
+          "name": "A numeric method's error can be caught with try, which gives its code",
+          "transformer": {
+            "result": "#try(#abs($.text), @e: @e.code)"
+          },
+          "result": {
+            "result": "JLT588"
+          }
         }
       ]
     }

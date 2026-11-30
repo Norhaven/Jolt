@@ -1309,3 +1309,15 @@ codes:
       transformer: { "average": "#valueOf($.total) / #valueOf($.count)" }
       fixed: { "average": "#if(#valueOf($.count) == 0, 0, #valueOf($.total) / #valueOf($.count))" }
     see: [guide/operators, "#if", "#try"]
+
+  - code: JLT588
+    name: UnableToPerformNumericLibraryCallOnNonNumericValue
+    summary: '`#abs`, `#floor` or `#ceiling` was given a value that isn''t a number.'
+    details: |
+      These methods take a number, from a path, variable, literal or expression. A string is an error even when it holds a number (such as `"5"`), as are booleans, objects and arrays. The error reaches your application as [`JLT541`](../jlt541/), with this one as its inner exception, and `#try`'s `@e.code` is `JLT588`.
+    fix: Convert a string that holds a number with `#toInteger` or `#toDecimal` first.
+    example:
+      source: { "price": "-4.5" }
+      transformer: { "price": "#abs($.price)" }
+      fixed: { "price": "#abs(#toDecimal($.price))" }
+    see: ["#abs", "#floor", "#ceiling", "#toDecimal"]

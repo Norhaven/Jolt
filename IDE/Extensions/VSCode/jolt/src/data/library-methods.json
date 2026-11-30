@@ -3,6 +3,26 @@
   "joltVersion": "3.0.1",
   "methods": [
     {
+      "name": "abs",
+      "description": "Returns the absolute value of a number (its distance from zero)",
+      "example": "#abs($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "addDays",
       "description": "Returns a string in ISO 8601 format that represents the date and time value of the provided string with the specified number of days added to it",
       "example": "#addDays($.some.path, 7)",
@@ -165,6 +185,26 @@
             "x"
           ],
           "isOptional": true,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "ceiling",
+      "description": "Returns a number rounded up to a whole number (toward positive infinity)",
+      "example": "#ceiling($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
           "isVariadic": false,
           "isLazy": false
         }
@@ -336,6 +376,26 @@
       "name": "flatten",
       "description": "Returns a single array that is the result of recursively flattening an array of nested arrays",
       "example": "#flatten($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "floor",
+      "description": "Returns a number rounded down to a whole number (toward negative infinity)",
+      "example": "#floor($.some.path)",
       "validOn": [
         "propertyValue"
       ],

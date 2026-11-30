@@ -289,6 +289,8 @@ namespace Jolt.Exceptions
         [Description("JLT586")]
         UnableToUseJsonPathNameWithoutBracketNotation,
         [Description("JLT587")]
-        UnableToDivideByZero
+        UnableToDivideByZero,
+        [Description("JLT588")]
+        UnableToPerformNumericLibraryCallOnNonNumericValue
     }
 }

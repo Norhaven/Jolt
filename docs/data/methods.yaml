@@ -1000,6 +1000,56 @@ methods:
         source: { "pi": 3.14159 }
         transformer: { "result": "#roundTo($.pi, 2)" }
         output: { "result": 3.14 }
+    related: [floor, ceiling]
+
+  - name: abs
+    category: numbers
+    summary: Returns the absolute value of a number, its distance from zero.
+    signature: "#abs(value)"
+    parameters:
+      - { name: value, type: path | number, description: "The number." }
+    returns: { type: number }
+    validIn: [property-value]
+    examples:
+      - title: Distance from zero
+        source: { "change": -12.5, "count": -3 }
+        transformer: { "change": "#abs($.change)", "count": "#abs($.count)" }
+        output: { "change": 12.5, "count": 3 }
+    related: [floor, ceiling]
+
+  - name: floor
+    category: numbers
+    summary: Returns a number rounded down to a whole number, toward negative infinity.
+    signature: "#floor(value)"
+    parameters:
+      - { name: value, type: path | number, description: "The number to round down." }
+    returns: { type: integer }
+    validIn: [property-value]
+    examples:
+      - title: Round down
+        source: { "a": 2.7, "b": -2.3 }
+        transformer: { "a": "#floor($.a)", "b": "#floor($.b)" }
+        output: { "a": 2, "b": -3 }
+    related: [ceiling, roundTo]
+
+  - name: ceiling
+    category: numbers
+    summary: Returns a number rounded up to a whole number, toward positive infinity.
+    signature: "#ceiling(value)"
+    parameters:
+      - { name: value, type: path | number, description: "The number to round up." }
+    returns: { type: integer }
+    validIn: [property-value]
+    examples:
+      - title: Round up
+        source: { "a": 2.3, "b": -2.7 }
+        transformer: { "a": "#ceiling($.a)", "b": "#ceiling($.b)" }
+        output: { "a": 3, "b": -2 }
+      - title: Pages needed
+        source: { "items": 23, "pageSize": 10 }
+        transformer: { "pages": "#ceiling(#valueOf($.items) / #valueOf($.pageSize))" }
+        output: { "pages": 3 }
+    related: [floor, roundTo]
 
   # ── Dates and times ──────────────────────────────────────────────────
 

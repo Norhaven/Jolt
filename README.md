@@ -710,6 +710,9 @@ Additionally, keep in mind that you can pass range variables as parameters into 
 | [valuesFrom](https://joltlang.com/reference/library/valuesfrom/) | Returns an array of the property values of an object | `#valuesFrom($.some.path)` | Property Value
 | [contains](https://joltlang.com/reference/library/contains/) | Returns true when an array or string contains the provided value | `#contains($.some.path, 'some string')` | Property Value
 | [roundTo](https://joltlang.com/reference/library/roundto/) | Returns the value of a provided number rounded to the specified decimal places | `#roundTo($.some.path, 2)` | Property Value
+| [abs](https://joltlang.com/reference/library/abs/) | Returns the absolute value of a number (its distance from zero) | `#abs($.some.path)` | Property Value
+| [floor](https://joltlang.com/reference/library/floor/) | Returns a number rounded down to a whole number (toward negative infinity) | `#floor($.some.path)` | Property Value
+| [ceiling](https://joltlang.com/reference/library/ceiling/) | Returns a number rounded up to a whole number (toward positive infinity) | `#ceiling($.some.path)` | Property Value
 | [try](https://joltlang.com/reference/library/try/) | Evaluates an expression and returns the result, or if an error is encountered it evaluates the provided lambda with the exception as a parameter and returns that result instead | `#try(#valueOf($.some.path)->#toInteger(), @e: 'default value')` | Property Value
 | [max](https://joltlang.com/reference/library/max/) | Returns the maximum value found within an array of numbers  (optionally with a projection lambda) | `#max($.some.path, @x: @x.someValue)` | Property Value
 | [min](https://joltlang.com/reference/library/min/) | Returns the minimum value found within an array of numbers  (optionally with a projection lambda) | `#min($.some.path, @x: @x.someValue)` | Property Value
