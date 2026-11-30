@@ -73,7 +73,27 @@ namespace Jolt.Parsing.Parsers
 
         private Expression? ReadNextAtom(IJsonContext context)
         {
-            return AvailableParsers.FirstOrDefault(p => p.CanParse(context))?.Parse(context);
+            var start = _reader.IsCompleted ? default : _reader.CurrentToken?.Span;
+            var atom = AvailableParsers.FirstOrDefault(p => p.CanParse(context))?.Parse(context);
+
+            if (atom != null)
+            {
+                MethodCallExpressionParser.CoverPipedValues(atom);
+            }
+
+            // The atom covers everything read for it, from its first token to its last (e.g. all of "#valueOf($.a)", or
+            // "(@a + @b)" with its parentheses), while the piped calls within it keep the extents worked out above.
+
+            if (atom != null && start is ExpressionSpan first && _reader.LastConsumed?.Span is ExpressionSpan last && last.End >= first.Start)
+            {
+                // A generated name's span leaves out its quotes (e.g. the "out" of "into 'out'"), so the closing one is added.
+
+                var end = _reader.LastConsumed.Category == ExpressionTokenCategory.GeneratedNameIdentifier ? last.End + 1 : last.End;
+
+                atom.Extent = ExpressionSpan.FromBounds(first.Start, end);
+            }
+
+            return atom;
         }
 
         private int GetOperatorPrecedence(Operator @operator)
@@ -135,7 +155,10 @@ namespace Jolt.Parsing.Parsers
                     lookaheadPrecedence = GetOperatorPrecedence(lookahead);
                 }
 
-                leftExpression = new BinaryExpression(leftExpression, @operator, rightExpression);
+                var binary = new BinaryExpression(leftExpression, @operator, rightExpression);
+
+                binary.Extent = ExpressionSpan.Cover(leftExpression.Extent ?? leftExpression.Span, rightExpression.Extent ?? rightExpression.Span);
+                leftExpression = binary;
             }
 
             return leftExpression;

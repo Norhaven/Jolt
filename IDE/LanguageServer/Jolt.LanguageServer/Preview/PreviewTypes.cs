@@ -17,6 +17,11 @@ namespace Jolt.LanguageServer.Preview
         /// the same input file's mocks, since they're given the data that the transformer passes to them.
         /// </summary>
         public List<CalledTransformerDocument>? Transformers { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the result includes what each expression evaluated to and how long it took.
+        /// </summary>
+        public bool IncludeEvaluations { get; set; }
     }
 
     internal sealed class CalledTransformerDocument
@@ -105,6 +110,74 @@ namespace Jolt.LanguageServer.Preview
         public List<string> Warnings { get; set; } = new List<string>();
 
         public double? ElapsedMilliseconds { get; set; }
+
+        /// <summary>
+        /// Gets or sets what each expression evaluated to and how long it took, in document order, when they were asked for.
+        /// </summary>
+        public List<EvaluationSummary>? Evaluations { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether some expressions were left out of <see cref="Evaluations"/>, since there were too many.
+        /// </summary>
+        public bool? EvaluationsTruncated { get; set; }
+    }
+
+    /// <summary>
+    /// What an expression, or part of one, evaluated to during a preview's run, combining the times it was evaluated.
+    /// </summary>
+    internal sealed class EvaluationSummary
+    {
+        /// <summary>
+        /// Gets or sets the document that the expression is in, which is the previewed transformer or one that it called.
+        /// </summary>
+        public string Uri { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets where the expression is. A whole expression covers its JSON string without the quotes.
+        /// </summary>
+        public Protocol.Range Range { get; set; } = new Protocol.Range();
+
+        /// <summary>
+        /// Gets or sets the kind of expression: "expression" for a whole JSON string, or "methodCall", "variable", "path",
+        /// "propertyDereference", "index", "operator", "logicalNot", "arrayLiteral" or "objectLiteral" for a part of one.
+        /// </summary>
+        public string Kind { get; set; } = string.Empty;
+
+        public bool IsPropertyName { get; set; }
+
+        /// <summary>
+        /// Gets or sets how many times it was evaluated (e.g. once for each item of a loop).
+        /// </summary>
+        public int Count { get; set; }
+
+        /// <summary>
+        /// Gets or sets how long it took altogether, including its parts.
+        /// </summary>
+        public double TotalMilliseconds { get; set; }
+
+        /// <summary>
+        /// Gets or sets how long it took altogether, leaving out its parts.
+        /// </summary>
+        public double SelfMilliseconds { get; set; }
+
+        /// <summary>
+        /// Gets or sets the longest that a single evaluation of it took.
+        /// </summary>
+        public double MaxMilliseconds { get; set; }
+
+        /// <summary>
+        /// Gets or sets the first few distinct values it evaluated to, as JSON, cut short when they're long.
+        /// </summary>
+        public List<string> Values { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Gets or sets how many of its evaluations failed, when any did.
+        /// </summary>
+        public int? ErrorCount { get; set; }
+
+        public string? ErrorCode { get; set; }
+
+        public string? ErrorMessage { get; set; }
     }
 
     internal sealed class TransformError

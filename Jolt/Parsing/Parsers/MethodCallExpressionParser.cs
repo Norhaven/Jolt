@@ -170,10 +170,12 @@ namespace Jolt.Parsing.Parsers
             if (isInto && _reader.TryMatchNextAndConsume(x => x.Category == ExpressionTokenCategory.GeneratedNameIdentifier, out var generatedName))
             {
                 methodCall = new MethodCallExpression(methodSignature, actualParameters.ToArray(), generatedName.Value, pipe: pipe).WithSpan(nameSpan);
+                methodCall.Extent = GetOwnExtent(methodStart);
             }
             else if (isInto && _reader.TryMatchNextAndConsume(x => x.Category == ExpressionTokenCategory.RangeVariable, out var rangeVariable))
             {
                 methodCall = new MethodCallExpression(methodSignature, actualParameters.ToArray(), rangeVariable.Value, new RangeVariable(rangeVariable.Value), pipe).WithSpan(nameSpan);
+                methodCall.Extent = GetOwnExtent(methodStart);
             }
             else if (_reader.TryMatchNextAndConsume(x => x.Category == ExpressionTokenCategory.StartOfIndexerOrArrayLiteral, out var indexer))
             {                
@@ -191,6 +193,7 @@ namespace Jolt.Parsing.Parsers
 
                 methodCall = new MethodCallExpression(methodSignature, actualParameters.ToArray(), pipe: pipe).WithSpan(nameSpan);
                 methodCall = new IndexOrSliceMethodResultExpression((RangeExpression)range, methodCall);
+                methodCall.Extent = GetOwnExtent(methodStart);
 
                 if (IsStartOfPipe(_reader.CurrentToken))
                 {
@@ -206,6 +209,8 @@ namespace Jolt.Parsing.Parsers
             }
             else if (IsStartOfPipe(_reader.CurrentToken))
             {
+                var ownExtent = GetOwnExtent(methodStart);
+
                 if (!TryParse(context, out var pipedMethodCall))
                 {
                     throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.UnableToCompleteParsingOfPipedMethodCall);
@@ -215,6 +220,7 @@ namespace Jolt.Parsing.Parsers
                 // so we need to switch the evaluation order around a little bit.
 
                 methodCall = new MethodCallExpression(methodSignature, actualParameters.ToArray(), pipe: pipe).WithSpan(nameSpan);
+                methodCall.Extent = ownExtent;
 
                 var leftMostMethodCall = (MethodCallExpression)pipedMethodCall;
                 MethodCallExpression? previousCall = default;
@@ -247,9 +253,42 @@ namespace Jolt.Parsing.Parsers
             else
             {
                 methodCall = new MethodCallExpression(methodSignature, actualParameters.ToArray(), pipe: pipe).WithSpan(nameSpan);
+                methodCall.Extent = GetOwnExtent(methodStart);
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Gets the text of a method call on its own, from its "#" (or a pipe's arrow) to the last token read for it,
+        /// such as its closing parenthesis or generated name. A piped call's extent then grows to cover what's piped into it.
+        /// </summary>
+        private ExpressionSpan? GetOwnExtent(ExpressionToken methodStart)
+        {
+            if (!(methodStart.Span is ExpressionSpan start) || !(_reader.LastConsumed?.Span is ExpressionSpan last))
+            {
+                return default;
+            }
+
+            // A generated name's span leaves out its quotes (e.g. the "out" of "into 'out'"), so the closing one is added.
+
+            var end = _reader.LastConsumed.Category == ExpressionTokenCategory.GeneratedNameIdentifier ? last.End + 1 : last.End;
+
+            return end >= start.Start ? ExpressionSpan.FromBounds(start.Start, end) : default;
+        }
+
+        /// <summary>
+        /// Makes the extent of each method call in a chain of pipes cover the calls piped into it, so that each covers the
+        /// chain up to and including itself (e.g. "#valueOf($.a)->#trim()" for the "#trim" of "#valueOf($.a)->#trim()->#length()").
+        /// </summary>
+        internal static ExpressionSpan? CoverPipedValues(Expression expression)
+        {
+            if (expression is MethodCallExpression call && call.Pipe != PipeOperator.None && call.ParameterValues.Length > 0)
+            {
+                call.Extent = ExpressionSpan.Cover(CoverPipedValues(call.ParameterValues[0]), call.Extent);
+            }
+
+            return expression.Extent ?? expression.Span;
         }
     }
 }

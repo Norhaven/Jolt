@@ -27,6 +27,11 @@ namespace Jolt.LanguageServer.Preview
     {
         private const string TestDocumentGroupsProperty = "testGroups";
 
+        /// <summary>
+        /// The name that Jolt's evaluation observers give the transformer being run, as opposed to one that it calls.
+        /// </summary>
+        private const string RootTransformerName = "Root";
+
         // Output is shown to a person, so keep quotes, apostrophes and non-ASCII text readable rather than escaped.
         private static readonly JsonSerializerOptions _outputJson = new JsonSerializerOptions
         {
@@ -38,10 +43,11 @@ namespace Jolt.LanguageServer.Preview
         private static readonly Lazy<MethodReferenceResolver> _standardLibrary =
             new Lazy<MethodReferenceResolver>(() => new MethodReferenceResolver(new MessageProvider(JoltOptions.Default)));
 
-        public static TransformResult Run(string transformerText, PreviewInput input, DocumentContext context, ValidationSettings settings, IReadOnlyList<CalledTransformer>? calledTransformers = null)
+        public static TransformResult Run(string transformerText, PreviewInput input, DocumentContext context, ValidationSettings settings, IReadOnlyList<CalledTransformer>? calledTransformers = null, bool includeEvaluations = false, string transformerUri = "")
         {
             var result = new TransformResult();
             var called = calledTransformers ?? Array.Empty<CalledTransformer>();
+            var originalText = transformerText;
 
             // Comments (in .jolt.jsonc transformers) are blanked out, since the Jolt library in use may not skip them.
             transformerText = JsonComments.Blank(transformerText);
@@ -98,6 +104,13 @@ namespace Jolt.LanguageServer.Preview
                 .ToList();
 
             var options = settings.AllowUnsafeMethods ? JoltOptions.Default.WithUnsafeAllowed() : JoltOptions.Default;
+            var recorder = includeEvaluations ? new EvaluationRecorder() : null;
+
+            if (recorder != null)
+            {
+                options.WithEvaluationObserver(recorder);
+            }
+
             var stopwatch = Stopwatch.StartNew();
 
             try
@@ -114,6 +127,23 @@ namespace Jolt.LanguageServer.Preview
             }
 
             result.ElapsedMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+            if (recorder != null)
+            {
+                // What ran before an error is kept too, since it shows how far the run got.
+                var documents = new Dictionary<string, (string Uri, string Text)>(StringComparer.Ordinal)
+                {
+                    [RootTransformerName] = (transformerUri, originalText)
+                };
+
+                foreach (var transformer in called)
+                {
+                    documents.TryAdd(transformer.Name, (transformer.Uri, transformer.Text));
+                }
+
+                (result.Evaluations, var isTruncated) = recorder.GetEvaluations(documents);
+                result.EvaluationsTruncated = isTruncated ? true : (bool?)null;
+            }
 
             return result;
         }

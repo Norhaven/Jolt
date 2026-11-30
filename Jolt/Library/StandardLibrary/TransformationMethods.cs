@@ -27,7 +27,7 @@ namespace Jolt.Library.StandardLibrary
 
             var jsonTransformer = context.JsonContext.JsonTokenReader.Read(transformer.Transformer);
 
-            var transformationToken = EvaluationToken.From(jsonTransformer);
+            var transformationToken = EvaluationToken.From(jsonTransformer).WithOrigin(EvaluationOrigin.RootOf(name));
             var newScope = EvaluationScope.Empty
                 .AddOrUpdateVariable(new RangeVariable("@params", parameters ?? context.JsonContext.JsonTokenReader.Read("{}")), forceApplyToCurrentLayer: true)
                 .CreateClosureOver(source);

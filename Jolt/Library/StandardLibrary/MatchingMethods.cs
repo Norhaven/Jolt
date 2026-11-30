@@ -38,8 +38,12 @@ namespace Jolt.Library.StandardLibrary
 
             try
             {
+                var caseIndex = 0;
+
                 foreach (var caseBlock in token.AsArray())
                 {
+                    var caseOrigin = context.Token.Origin?.Element(caseIndex++);
+
                     // We're introducing a new variables layer dedicated to any variables that show up within
                     // the evaluation of a given case block. We don't want them to bleed over into other cases,
                     // so we're not putting these in the match variable scope.
@@ -67,7 +71,7 @@ namespace Jolt.Library.StandardLibrary
                             default,
                             default,
                             parentRangeVariable: matchVariable,
-                            isWithinMatchBlock: true);
+                            isWithinMatchBlock: true).WithOrigin(caseOrigin?.Property(caseProperty.PropertyName));
 
                         var result = context.Transform(propertyNameToken, context.Scope);
 
@@ -92,7 +96,7 @@ namespace Jolt.Library.StandardLibrary
                                 context.Token.PropertyName,
                                 context.Token.ResolvedPropertyName,
                                 default,
-                                caseProperty.Value);
+                                caseProperty.Value).WithOrigin(caseOrigin?.Property(caseProperty.PropertyName));
 
                             var evaluationContext = new EvaluationContext(
                                 EvaluationMode.PropertyValue,
@@ -102,7 +106,15 @@ namespace Jolt.Library.StandardLibrary
                                 context.Scope,
                                 context.Transform);
 
-                            var caseResult = context.JsonContext.ExpressionEvaluator.Evaluate(evaluationContext);
+                            // The case's value is another JSON string than the one that calls #match.
+
+                            var observations = (context.JsonContext.ExpressionEvaluator as ExpressionEvaluator)?.Observations;
+
+                            using var evaluating = observations?.EvaluatingString(propertyValueToken.Origin, isPropertyName: false);
+
+                            var caseResult = observations is null
+                                ? context.JsonContext.ExpressionEvaluator.Evaluate(evaluationContext)
+                                : observations.ObserveExpression(() => context.JsonContext.ExpressionEvaluator.Evaluate(evaluationContext));
 
                             return caseResult.TransformedToken;
                         }

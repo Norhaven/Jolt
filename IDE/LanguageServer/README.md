@@ -54,6 +54,10 @@ Some issues depend on what the host application provides to a transformer, which
 
 Either list can be left out (or null), meaning that it isn't known, in which case the issues that depend on it are not reported. This is also the behavior for clients that never send the notification. An empty list means that the host provides none.
 
+### Running a transformer
+
+The `jolt/transform` request runs a transformer against a preview input file, as the VS Code extension's preview does, and returns its output, or why it wasn't run. With `"includeEvaluations": true`, the result also has `evaluations`: what each expression, and each part of one (a method call, variable, path, operator and so on), evaluated to and how long it took. Each gives the `uri` and `range` of the expression (a whole expression covers its JSON string without the quotes), its `kind`, how many times it was evaluated (`count`, e.g. once for each item of a loop), its `totalMilliseconds`, `selfMilliseconds` (without its parts) and `maxMilliseconds`, the first few distinct `values` as JSON, and any `errorCode` and `errorMessage`. Those of the transformers that `#transformWith()` calls are placed in their own documents. At most 5,000 are given, with `evaluationsTruncated` set when there were more.
+
 ## Documents
 
 A document is usually a single transformer. A Jolt test document (an object with a `testGroups` array, as used by `Tests/Jolt.Testing`) instead contains a transformer in each test's `transformer` property, and each of those is validated on its own.

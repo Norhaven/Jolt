@@ -99,13 +99,17 @@ namespace Jolt.Parsing.Parsers
 
                 // The variable itself can be indexed or sliced before its properties are dereferenced (e.g. "@x[0].name").
 
+                var variableSpan = expression.Span;
                 var variableIndexers = ParseIndexers(context, rangeExpressionParser);
 
                 if (variableIndexers.Length == 1 && !IsPropertyDereference(_reader.CurrentToken))
                 {
                     // A method can be piped from the indexed or sliced variable (e.g. "@x[0]?->#trim()"), just as from the variable itself.
 
-                    expression = ParsePipedMethodCallsFrom(context, new SlicedVariableExpression((RangeVariableExpression)expression, variableIndexers[0]));
+                    var sliced = new SlicedVariableExpression((RangeVariableExpression)expression, variableIndexers[0]);
+
+                    sliced.Extent = ExtentFrom(variableSpan);
+                    expression = ParsePipedMethodCallsFrom(context, sliced);
 
                     return true;
                 }
@@ -124,6 +128,7 @@ namespace Jolt.Parsing.Parsers
                 }
 
                 expression = new PropertyDereferenceExpression((RangeVariableExpression)expression, dereferenceChain.ToArray(), variableIndexers);
+                expression.Extent = ExtentFrom(variableSpan);
 
                 // A method can be piped from the dereferenced property (e.g. "@x.name->#trim()"), just as from the variable itself.
 
@@ -194,6 +199,14 @@ namespace Jolt.Parsing.Parsers
             return indexers.ToArray();
         }
 
-
+        /// <summary>
+        /// Gets the text from a variable to the last token read after it (e.g. all of "@x.items[0].name").
+        /// </summary>
+        private ExpressionSpan? ExtentFrom(ExpressionSpan? variableSpan)
+        {
+            return variableSpan is ExpressionSpan start && _reader.LastConsumed?.Span is ExpressionSpan last && last.End >= start.Start
+                ? ExpressionSpan.FromBounds(start.Start, last.End)
+                : default;
+        }
     }
 }

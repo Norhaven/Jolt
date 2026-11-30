@@ -56,6 +56,10 @@ namespace Jolt.Library.StandardLibrary
                 context.Scope,
                 context.Transform);
 
+            // The text isn't in the transformer, so its parts can't be shown in it, though the #eval() call itself can.
+
+            using var evaluating = (context.JsonContext.ExpressionEvaluator as ExpressionEvaluator)?.Observations?.EvaluatingString(default, isPropertyName: false);
+
             return context.JsonContext.ExpressionEvaluator.Evaluate(evaluationContext);
         }
 

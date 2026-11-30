@@ -61,7 +61,7 @@ namespace Jolt.Library.StandardLibrary
             var propertyName = context.Token.ResolvedPropertyName ?? context.Token.PropertyName;
             var currentSource = new SourceToken(0, default);
 
-            var evaluationToken = new EvaluationToken(propertyName, default, includedJson.Parent, includedJson, currentSource);
+            var evaluationToken = new EvaluationToken(propertyName, default, includedJson.Parent, includedJson, currentSource).WithOrigin(context.Token.Origin);
 
             return context.Transform(evaluationToken, context.Scope);
         }

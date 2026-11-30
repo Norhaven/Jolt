@@ -1,7 +1,7 @@
 // The preview, which runs a transformer against an input file with the language server and shows its output.
 import { strict as assert } from 'node:assert';
 import * as vscode from 'vscode';
-import { activateExtension, closeAllEditors, waitFor, workspaceFile } from './helpers';
+import { activateExtension, closeAllEditors, hoverText, waitFor, withSetting, workspaceFile } from './helpers';
 
 let transformerCount = 0;
 
@@ -215,5 +215,60 @@ suite('Preview', () => {
 		const text = await waitForPreview(transformer, x => x.includes('Ran in'), 'the preview of the transformer shown beside');
 
 		assert.deepEqual(outputOf(text), { shown: 'beside' });
+	});
+
+	test('shows each expression\'s intermediate values and time in the transformer, until it changes', async () => {
+		const { transformer } = await openWithInput(
+			'{\n    "#foreach(@i in $.items) into \'doubled\'": [ "@i * 2" ],\n    "total": "#sum($.items)"\n}',
+			{ input: { items: [1, 2, 3] } });
+		const wholeRange = new vscode.Range(0, 0, transformer.lineCount, 0);
+		const hintLabels = async () => (await vscode.commands.executeCommand<vscode.InlayHint[]>('vscode.executeInlayHintProvider', transformer.uri, wholeRange))
+			.map(x => typeof x.label === 'string' ? x.label : x.label.map(part => part.value).join(''));
+
+		await vscode.commands.executeCommand('jolt.openPreview', transformer.uri);
+
+		const preview = await waitForPreview(transformer, x => x.includes('Ran in'), 'the first run');
+
+		assert.match(preview, /\/\/ Slowest expressions \(their own time, approximate\):/);
+
+		// The loop's template is evaluated once for each item, and the sum once.
+		const labels = await waitFor(async () => {
+			const found = await hintLabels();
+
+			return found.some(x => x.startsWith('= 6 ')) && found;
+		}, 'the hints of the run');
+
+		assert.ok(labels.some(x => /^×3 = 2, … · /.test(x)), `a hint for the loop's template, in ${JSON.stringify(labels)}`);
+		assert.ok(labels.some(x => /^= 6 · .* ms$/.test(x)), `a hint for the sum, in ${JSON.stringify(labels)}`);
+
+		// Hovering over the path within the sum shows its value, then the whole expression's.
+		const sum = transformer.getText().lastIndexOf('$.items)');
+		const hover = hoverText(await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', transformer.uri, transformer.positionAt(sum + 2)));
+
+		assert.match(hover, /\*\*JSON Path\*\* `\$\.items`/);
+		assert.match(hover, /```json\n\[1,2,3\]\n```/);
+		assert.match(hover, /\*\*Expression\*\* `#sum\(\$\.items\)`/);
+		assert.match(hover, /Time: .* ms in all/);
+
+		// The hints are for the text that ran, so they go as soon as it changes, and come back with the next run.
+		await replaceAll(transformer, '{\n    "total": "#sum($.items) + 1"\n}');
+
+		assert.deepEqual(await hintLabels(), []);
+
+		await waitFor(async () => (await hintLabels()).some(x => x.startsWith('= 7 ')), 'the hints of the run after the change');
+	});
+
+	test('shows no intermediate values when they are turned off', async () => {
+		const { transformer } = await openWithInput('{ "total": "#sum($.items)" }', { input: { items: [1, 2] } });
+
+		await withSetting('jolt.preview.intermediateValues', 'off', async () => {
+			await vscode.commands.executeCommand('jolt.openPreview', transformer.uri);
+
+			const preview = await waitForPreview(transformer, x => x.includes('Ran in'), 'the run');
+			const hints = await vscode.commands.executeCommand<vscode.InlayHint[]>('vscode.executeInlayHintProvider', transformer.uri, new vscode.Range(0, 0, 1, 0));
+
+			assert.deepEqual(hints, []);
+			assert.doesNotMatch(preview, /Slowest expressions/);
+		});
 	});
 });

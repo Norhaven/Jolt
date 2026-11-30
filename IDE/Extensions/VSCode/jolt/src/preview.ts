@@ -26,8 +26,10 @@ import {
 	transformerGlob,
 	validateInputName
 } from './language/preview';
+import { getSlowest, SlowExpression } from './language/evaluations';
 import { enableValidation, isValidationEnabled, LanguageServerController } from './languageServer';
 import { getNewFileSuffixesFor } from './newFiles';
+import { getIntermediateValues, intermediateValuesSetting, PreviewEvaluations } from './previewEvaluations';
 import { TransformerNavigation } from './transformerNavigation';
 import { markWalkthroughProgress } from './walkthroughProgress';
 
@@ -75,6 +77,8 @@ interface PreviewSession {
 	calledUris?: Set<string>;
 	/** Whether the transformer's #transformWith calls name any transformers, whose files may be created or deleted. */
 	callsTransformers?: boolean;
+	/** The expressions that took the most time of their own in the latest run, which the preview lists. */
+	slowest?: SlowExpression[];
 	timer?: ReturnType<typeof setTimeout>;
 	run?: vscode.CancellationTokenSource;
 }
@@ -95,7 +99,9 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 	/** Tells documents apart when one is closed and opened again, which starts its version over. */
 	private readonly documentIds = new WeakMap<vscode.TextDocument, number>();
 	private nextDocumentId = 1;
-	private readonly disposables: vscode.Disposable[] = [this.changed, this.lensesChanged];
+	/** Shows what each expression evaluated to in the latest runs, in the transformers that ran. */
+	private readonly evaluations = new PreviewEvaluations();
+	private readonly disposables: vscode.Disposable[] = [this.changed, this.lensesChanged, this.evaluations];
 
 	readonly onDidChange = this.changed.event;
 	readonly onDidChangeCodeLenses = this.lensesChanged.event;
@@ -152,7 +158,13 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			transformerWatcher.onDidCreate(() => this.scheduleCallers()),
 			transformerWatcher.onDidDelete(() => this.scheduleCallers()),
 			this.server.onDidChangeStatus(() => this.scheduleAll(0)),
-			this.methods.onDidChange(() => this.scheduleAll(0)));
+			this.methods.onDidChange(() => this.scheduleAll(0)),
+			// The intermediate values are only asked for while they're shown, so the previews run again to get them.
+			vscode.workspace.onDidChangeConfiguration(e => {
+				if (e.affectsConfiguration(`jolt.${intermediateValuesSetting}`)) {
+					this.scheduleAll(0);
+				}
+			}));
 	}
 
 	provideTextDocumentContent(uri: vscode.Uri): string {
@@ -523,6 +535,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 		if (session) {
 			this.stopSession(session);
 			this.sessions.delete(uri.toString());
+			this.evaluations.clear(session.previewUri);
 		}
 	}
 
@@ -605,7 +618,8 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			session.calledUris = new Set(called.transformers.map(x => x.uri));
 			session.callsTransformers = called.transformers.length > 0 || called.warnings.length > 0;
 
-			const send = (text?: string) => this.server.transform(transformer, { uri: input.uri, revision, text }, called.transformers, cancellation.token);
+			const includeEvaluations = getIntermediateValues(session.transformerUri) !== 'off';
+			const send = (text?: string) => this.server.transform(transformer, { uri: input.uri, revision, text }, called.transformers, cancellation.token, includeEvaluations);
 
 			// The input file may be large, so its text is only sent when the server doesn't already have this revision.
 			let result = await send(this.sentRevisions.get(inputKey) === revision ? undefined : input.getText());
@@ -640,6 +654,8 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 				this.outputChanged.fire(getOutputUri(session.transformerUri, session.inputUri));
 			}
 
+			this.evaluations.update(session.previewUri, result.evaluations);
+			session.slowest = getSlowestIn(transformer, result);
 			this.render(session, { kind: 'result', result });
 		} catch (error) {
 			if (cancellation.token.isCancellationRequested) {
@@ -649,6 +665,8 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			const message = error instanceof Error ? error.message : String(error);
 			const result: TransformResult = { outcome: 'error', error: { message: `The transformer couldn't be run: ${message}` } };
 
+			this.evaluations.clear(session.previewUri);
+			session.slowest = undefined;
 			this.render(session, { kind: 'result', result });
 		}
 	}
@@ -664,7 +682,8 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			lastOutput: session.lastOutput,
 			// The lenses are shown exactly when there's an input file (see provideCodeLenses).
 			hasLenses: session.inputUri !== undefined,
-			expected: comparison && expectedUri && { comparison, path: vscode.workspace.asRelativePath(expectedUri) }
+			expected: comparison && expectedUri && { comparison, path: vscode.workspace.asRelativePath(expectedUri) },
+			slowest: state.kind === 'result' ? session.slowest : undefined
 		});
 
 		if (content !== session.content) {
@@ -1029,4 +1048,19 @@ function isTestDocument(text: string): boolean {
 	const root: unknown = parse(text);
 
 	return typeof root === 'object' && root !== null && !Array.isArray(root) && Array.isArray((root as Record<string, unknown>).testGroups);
+}
+
+/**
+ * Gets the expressions of the previewed transformer that took the most time of their own in a run, with their text.
+ */
+function getSlowestIn(transformer: vscode.TextDocument, result: TransformResult): SlowExpression[] {
+	const uri = transformer.uri.toString();
+	const own = (result.evaluations ?? []).filter(x => vscode.Uri.parse(x.uri).toString() === uri);
+
+	return getSlowest(own).map(x => ({
+		text: transformer.getText(new vscode.Range(x.range.start.line, x.range.start.character, x.range.end.line, x.range.end.character)),
+		line: x.range.start.line + 1,
+		selfMilliseconds: x.selfMilliseconds,
+		count: x.count
+	}));
 }

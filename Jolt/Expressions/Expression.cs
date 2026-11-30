@@ -12,6 +12,12 @@ namespace Jolt.Expressions
         /// this is the method name (e.g. "#valueOf"), and for a variable, it's the variable (e.g. "@x").
         /// </summary>
         public ExpressionSpan? Span { get; internal set; }
+
+        /// <summary>
+        /// Gets all of the expression text that this expression was read from, when known (e.g. "#valueOf($.a)" for a
+        /// method call, or "@a + @b" for an operator), which evaluation observers are given.
+        /// </summary>
+        internal ExpressionSpan? Extent { get; set; }
     }
 
     internal static class ExpressionSpanExtensions

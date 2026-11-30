@@ -48,7 +48,7 @@ namespace Jolt
                 throw new InvalidOperationException("The transformer could not be read as valid JSON, please verify that your transformer is valid");
             }
 
-            var transformation = EvaluationToken.From(transformer);
+            var transformation = EvaluationToken.From(transformer).WithOrigin(EvaluationOrigin.RootOf(EvaluationOrigin.RootTransformerName));
 
             return TransformToken(transformation, EvaluationScope.Empty.CreateClosureOver(source))?.ToString();
         }
@@ -156,7 +156,7 @@ namespace Jolt
                                 true,
                                 result.RangeVariable,
                                 parentArrayIndex: current.ParentArrayIndex
-                            );
+                            ).WithOrigin(current.Origin);
 
                             // Evaluations further along in the document may depend on the results of evaluating
                             // this property's value, especially in the case of setting a range variable, so push
@@ -171,13 +171,15 @@ namespace Jolt
                     }
                     else if (current.CurrentTransformerToken is IJsonObject obj)
                     {
-                        var properties = obj.Select(property => new EvaluationToken(property.PropertyName, default, current.CurrentTransformerToken, property.Value, token.CurrentSource, parentRangeVariable: current.ParentRangeVariable));
+                        var properties = obj.Select(property => new EvaluationToken(property.PropertyName, default, current.CurrentTransformerToken, property.Value, token.CurrentSource, parentRangeVariable: current.ParentRangeVariable)
+                            .WithOrigin(current.Origin?.Property(property.PropertyName)));
 
                         EnqueueChildren(pendingNodes, current, properties);
                     }
                     else if (current.CurrentTransformerToken is IJsonArray array)
                     {
-                        var elements = array.Select((element, index) => new EvaluationToken(current.PropertyName, default, current.CurrentTransformerToken, element, token.CurrentSource, parentRangeVariable: current.ParentRangeVariable, parentArrayIndex: index));
+                        var elements = array.Select((element, index) => new EvaluationToken(current.PropertyName, default, current.CurrentTransformerToken, element, token.CurrentSource, parentRangeVariable: current.ParentRangeVariable, parentArrayIndex: index)
+                            .WithOrigin(current.Origin?.Element(index)));
 
                         EnqueueChildren(pendingNodes, current, elements);
                     }
@@ -305,7 +307,17 @@ namespace Jolt
                 scope,
                 TransformToken);
 
-            return _context.ExpressionEvaluator.Evaluate(evaluationContext);
+            var observations = (_context.ExpressionEvaluator as ExpressionEvaluator)?.Observations;
+
+            if (observations is null)
+            {
+                return _context.ExpressionEvaluator.Evaluate(evaluationContext);
+            }
+
+            using (observations.EvaluatingString(token.Origin, evaluationMode == EvaluationMode.PropertyName))
+            {
+                return observations.ObserveExpression(() => _context.ExpressionEvaluator.Evaluate(evaluationContext));
+            }
         }
 
         private void ApplyChangesToParent(IJsonToken parent, EvaluationResult result, IEvaluationScope scope, bool isWithinStatementBlock, bool isWithinMatchBlock, int? parentArrayIndex)

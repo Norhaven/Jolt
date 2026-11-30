@@ -264,7 +264,7 @@ namespace Jolt.LanguageServer
                 .Where(x => !string.IsNullOrEmpty(x.Name))
                 .Select(x => new CalledTransformer(x.Name, x.Uri, x.Text, ToDocumentContext(x.Methods, x.Transformers)))
                 .ToList();
-            var run = Task.Run(() => TransformRunner.Run(parameters.Transformer.Text, input, context, settings, called));
+            var run = Task.Run(() => TransformRunner.Run(parameters.Transformer.Text, input, context, settings, called, parameters.IncludeEvaluations, parameters.Transformer.Uri));
             var completed = await Task.WhenAny(run, Task.Delay(_transformTimeout, cancellation)).ConfigureAwait(false);
 
             cancellation.ThrowIfCancellationRequested();

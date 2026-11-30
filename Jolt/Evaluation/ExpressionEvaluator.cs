@@ -23,7 +23,17 @@ namespace Jolt.Evaluation
         public ExpressionEvaluator(JoltOptions options)
         {
             _options = options;
+
+            if (options.EvaluationObserver != null)
+            {
+                Observations = new EvaluationObservations(options.EvaluationObserver);
+            }
         }
+
+        /// <summary>
+        /// Gets what passes the expressions evaluated to the options' evaluation observer, or null when there isn't one.
+        /// </summary>
+        internal EvaluationObservations? Observations { get; }
 
         public EvaluationResult Evaluate(EvaluationContext context)
         {
@@ -66,6 +76,89 @@ namespace Jolt.Evaluation
         }
 
         private object? EvaluateExpression(Expression expression, EvaluationContext context, bool isRootExpression = false)
+        {
+            var observations = Observations;
+
+            // A variable that's a whole property name declares it (e.g. "@x"), so it has no value to observe yet.
+
+            // Expressions made while evaluating (e.g. to index a variable) aren't in the text, so they have no location to observe.
+
+            var isDeclaration = isRootExpression && context.Mode == EvaluationMode.PropertyName && expression is RangeVariableExpression;
+            var isInText = expression.Extent != null || expression.Span != null;
+
+            if (observations is null || !observations.IsObserving || isDeclaration || !isInText || !(EvaluationObservations.GetKindOf(expression) is EvaluationObservationKind kind))
+            {
+                return DispatchExpression(expression, context, isRootExpression);
+            }
+
+            return Observe(observations, kind, expression, context, () => DispatchExpression(expression, context, isRootExpression));
+        }
+
+        /// <summary>
+        /// Runs a method call whose result is piped into another, observing it as a part of the chain.
+        /// </summary>
+        private object? ExecutePipedMethodCall(MethodCallExpression call, EvaluationContext context)
+        {
+            var observations = Observations;
+
+            if (observations is null || !observations.IsObserving)
+            {
+                return ExecuteMethodCall(call, context, isRootExpression: false);
+            }
+
+            return Observe(observations, EvaluationObservationKind.MethodCall, call, context, () => ExecuteMethodCall(call, context, isRootExpression: false));
+        }
+
+        private static object? Observe(EvaluationObservations observations, EvaluationObservationKind kind, Expression expression, EvaluationContext context, Func<object?> evaluate)
+        {
+            var startedAt = observations.Begin();
+            object? result = default;
+            Exception? error = default;
+
+            try
+            {
+                result = evaluate();
+
+                return result;
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+                throw;
+            }
+            finally
+            {
+                observations.End(startedAt, kind, expression.Extent ?? expression.Span, error is null ? ToObservedValue(result, context) : default, error);
+            }
+        }
+
+        /// <summary>
+        /// Gets the value that an evaluation observer is given for an expression's result, which is the value it stands
+        /// for (e.g. the token at a path, or a variable's value) rather than how the evaluator carries it.
+        /// </summary>
+        private static object? ToObservedValue(object? result, EvaluationContext context)
+        {
+            try
+            {
+                return result switch
+                {
+                    QueryPathReference path => context.SelectTokenAt(path),
+                    EvaluationResult evaluation => evaluation.TransformedToken,
+                    RangeVariable variable => variable.Value,
+                    DereferencedPath path => path.MissingPaths.Length > 0 ? default : path.ObtainableToken,
+                    SkippedChain _ => default,
+                    _ => result
+                };
+            }
+            catch (Exception)
+            {
+                // Showing the value mustn't change whether the transformation succeeds.
+
+                return default;
+            }
+        }
+
+        private object? DispatchExpression(Expression expression, EvaluationContext context, bool isRootExpression)
         {
             return expression switch
             {
@@ -750,7 +843,7 @@ namespace Jolt.Evaluation
                     : currentFormalParameter.Type == typeof(DereferencedPath) && parameter is PropertyDereferenceExpression statementPath
                         ? UnwrapDereferenceChain(statementPath, argumentContext, isStatementPath: true)
                         : isPipedValue && parameter is MethodCallExpression pipedCall
-                            ? ExecuteMethodCall(pipedCall, argumentContext, isRootExpression: false)
+                            ? ExecutePipedMethodCall(pipedCall, argumentContext)
                             : EvaluateExpression(parameter, argumentContext);
 
                 value = value.UnwrapWith(context.JsonContext.JsonTokenReader);

@@ -32,7 +32,7 @@ namespace Jolt.Expressions
 
         public MethodCallExpression WithParameters(IEnumerable<Expression> parameters)
         {
-            return new MethodCallExpression(Signature, parameters.ToArray(), GeneratedName, GeneratedVariable, Pipe) { Span = Span };
+            return new MethodCallExpression(Signature, parameters.ToArray(), GeneratedName, GeneratedVariable, Pipe) { Span = Span, Extent = Extent };
         }
     }
 }

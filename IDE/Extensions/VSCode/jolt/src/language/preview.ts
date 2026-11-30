@@ -1,4 +1,5 @@
 import { parse, ParseError } from 'jsonc-parser';
+import { describeSlowest, EvaluationSummary, SlowExpression } from './evaluations';
 
 /**
  * The file name ending of transformers, whose name before it (the prefix) names the folder of their preview inputs.
@@ -117,6 +118,10 @@ export interface TransformResult {
 	transformerErrorCount?: number;
 	warnings?: string[];
 	elapsedMilliseconds?: number;
+	/** What each expression evaluated to and how long it took, when they were asked for. */
+	evaluations?: EvaluationSummary[];
+	/** Whether some expressions were left out of the evaluations, since there were too many. */
+	evaluationsTruncated?: boolean;
 }
 
 /**
@@ -373,6 +378,8 @@ export interface PreviewContent {
 	hasLenses?: boolean;
 	/** How the output of a successful run compares with the expected output file, and that file's path. */
 	expected?: { comparison: ExpectedComparison; path: string };
+	/** The expressions that took the most time of their own in the latest run, slowest first. */
+	slowest?: SlowExpression[];
 }
 
 /**
@@ -418,6 +425,8 @@ export function renderPreview(content: PreviewContent, eol = '\n'): string {
 			if (state.result.outcome === 'success' && content.expected) {
 				comments.push(describeExpected(content.expected.comparison, content.expected.path));
 			}
+
+			comments.push(...describeSlowest(content.slowest ?? []));
 			break;
 	}
 

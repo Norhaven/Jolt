@@ -199,6 +199,14 @@ When a transformer calls others with `#transformWith()`, the preview runs them t
 
 The called transformers are given the data that the transformer passes to them, so they use the previewed transformer's input file, including its `mocks`. Add a mock there for each custom method that a called transformer uses; new input files include these as well. Each name is run from a single file, since Jolt calls a transformer by its name alone. The preview tells you when a name has no file, when it could be any of several files (and which one it runs), and when a called transformer has errors.
 
+#### Intermediate Values and Timings
+
+While a transformer's preview is open, each of its expressions shows what it evaluated to in the latest run, and how long it took, after it in the editor (e.g. `= 42 · 0.3 ms`). An expression evaluated more than once, such as in a `#foreach` loop's template or a lambda, shows how many times (e.g. `×12 = 10, … · 3.1 ms`), and one that failed shows its error code (e.g. `⚠ JLT587`).
+
+Hover over an expression to see more: its values (the first few distinct ones, when it ran more than once), how long it took in all and of its own (leaving out its parts), the longest single run, and any error. Hovering over part of an expression, such as a method call, variable, path or operator within it, shows that part as well. The preview's header lists the expressions that took the most time of their own, with their lines.
+
+The values and times are for the text that ran, so they go as soon as you edit the transformer, and come back when the preview runs it again. Those of transformers that `#transformWith()` calls are shown in them as well. The `jolt.preview.intermediateValues` setting chooses which are shown: `expressions` (the default) for each whole expression, `all` for each part of one as well, or `off` for none. Times are approximate, and include the time taken to record them, so they're best for comparing expressions with each other.
+
 #### Expected Outputs
 
 Once the output for an input file looks right, click **Save as Expected** above the preview to keep it beside the input file, e.g. `.jolt/orders/multi-item-order.expected.json` for `multi-item-order.input.json`. From then on, the preview compares each run's output with it and says whether it **Matches Expected** or **Differs from Expected**. Click the latter to see the differences side by side, or **Update Expected** when the new output is the right one. Outputs are compared as JSON, so formatting and the order of properties don't matter, and numbers match by value. The expected file is an ordinary JSON file, so you can also write or edit it yourself, and the preview compares again as you do.

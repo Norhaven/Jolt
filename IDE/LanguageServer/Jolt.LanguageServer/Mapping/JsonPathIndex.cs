@@ -46,6 +46,22 @@ namespace Jolt.LanguageServer.Mapping
 
         public JsonPathEntry? Find(string? path) => path != null && _entries.TryGetValue(path, out var entry) ? entry : null;
 
+        /// <summary>
+        /// Gets the path that the index finds a value by from its property names (strings) and array indexes (integers),
+        /// as Jolt's evaluation observers give them (e.g. "$.items[0].name").
+        /// </summary>
+        public static string GetPath(IEnumerable<object> segments)
+        {
+            var path = new System.Text.StringBuilder("$");
+
+            foreach (var segment in segments)
+            {
+                path.Append(segment is int index ? $"[{index}]" : GetPropertySegment(segment.ToString() ?? string.Empty));
+            }
+
+            return path.ToString();
+        }
+
         private void Add(string path, JsonSyntaxNode node)
         {
             switch (node)

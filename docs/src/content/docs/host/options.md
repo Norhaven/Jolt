@@ -26,6 +26,7 @@ var transformer = JoltJsonTransformer.DefaultWith<TransformerMethods>(transforme
 | [`WithLogging(ILoggerFactory)`](#logging) | No logging | Jolt logs its progress and its errors with your logger factory. |
 | [`WithUnsafeAllowed()`](#unsafe-methods) | Not allowed | Unsafe methods, such as [`#eval`](../../reference/library/eval/), can be used. |
 | [`WithExecutionTracing()`](#execution-tracing) | Off | Every method call is timed, for [execution tracing](../execution-tracing/). |
+| [`WithEvaluationObserver(IEvaluationObserver)`](#evaluation-observers) | None | Each expression, and each part of one, is given to your observer with its value and time. |
 
 The options can be read back from the `ErrorMode`, `LoggerFactory`, `IsLoggingEnabled`, `AllowUnsafeEvaluations` and `IsExecutionTracingEnabled` properties.
 
@@ -104,3 +105,36 @@ Only allow unsafe methods when both the transformers and the documents they read
 ## Execution tracing
 
 `WithExecutionTracing()` times every method call and records checkpoints within it. After a run, the traces are in the `ExecutionTraces` property of the `IMessageProvider` exposed by the `JoltContext`. See [execution tracing](../execution-tracing/) for how to read them.
+
+## Evaluation observers
+
+`WithEvaluationObserver(IEvaluationObserver)` gives your observer each expression that a transformer evaluates, and each part of one: a method call (including each step of a pipe), variable, JSON Path, property dereference, index, operator, `!`, or array or object literal. It's meant for tools that show a transformer's intermediate values, such as the [VS Code extension's](../../getting-started/vscode-extension/) preview, and it makes transformations slower.
+
+```csharp
+public sealed class PrintingObserver : IEvaluationObserver
+{
+    public void OnEvaluated(EvaluationObservation observation)
+    {
+        var path = "$" + string.Concat(observation.PathSegments.Select(x => x is int i ? $"[{i}]" : $".{x}"));
+
+        Console.WriteLine($"{path} {observation.Kind} {observation.Span}: {observation.Value ?? observation.ErrorCode} in {observation.SelfElapsed.TotalMilliseconds} ms");
+    }
+}
+
+var transformer = JoltJsonTransformer.DefaultWith<object>(transformerJson, null, JoltOptions.Default.WithEvaluationObserver(new PrintingObserver()));
+```
+
+Each `EvaluationObservation` has:
+
+| Property | What it is |
+| -------- | ---------- |
+| `TransformerName` | `Root` for the transformer being run, or the name that a `#transformWith()` call used. |
+| `PathSegments` | Where the JSON string holding the expression is in the transformer, as property names (strings) and array indexes (integers). This is where it's written, even in a loop's template, which is copied for each item, or a property whose name was evaluated. |
+| `IsPropertyName` | Whether the expression is the property's name rather than its value. |
+| `Kind` | `Expression` for the whole JSON string, or the kind of part, such as `MethodCall` or `Operator`. |
+| `Span` | Where the part is within the JSON string's text, or null for the whole string. |
+| `Value` | What it evaluated to, as an `IJsonToken` or a plain value. For a path, it's the value at the path, from the root. |
+| `Elapsed`, `SelfElapsed` | How long it took, with and without the parts of it that were observed separately. |
+| `Error`, `ErrorCode` | The exception that it failed with, and its Jolt code (e.g. `JLT587`), or null. |
+
+The observer is called on the thread that runs the transformation, as each part finishes, so a method call's arguments come before the call. An expression that's evaluated more than once, such as in a loop's template or a lambda, is observed each time. The parts of text that `#eval()` evaluates aren't observed, since that text isn't in the transformer, though the `#eval()` call is.

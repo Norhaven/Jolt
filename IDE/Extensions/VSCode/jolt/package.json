@@ -287,6 +287,21 @@
           "default": true,
           "markdownDescription": "Point out the JSON Paths of a transformer that none of its preview input files have a value at, as information in the Problems panel. Paths that can rightly select nothing, such as those with a wildcard or filter, or in an expression with `#exists`, `#isMissing`, `??` or `?->`, aren't checked."
         },
+        "jolt.preview.intermediateValues": {
+          "type": "string",
+          "enum": [
+            "expressions",
+            "all",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Show the value and time of each expression, with its parts in the hover.",
+            "Show the value and time of each expression and each part of one, such as a method call, variable or operator.",
+            "Don't show intermediate values or times."
+          ],
+          "default": "expressions",
+          "markdownDescription": "While a transformer's preview is open, show what each of its expressions evaluated to in the latest run, and how long it took, as inlay hints after them. Hovering over an expression shows its values (the first few, for one evaluated more than once, as in a loop) and times, for the part of the expression being hovered over as well. The preview lists the expressions that took the most time of their own. Times are approximate, and include the time taken to record them. See also `#editor.inlayHints.enabled#`."
+        },
         "jolt.files.createAsJsonc": {
           "type": "boolean",
           "default": false,

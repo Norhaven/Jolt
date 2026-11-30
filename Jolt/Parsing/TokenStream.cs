@@ -14,6 +14,11 @@ namespace Jolt.Parsing
         private int _consumedCount;
 
         public T CurrentToken => IsCompleted ? default : _enumerator.Current;
+
+        /// <summary>
+        /// Gets the item consumed most recently, or the default before any are.
+        /// </summary>
+        internal T LastConsumed { get; private set; }
         public int Position => _position;
         public bool IsCompleted => _isCompleted;
 
@@ -180,6 +185,7 @@ namespace Jolt.Parsing
 
         private bool Advance()
         {
+            LastConsumed = _enumerator.Current;
             _consumedCount++;
             return _enumerator.MoveNext();
         }

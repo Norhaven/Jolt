@@ -180,9 +180,12 @@ namespace Jolt.Library.StandardLibrary
 
             try
             {
+                var index = 0;
+
                 foreach (var statement in statements)
                 {
-                    var currentEvaluationToken = new EvaluationToken(context.Token.PropertyName, context.Token.ResolvedPropertyName, token, statement, default, true, statementVariableName: loopVariable.Name);
+                    var currentEvaluationToken = new EvaluationToken(context.Token.PropertyName, context.Token.ResolvedPropertyName, token, statement, default, true, statementVariableName: loopVariable.Name)
+                        .WithOrigin(context.Token.Origin?.Element(index++));
 
                     context.Transform(currentEvaluationToken, context.Scope);
                 }

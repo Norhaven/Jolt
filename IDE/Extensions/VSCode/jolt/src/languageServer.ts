@@ -116,9 +116,10 @@ export class LanguageServerController implements vscode.Disposable {
 
 	/**
 	 * Runs a transformer against a preview input file, along with the transformers that its #transformWith calls name,
-	 * or returns undefined when the server isn't running.
+	 * or returns undefined when the server isn't running. With includeEvaluations, the result has what each expression
+	 * evaluated to and how long it took.
 	 */
-	async transform(transformer: vscode.TextDocument, input: TransformInput, called: readonly CalledTransformer[], token?: vscode.CancellationToken): Promise<TransformResult | undefined> {
+	async transform(transformer: vscode.TextDocument, input: TransformInput, called: readonly CalledTransformer[], token?: vscode.CancellationToken, includeEvaluations = false): Promise<TransformResult | undefined> {
 		const client = this.client;
 
 		if (!client || this.currentStatus.state !== 'running') {
@@ -134,7 +135,8 @@ export class LanguageServerController implements vscode.Disposable {
 				text: x.text,
 				methods: x.methods?.map(name => ({ name })),
 				transformers: x.transformers
-			}))
+			})),
+			includeEvaluations
 		}, token);
 	}
 

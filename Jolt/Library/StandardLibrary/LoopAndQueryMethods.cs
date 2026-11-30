@@ -39,6 +39,10 @@ namespace Jolt.Library.StandardLibrary
                 throw context.CreateExecutionErrorFor<LoopAndQueryMethods>(ExceptionCode.UnableToPerformLoopLibraryCallOnNonLoopableSourceToken, closestViableSourceToken?.Type);
             }
 
+            // The template is the loop's only array element, or else the loop's object itself.
+
+            var templateOrigin = token.Type == JsonTokenType.Array ? context.Token.Origin?.Element(0) : context.Token.Origin;
+
             var contentTemplate = token.Type switch
             {
                 JsonTokenType.Array => token.AsArray().RemoveAt(0),
@@ -59,7 +63,7 @@ namespace Jolt.Library.StandardLibrary
                     var propertyName = context.Token.ResolvedPropertyName ?? context.Token.PropertyName;
                     var currentSource = new SourceToken(index, property);
 
-                    var evaluationToken = new EvaluationToken(propertyName, default, token, templateCopy, currentSource, true);
+                    var evaluationToken = new EvaluationToken(propertyName, default, token, templateCopy, currentSource, true).WithOrigin(templateOrigin);
 
                     return (evaluationToken, property?.Value ?? currentToken);
                 }

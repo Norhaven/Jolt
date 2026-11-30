@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Jolt.Evaluation;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -41,6 +42,11 @@ namespace Jolt
         /// that could potentially cause unwanted side effects or security vulnerabilities.
         /// </summary>
         public bool AllowUnsafeEvaluations { get; private set; }
+
+        /// <summary>
+        /// Gets the observer that Jolt gives each expression it evaluates to, with its result and how long it took, if any.
+        /// </summary>
+        public IEvaluationObserver? EvaluationObserver { get; private set; }
 
         private JoltOptions() 
         { 
@@ -91,6 +97,20 @@ namespace Jolt
         public JoltOptions WithExecutionTracing()
         {
             IsExecutionTracingEnabled = true;
+
+            return this;
+        }
+
+        /// <summary>
+        /// Specifies an observer that Jolt gives each expression it evaluates to, and each part of one (e.g. a method
+        /// call, variable, or operator), with where it is in the transformer, what it evaluated to, and how long it took.
+        /// This is meant for tools that show a transformer's intermediate values, and makes transformations slower.
+        /// </summary>
+        /// <param name="observer">The observer that receives each evaluation.</param>
+        /// <returns>An instance of <see cref="JoltOptions"/> with the evaluation observer applied.</returns>
+        public JoltOptions WithEvaluationObserver(IEvaluationObserver observer)
+        {
+            EvaluationObserver = observer ?? throw new ArgumentNullException(nameof(observer));
 
             return this;
         }
