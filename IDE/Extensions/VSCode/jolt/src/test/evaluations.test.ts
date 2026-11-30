@@ -54,6 +54,17 @@ test('a hint shows the error code of an expression that failed', () => {
 	assert.equal(formatHintLabel(evaluation(0, 5, { count: 3, values: ['1'], errorCount: 1, errorCode: 'JLT587' })), '×3 = 1 ⚠ JLT587 · 0.50 ms');
 });
 
+test('a hint shows the code of the innermost Jolt error within a method call\'s error', () => {
+	const failed = (innerErrors: { code?: string; message: string }[], values: string[] = []) =>
+		formatHintLabel(evaluation(0, 5, { values, errorCount: 1, errorCode: 'JLT541', innerErrors }));
+
+	assert.equal(failed([{ code: 'JLT541', message: 'Call to method \'toInteger\'' }, { code: 'JLT521', message: 'Unable to loop' }]), '⚠ JLT521 · 0.50 ms');
+	// An error from .NET has no code, so the innermost one that has a code is shown.
+	assert.equal(failed([{ code: 'JLT541', message: 'Call to method \'toInteger\'' }, { message: 'Not a number' }]), '⚠ JLT541 · 0.50 ms');
+	assert.equal(failed([{ message: 'Not a number' }]), '⚠ JLT541 · 0.50 ms');
+	assert.equal(failed([{ code: 'JLT587', message: 'Unable to divide by zero' }], ['1']), '= 1 ⚠ JLT587 · 0.50 ms');
+});
+
 test('hints are for whole expressions, unless the parts are asked for too', () => {
 	const evaluations = [evaluation(0, 20), evaluation(0, 10, { kind: 'methodCall' }), evaluation(2, 5, { kind: 'path' })];
 

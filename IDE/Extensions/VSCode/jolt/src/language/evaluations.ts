@@ -78,21 +78,33 @@ function shorten(text: string, length: number): string {
 
 /**
  * Gets an evaluation's inlay hint, e.g. "= 42 · 0.3 ms", "×12 = 10, … · 3.1 ms" for one evaluated once for each of
- * 12 items, or "⚠ JLT587 · 0.1 ms" for one that failed.
+ * 12 items, or "⚠ JLT587 · 0.1 ms" for one that failed, with the code of the innermost Jolt error within its error.
  */
 export function formatHintLabel(evaluation: EvaluationSummary): string {
 	const count = evaluation.count > 1 ? `×${evaluation.count} ` : '';
 	const time = formatMilliseconds(evaluation.totalMilliseconds);
+	const code = getInnermostCode(evaluation) ?? 'error';
 
 	if (evaluation.errorCount && evaluation.values.length === 0) {
-		return `${count}⚠ ${evaluation.errorCode ?? 'error'} · ${time}`;
+		return `${count}⚠ ${code} · ${time}`;
 	}
 
 	const first = shorten(evaluation.values[0] ?? 'null', maxHintValueLength);
 	const more = evaluation.values.length > 1 ? ', …' : '';
-	const errors = evaluation.errorCount ? ` ⚠ ${evaluation.errorCode ?? 'error'}` : '';
+	const errors = evaluation.errorCount ? ` ⚠ ${code}` : '';
 
 	return `${count}= ${first}${more}${errors} · ${time}`;
+}
+
+/**
+ * Gets the code of the innermost Jolt error in an evaluation's error, which says what actually went wrong (e.g. JLT521
+ * rather than the JLT541 that only says which method failed). An error from .NET within it has no code, so the
+ * innermost one that has a code is used.
+ */
+export function getInnermostCode(evaluation: EvaluationSummary): string | undefined {
+	const inner = [...(evaluation.innerErrors ?? [])].reverse().find(x => x.code);
+
+	return inner?.code ?? evaluation.errorCode;
 }
 
 function comparePositions(a: EvaluationPosition, b: EvaluationPosition): number {
