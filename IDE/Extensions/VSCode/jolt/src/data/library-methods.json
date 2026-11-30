@@ -1737,6 +1737,26 @@
       ]
     },
     {
+      "name": "toEpoch",
+      "description": "Returns the Unix epoch time (whole seconds since 1970-01-01T00:00:00Z) of the provided date and time string, which is taken to be in UTC when it has no offset",
+      "example": "#toEpoch($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "toInteger",
       "description": "Returns a value converted to a whole number",
       "example": "#toInteger($.some.path)",

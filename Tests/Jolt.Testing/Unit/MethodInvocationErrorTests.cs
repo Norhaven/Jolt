@@ -88,6 +88,17 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithTextThatIsNotADateForToEpoch_ShouldBeAnError(TestType testType)
+        {
+            var error = TransformWithError(testType, "{ \"result\": \"#toEpoch('not a date')\" }");
+
+            error.Message.Should().Be("Call to method 'toEpoch' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+            Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+            Assert.Contains("Unable to convert 'not a date' to a Unix epoch time", error.InnerException.Message);
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void Transform_WithLibraryMethodRaisingJoltError_ShouldNameItByItsAlias(TestType testType)
         {
             var error = TransformWithError(testType, "{ \"#foreach(@x in $.items) into 'doubled'\": \"@x * 2\" }");

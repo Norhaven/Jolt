@@ -1195,6 +1195,21 @@ methods:
         output: { "end": "2024-01-15T10:31:30.0000000" }
     related: [addMinutes, addHours]
 
+  - name: toEpoch
+    category: dates
+    summary: Returns a date and time as a Unix epoch time, the whole seconds since 1970-01-01T00:00:00Z.
+    signature: "#toEpoch(value)"
+    parameters:
+      - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC." }
+    returns: { type: integer }
+    validIn: [property-value]
+    examples:
+      - title: With and without an offset
+        source: { "created": "2024-01-15T10:30:00Z", "updated": "2024-01-15T12:30:00+02:00", "local": "2024-01-15T10:30:00" }
+        transformer: { "created": "#toEpoch($.created)", "updated": "#toEpoch($.updated)", "local": "#toEpoch($.local)" }
+        output: { "created": 1705314600, "updated": 1705314600, "local": 1705314600 }
+    related: [parseDateTime, addSeconds]
+
   # ── Types and conversion ─────────────────────────────────────────────
 
   - name: isInteger

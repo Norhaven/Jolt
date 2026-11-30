@@ -595,6 +595,39 @@ namespace Jolt.Library.StandardLibrary
             return AddToDateTime(value, seconds, "seconds", (dateTime, amount) => dateTime.AddSeconds(amount), context);
         }
 
+        [JoltLibraryMethod("toEpoch")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? ToEpoch(object? value, EvaluationContext context)
+        {
+            var resolved = context.ResolveValueOf<string>(value);
+
+            if (resolved is null)
+            {
+                return context.CreateNullToken();
+            }
+
+            var text = resolved switch
+            {
+                string literal => literal,
+                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => jsonValue.ToTypeOf<string>(),
+                _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to convert unsupported object type '{value?.GetType()}' to a Unix epoch time")
+            };
+
+            try
+            {
+                // The epoch is in UTC, so a date and time without an offset (e.g. "2024-01-15T10:30:00") is taken to be in
+                // UTC rather than in the machine's time zone, which would give a different result on each machine.
+
+                var dateTime = DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+
+                return context.CreateTokenFrom(dateTime.ToUnixTimeSeconds());
+            }
+            catch (FormatException ex)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to convert '{text}' to a Unix epoch time: {ex.Message}");
+            }
+        }
+
         /// <summary>
         /// Adds an amount of a unit (e.g. days) to a date and time given as a string, which may be negative to subtract
         /// it, and gives the result as an ISO 8601 string. A null date and time gives null.

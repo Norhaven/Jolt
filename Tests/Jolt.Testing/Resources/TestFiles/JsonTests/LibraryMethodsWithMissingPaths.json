@@ -220,6 +220,14 @@
           },
           "exceptionCode": "externalMethodException",
           "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "ToEpoch throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#toEpoch($.nonExistentValue)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
         }
       ]
     },

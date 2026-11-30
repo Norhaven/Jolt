@@ -6789,6 +6789,44 @@
           }
         },
         {
+          "name": "ToEpoch gives the Unix epoch time in seconds, taking a date and time without an offset to be in UTC",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "withoutOffset": "#toEpoch(@x)",
+            "utc": "#toEpoch('2024-01-15T10:30:00Z')",
+            "withOffset": "#toEpoch('2024-01-15T12:30:00+02:00')",
+            "dateOnly": "#toEpoch('2024-01-15')",
+            "epoch": "#toEpoch('1970-01-01T00:00:00Z')",
+            "beforeEpoch": "#toEpoch('1969-12-31T23:59:59Z')"
+          },
+          "result": {
+            "withoutOffset": 1705314600,
+            "utc": 1705314600,
+            "withOffset": 1705314600,
+            "dateOnly": 1705276800,
+            "epoch": 0,
+            "beforeEpoch": -1
+          }
+        },
+        {
+          "name": "ToEpoch leaves out fractions of a second",
+          "transformer": {
+            "resultValue": "#toEpoch('2024-01-15T10:30:00.999Z')"
+          },
+          "result": {
+            "resultValue": 1705314600
+          }
+        },
+        {
+          "name": "ToEpoch works at the end of a pipe of date methods",
+          "transformer": {
+            "resultValue": "#valueOf($.isoDateString)->#addDays(1)->#toEpoch()"
+          },
+          "result": {
+            "resultValue": 1705401000
+          }
+        },
+        {
           "name": "Date arithmetic chain: parseDateTime then format",
           "transformer": {
             "@parsed": "#parseDateTime($.customFormattedDate, 'MM/dd/yyyy')",
@@ -8048,7 +8086,8 @@
             "addMinutes": "#addMinutes(@v.date, @v.count)",
             "addSeconds": "#addSeconds(@v.date, @v.count)",
             "addMonths": "#addMonths(@v.date, @v.count)",
-            "addYears": "#addYears(@v.date, @v.count)"
+            "addYears": "#addYears(@v.date, @v.count)",
+            "toEpoch": "#toEpoch(@v.date)"
           },
           "result": {
             "parseDateTime": "2024-01-15T10:30:00.0000000",
@@ -8058,7 +8097,8 @@
             "addMinutes": "2024-01-15T10:32:00.0000000",
             "addSeconds": "2024-01-15T10:30:02.0000000",
             "addMonths": "2024-03-15T10:30:00.0000000",
-            "addYears": "2026-01-15T10:30:00.0000000"
+            "addYears": "2026-01-15T10:30:00.0000000",
+            "toEpoch": 1705314600
           }
         },
         {
