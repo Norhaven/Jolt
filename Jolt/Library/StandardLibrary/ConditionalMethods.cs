@@ -61,7 +61,10 @@ namespace Jolt.Library.StandardLibrary
             var propertyName = context.Token.ResolvedPropertyName ?? context.Token.PropertyName;
             var currentSource = new SourceToken(0, default);
 
-            var evaluationToken = new EvaluationToken(propertyName, default, includedJson.Parent, includedJson, currentSource).WithOrigin(context.Token.Origin);
+            // The property name has already been evaluated (it's this call), so only the value is left to evaluate. Without
+            // saying so, a name with no 'into' would still be this call's text, which would be evaluated again, endlessly.
+
+            var evaluationToken = new EvaluationToken(propertyName, default, includedJson.Parent, includedJson, currentSource, isPendingValueEvaluation: true).WithOrigin(context.Token.Origin);
 
             return context.Transform(evaluationToken, context.Scope);
         }
