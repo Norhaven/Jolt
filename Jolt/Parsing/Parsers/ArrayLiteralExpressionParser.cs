@@ -41,7 +41,7 @@ namespace Jolt.Parsing.Parsers
                     throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.UnableToParseArrayLiteralElementAtPosition, _reader.Position);
                 }
 
-                elements.Add(element);
+                elements.Add(ToSegmentIfPresent(context, element!));
 
                 if (_reader.CurrentToken?.Category == ExpressionTokenCategory.ParameterSeparator)
                 {
@@ -63,6 +63,38 @@ namespace Jolt.Parsing.Parsers
             expression = ParsePipedMethodCallsFrom(context, new ArrayLiteralExpression(elements));
 
             return true;
+        }
+
+        /// <summary>
+        /// Reads an array pattern's segment when an element is followed by "in" and a range (e.g. "2 in ..^3" or "_ in .."),
+        /// for an array that's a pattern in #is. A variable reads its own "in" and what follows it as the source of an
+        /// enumeration (e.g. "@rest in .."), which is a segment that captures the run when the source is a range.
+        /// </summary>
+        private Expression ToSegmentIfPresent(IJsonContext context, Expression element)
+        {
+            if (element is EnumerateAsVariableExpression enumeration && enumeration.EnumerationSource is RangeExpression variableRange)
+            {
+                if (enumeration.Variable is RangeVariablePairExpression)
+                {
+                    throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.ExpectedRangeAfterInKeywordInArrayPattern, enumeration.Variable.Name);
+                }
+
+                return new ArrayPatternSegmentExpression(enumeration.Variable, variableRange)
+                    .WithSpan(ExpressionSpan.Cover(enumeration.Variable.Span, variableRange.Extent ?? variableRange.Span));
+            }
+
+            if (_reader.IsCompleted || _reader.CurrentToken.Category != ExpressionTokenCategory.In)
+            {
+                return element;
+            }
+
+            _reader.ConsumeCurrent();
+
+            var range = GetExpressionParserOf<RangeExpressionParser>().ParseSegmentRange(context);
+            var end = _reader.LastConsumed?.Span;
+
+            return new ArrayPatternSegmentExpression(element, range)
+                .WithSpan(ExpressionSpan.Cover(element.Extent ?? element.Span, end));
         }
     }
 }

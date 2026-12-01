@@ -55,6 +55,27 @@ namespace Jolt.Testing.Unit
         }
 
         [Theory]
+        [InlineData("[_ in ..]", "StartOfIndexerOrArrayLiteral [ | Discard _ | In in | RangeExpressionOperator .. | EndOfIndexerOrArrayLiteral ]")]
+        [InlineData("[2 in ..^3, _]", "StartOfIndexerOrArrayLiteral [ | NumericLiteral 2 | In in | RangeExpressionOperator .. | RangeEndIndexer ^ | NumericLiteral 3 | ParameterSeparator , | Discard _ | EndOfIndexerOrArrayLiteral ]")]
+        [InlineData("['a' in 1..4]", "StartOfIndexerOrArrayLiteral [ | StringLiteral 'a' | In in | NumericLiteral 1 | RangeExpressionOperator .. | NumericLiteral 4 | EndOfIndexerOrArrayLiteral ]")]
+        [InlineData("[_ in..^1]", "StartOfIndexerOrArrayLiteral [ | Discard _ | In in | RangeExpressionOperator .. | RangeEndIndexer ^ | NumericLiteral 1 | EndOfIndexerOrArrayLiteral ]")]
+        [InlineData("[@rest in ..]", "StartOfIndexerOrArrayLiteral [ | RangeVariable @rest | In in | RangeExpressionOperator .. | EndOfIndexerOrArrayLiteral ]")]
+        public void ReadToEnd_WithArrayPatternSegment_ShouldReadItsInAndRange(string expression, string expected)
+        {
+            ReadSpans(expression).Should().Be(expected, "because a segment's 'in' is a keyword of its own, followed by its range");
+        }
+
+        [Fact]
+        public void ReadToEnd_WithMisspelledInto_ShouldStillBeAnError()
+        {
+            var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
+
+            var error = Assert.ThrowsAny<JoltException>(() => reader.ReadToEnd("#foreach(@x in $.a) intoo 'b'", EvaluationMode.PropertyName).ToArray());
+
+            error.Code.Should().Be(ExceptionCode.ExpectedIntoKeywordButFoundUnexpectedToken, "because only 'in', 'into' and 'integer' are words that start with 'i'");
+        }
+
+        [Theory]
         [InlineData("[1, null]", "StartOfIndexerOrArrayLiteral [ | NumericLiteral 1 | ParameterSeparator , | NullLiteral null | EndOfIndexerOrArrayLiteral ]")]
         [InlineData("[true]", "StartOfIndexerOrArrayLiteral [ | BooleanLiteral true | EndOfIndexerOrArrayLiteral ]")]
         [InlineData("{'a':false}", "StartOfObjectLiteral { | StringLiteral 'a' | LambdaSeparatorOrObjectLiteralPropertySeparator : | BooleanLiteral false | EndOfObjectLiteral }")]

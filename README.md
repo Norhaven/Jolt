@@ -612,13 +612,18 @@ In practice, these should help you out, but just in case you need more fine-grai
 {
     "#match($.somePath as @x) into 'result'": [
         { "#is([])": "'Found an empty array'" },
-        { "#is([_])": "'Found an array with one or more elements'" },
-        { "#is(['test', _])": "'Found an array whose first element is `test` and contains at least one more element'" },
-        { "#is([_, _])": "'Found an array with at least two elements'" }
+        { "#is([_])": "'Found an array with exactly one element'" },
+        { "#is([_, _])": "'Found an array with exactly two elements'" },
+        { "#is(['test', _ in ..])": "'Found an array whose first element is `test` and contains at least one more element'" },
+        { "#is([_ in .., 3, _ in ..])": "'Found an array with a 3 that is neither first nor last'" }
     ]
 }
 ```
-The underscore `_` character is a discard character, allowing it to match with any possible value. The explicit values, such as 'test', must match exactly. As a general rule, a discard at the tail end of an array pattern indicates one or more elements. 
+The underscore `_` character is a discard character, allowing it to match with any one element. The explicit values, such as 'test', must match exactly. An array pattern matches the elements of an array in order, so it has to account for every one of them.
+
+To match a run of elements, write an element followed by `in` and a range, such as `_ in ..`, which is called a segment. A segment matches **one or more** elements that each match its element, so `[_, _ in ..]` matches any array with at least two elements, and `[1, 2 in ..]` matches a 1 followed by any number of 2s. The range gives the run's bounds as indexes into the array, as a slice does (the end isn't included, and `^` counts from the end), where a start that's left out is where the previous part of the pattern ended, and an end that's left out is as far as the rest of the pattern allows. For example, `[1, 2 in ..^3, _, 5, 6]` matches `[1, 2, 2, 2, 2, 9, 5, 6]`, and `[1, _ in .., 2 in 3..5, _ in ..]` matches `[1, 9, 8, 2, 2, 2, 6, 7]`. Validating a transformer reports a segment whose bounds can never line up with the rest of its pattern, such as the `2 in 3..5` of `[_, 2 in 3..5, 7]`.
+
+In earlier versions, a discard at the end of an array pattern matched one or more elements. Patterns like `[_]` and `['test', _]` that relied on that are now written `[_ in ..]` and `['test', _ in ..]`. 
 
 You can also match the same way with object literals and mix discards in where appropriate.
 ```json
@@ -627,17 +632,18 @@ You can also match the same way with object literals and mix discards in where a
         { "#is({})": "'Found an object with zero or more properties'" },
         { "#is({ 'someName': 'someValue' })": "'Found an object with one specific property with a specific value and zero or more other properties'" },
         { "#is({ 'someName': { 'nested': _ } })": "'Found an object with one specific nested property that contains any value'" },
-        { "#is({ 'someName': [_, 'someValue'] })": "'Found an object with one specific property that is an array where the first element is anything and the second is a specific value'" }
+        { "#is({ 'someName': [_, 'someValue'] })": "'Found an object with one specific property that is an array of two elements where the first is anything and the second is a specific value'" }
     ]
 }
 ```
 For object patterns, as a general rule the object may have any number of other properties but must have the ones you specify.
 
-If you put an undeclared variable in either an array pattern or an object pattern, it will be set to the value that's currently in that location. These variables are populated as they are matched, so one earlier in a specific case would be usable later in that same case and are evaluated in the order they appear in the pattern. They will live, much like lambda variables, within the scope of their specific case and will be disposed of afterwards.
+If you put an undeclared variable in either an array pattern or an object pattern, it will be set to the value that's currently in that location, or, as a segment's element (such as `@rest in ..`), to the run of elements the segment matches, as a new array. These variables are set once the whole pattern matches, so one earlier in a specific case would be usable later in that same case and are evaluated in the order they appear in the pattern. They will live, much like lambda variables, within the scope of their specific case and will be disposed of afterwards.
 ```json
 {
     "#match($.somePath as @x) into 'result'": [
-        { "#is({ 'name': @name, 'values': [@firstValue, _] })": "#append('Name is ', @name, ' and first value is ', @firstValue)" },
+        { "#is({ 'name': @name, 'values': [@firstValue, _ in ..] })": "#append('Name is ', @name, ' and first value is ', @firstValue)" },
+        { "#is([@head, @rest in ..])": "{ 'head': @head, 'rest': @rest }" },
         { "#is({ 'function': @f }) && #given(#isObject(@f))": "'Found a function object'" }
     ]
 }

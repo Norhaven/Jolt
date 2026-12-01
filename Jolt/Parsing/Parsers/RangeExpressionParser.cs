@@ -37,9 +37,53 @@ namespace Jolt.Parsing.Parsers
 
             var endIndex = isRangeToEnd ? new RangeIndexExpression(new LiteralExpression(typeof(long), "0"), true) : ParseIndexExpression(context);
             
-            expression = new RangeExpression(startIndex, endIndex);
+            expression = new RangeExpression(startIndex, endIndex) { IsStartOmitted = isRangeFromStart, IsEndOmitted = isRangeToEnd };
 
             return true;
+        }
+
+        /// <summary>
+        /// Completes a range whose start has already been read as an expression of its own (e.g. the "3" of "3..5", which
+        /// is read before it's known to start a range), when a ".." follows it. Otherwise, nothing is read.
+        /// </summary>
+        internal bool TryParseRangeFrom(IJsonContext context, Expression start, out RangeExpression? range)
+        {
+            range = default;
+
+            if (_reader.IsCompleted || _reader.CurrentToken.Category != ExpressionTokenCategory.RangeExpressionOperator)
+            {
+                return false;
+            }
+
+            _reader.ConsumeCurrent();
+
+            var isRangeToEnd = _reader.IsCompleted || IsInCategory(ExpressionTokenCategory.EndOfIndexerOrArrayLiteral, ExpressionTokenCategory.ParameterSeparator, ExpressionTokenCategory.CloseParenthesesGroup);
+            var endIndex = isRangeToEnd ? new RangeIndexExpression(new LiteralExpression(typeof(long), "0"), true) : ParseIndexExpression(context);
+
+            range = new RangeExpression(new RangeIndexExpression(start, false), endIndex) { IsEndOmitted = isRangeToEnd };
+
+            return true;
+        }
+
+        /// <summary>
+        /// Parses a range that's written after the "in" of an array pattern's segment (e.g. "..", "..^3", "1..4" or "^2.."),
+        /// which must have its "..".
+        /// </summary>
+        internal RangeExpression ParseSegmentRange(IJsonContext context)
+        {
+            if (!_reader.IsCompleted && IsInCategory(ExpressionTokenCategory.RangeExpressionOperator, ExpressionTokenCategory.RangeEndIndexer))
+            {
+                if (TryParse(context, out var startingRange) && startingRange is RangeExpression range && !range.IsSingleIndex)
+                {
+                    return range;
+                }
+            }
+            else if (!_reader.IsCompleted && _atomParser.TryParse(context, out var start) && start != null && TryParseRangeFrom(context, start, out var range) && range != null)
+            {
+                return range;
+            }
+
+            throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.ExpectedRangeAfterInKeywordInArrayPattern, _reader.IsCompleted ? string.Empty : _reader.CurrentToken.Value);
         }
 
         private RangeIndexExpression ParseIndexExpression(IJsonContext context)

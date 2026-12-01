@@ -160,6 +160,9 @@ namespace Jolt.Evaluation
                 case InterpolatedStringExpression interpolated:
                     return interpolated.Parts;
 
+                case ArrayPatternSegmentExpression segment:
+                    return new Expression[] { segment.Element, segment.Range };
+
                 case SlicedVariableExpression sliced:
                     return new Expression[] { sliced.Range };
 

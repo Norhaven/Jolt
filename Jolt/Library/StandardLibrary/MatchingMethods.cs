@@ -166,20 +166,19 @@ namespace Jolt.Library.StandardLibrary
             }
             else if (typeToCheckAgainst is IJsonObject patternObject && implicitMatchValue is IJsonObject matchObject)
             {
-                var hasAnyProperties = patternObject.Any();
+                var captures = new Dictionary<string, IJsonToken?>(StringComparer.Ordinal);
 
-                if (hasAnyProperties)
-                {
-                    isMatched = IsObjectSubsetPropertyMatch(patternObject, matchObject, context);
-                }
-                else
-                {
-                    isMatched = true;
-                }
+                isMatched = !patternObject.Any() || IsObjectPatternMatch(patternObject, matchObject, captures, context);
+
+                CommitCapturesIfMatched(isMatched, captures, context);
             }
             else if (typeToCheckAgainst is IJsonArray patternArray && implicitMatchValue is IJsonArray matchArray)
             {
-                isMatched = IsArraySubsetPropertyMatch(patternArray, matchArray, context);
+                var captures = new Dictionary<string, IJsonToken?>(StringComparer.Ordinal);
+
+                isMatched = IsArrayPatternMatch(patternArray, matchArray, captures, context);
+
+                CommitCapturesIfMatched(isMatched, captures, context);
             }
             else
             {
@@ -189,70 +188,183 @@ namespace Jolt.Library.StandardLibrary
             return context.CreateTokenFrom(isMatched);
         }
 
-        private static bool IsArraySubsetPropertyMatch(IJsonArray? patternArray, IJsonArray? matchArray, EvaluationContext context)
+        /// <summary>
+        /// Sets the variables that a pattern captured, once the whole pattern has matched, so that a part of it that
+        /// matched before another part failed (or before an array pattern tried another way of matching) sets none.
+        /// </summary>
+        private static void CommitCapturesIfMatched(bool isMatched, Dictionary<string, IJsonToken?> captures, EvaluationContext context)
         {
-            bool HasMatches() => patternArray.Length > 0;
-            bool IsIndexBeyondEnd(int index) => !HasMatches() || index > patternArray.Length - 1;
-
-            bool IsDiscard(IJsonToken? token) => token != null && token.Type == JsonTokenType.Object && token.AsObject().ToTypeOf<MatchDiscard>()?.Kind == MatchKind.Discard;
-            bool IsVariableDiscard(IJsonToken? token) => token != null && token.Type == JsonTokenType.Object && token.AsObject().ToTypeOf<MatchDiscard>()?.Kind == MatchKind.Variable;
-            bool IsDiscardAtPosition(int index) => IsIndexBeyondEnd(index) ? IsDiscard(patternArray[^1]) : IsDiscard(patternArray[index]);
-            bool IsVariableDiscardAtPosition(int index) => IsIndexBeyondEnd(index) ? IsVariableDiscard(patternArray[^1]) : IsVariableDiscard(patternArray[index]);
-            bool IsDiscardAtEnd() => HasMatches() && IsDiscardAtPosition(patternArray.Length - 1);
-            int GetNumberOfRequiredSingleElements() => IsDiscardAtEnd() ? patternArray.Length - 1 : patternArray.Length;
-
-            // Elements are compared by their JSON values, as #contains and the set methods compare them, so numbers are
-            // equal by value (e.g. 1 and 1.0), at any depth, whichever JSON library is used.
-
-            bool IsEqual(IJsonToken patternToken, IJsonToken value) => IsDiscard(patternToken) || JsonContentComparer.Instance.Equals(patternToken, value);
-            bool IsEqualAtPosition(int index) => IsEqual(patternArray[index], matchArray[index]);
-
-            bool IsPatternLongerThanMatch() => patternArray.Length > matchArray.Length;
-            bool IsPatternShorterThanMatch() => patternArray.Length < matchArray.Length;
-            bool IsPatternSameLengthAsMatch() => patternArray.Length == matchArray.Length;
-
-            bool IsMatchable() =>
-                IsPatternSameLengthAsMatch() ||
-                (IsPatternShorterThanMatch() && IsDiscardAtEnd());
-
-            bool ArrayPatternsMatchArrayContents()
+            if (!isMatched)
             {
-                for (var i = 0; i < patternArray.Length; i++)
+                return;
+            }
+
+            foreach (var capture in captures)
+            {
+                context.Scope.AddOrUpdateVariable(new RangeVariable(capture.Key, capture.Value), forceApplyToCurrentLayer: true);
+            }
+        }
+
+        /// <summary>
+        /// Matches an array with an array pattern, whose elements are matched in order, so the pattern must account for
+        /// every element of the array. Each element of the pattern is one of:
+        /// <list type="bullet">
+        /// <item>a value, which matches one element that's equal to it (see <see cref="JsonContentComparer"/>);</item>
+        /// <item>a discard ("_"), which matches any one element;</item>
+        /// <item>a variable that isn't declared yet, which matches any one element and captures it;</item>
+        /// <item>a segment (e.g. "2 in ..^3"), which matches a run of one or more elements that each match its element.
+        /// Its range gives the run's bounds as indexes into the array (end exclusive, with "^" counting from the end),
+        /// where a start that's left out is where the previous part of the pattern ended, and an end that's left out is
+        /// as far as the rest of the pattern allows. A variable as its element captures the run as a new array.</item>
+        /// </list>
+        /// A segment with an open end could end at several places, so each is tried in turn until the rest of the pattern
+        /// matches what follows it (e.g. "[_ in .., 3, _ in ..]" matches any array with a 3 that isn't at either end).
+        /// </summary>
+        private static bool IsArrayPatternMatch(IJsonArray? patternArray, IJsonArray? matchArray, Dictionary<string, IJsonToken?> captures, EvaluationContext context)
+        {
+            if (patternArray is null || matchArray is null)
+            {
+                return false;
+            }
+
+            var items = patternArray.ToArray();
+            var markers = items.Select(PatternMarkers.Read).ToArray();
+            var elements = matchArray.ToArray();
+
+            // Every part of a pattern matches at least one element, so the parts after any one need at least as many
+            // elements as there are of them.
+
+            int MinimumWidthFrom(int itemIndex) => items.Length - itemIndex;
+
+            bool MatchFrom(int itemIndex, int position)
+            {
+                if (itemIndex == items.Length)
                 {
-                    if (!IsDiscardAtPosition(i) && !IsEqualAtPosition(i))
-                    {
-                        if (IsVariableDiscardAtPosition(i))
-                        {
-                            var discard = patternArray[i].AsObject().ToTypeOf<MatchDiscard>();
-
-                            context.Scope.AddOrUpdateVariable(new RangeVariable(discard.VariableName, matchArray[i]), forceApplyToCurrentLayer: true);
-
-                            continue;
-                        }
-
-                        return false;
-                    }
+                    return position == elements.Length;
                 }
 
-                return true;
-            }
+                var marker = markers[itemIndex];
 
-            if (patternArray is null ||  matchArray is null)
-            {
+                if (marker?.Kind != PatternMarkerKind.Segment)
+                {
+                    if (position >= elements.Length || !TryMatchElement(items[itemIndex], marker, elements[position], out var captureName))
+                    {
+                        return false;
+                    }
+
+                    var undo = Capture(captures, captureName, elements[position]);
+
+                    if (MatchFrom(itemIndex + 1, position + 1))
+                    {
+                        return true;
+                    }
+
+                    undo();
+
+                    return false;
+                }
+
+                // A segment's explicit start must be where the previous part of the pattern ended.
+
+                if (marker.Start.ResolveFor(elements.Length) is long start && start != position)
+                {
+                    return false;
+                }
+
+                var elementMarker = PatternMarkers.Read(marker.Element);
+                var isCapture = elementMarker?.Kind == PatternMarkerKind.Capture;
+                var latestEnd = elements.Length - MinimumWidthFrom(itemIndex + 1);
+                var explicitEnd = marker.End.ResolveFor(elements.Length);
+                var firstEnd = explicitEnd ?? position + 1;
+                var lastEnd = explicitEnd ?? latestEnd;
+
+                if (firstEnd <= position || lastEnd > latestEnd)
+                {
+                    return false;
+                }
+
+                // Each longer run has the shorter one's elements, so the runs are tried shortest first, and once an
+                // element doesn't match, no longer run can.
+
+                for (var end = position + 1; end <= lastEnd; end++)
+                {
+                    if (!TryMatchElement(marker.Element, elementMarker, elements[end - 1], out _))
+                    {
+                        return false;
+                    }
+
+                    if (end < firstEnd)
+                    {
+                        continue;
+                    }
+
+                    var run = isCapture ? context.CreateArrayFrom(elements.Skip(position).Take(end - position).ToArray()) : default;
+                    var undo = Capture(captures, isCapture ? elementMarker!.VariableName : null, run);
+
+                    if (MatchFrom(itemIndex + 1, end))
+                    {
+                        return true;
+                    }
+
+                    undo();
+                }
+
                 return false;
             }
 
-            if (!IsMatchable())
+            return MatchFrom(0, 0);
+        }
+
+        /// <summary>
+        /// Matches one element with a part of a pattern that matches one element: a discard or a capture, which match any
+        /// element (giving the name of the variable that a capture sets), or a value that the element must be equal to.
+        /// </summary>
+        private static bool TryMatchElement(IJsonToken? pattern, PatternMarker? marker, IJsonToken? element, out string? captureName)
+        {
+            captureName = null;
+
+            switch (marker?.Kind)
             {
-                return false;
+                case PatternMarkerKind.Discard:
+                    return true;
+
+                case PatternMarkerKind.Capture:
+                    captureName = marker.VariableName;
+                    return true;
+
+                case PatternMarkerKind.Segment:
+                    return false;
+
+                default:
+                    return JsonContentComparer.Instance.Equals(pattern, element);
+            }
+        }
+
+        /// <summary>
+        /// Sets a captured variable for the rest of the match, and gives what puts the variable back as it was, for when
+        /// the rest of the pattern doesn't match.
+        /// </summary>
+        private static Action Capture(Dictionary<string, IJsonToken?> captures, string? name, IJsonToken? value)
+        {
+            if (name is null || string.IsNullOrWhiteSpace(name))
+            {
+                return () => { };
             }
 
-            return patternArray.Length switch
+            var hadValue = captures.TryGetValue(name, out var previous);
+
+            captures[name] = value;
+
+            return () =>
             {
-                0 => matchArray.Length == 0,
-                1 when IsDiscardAtEnd() => matchArray.Length >= 1,
-                1 => matchArray.Length == 1 && IsEqualAtPosition(0),
-                _ => ArrayPatternsMatchArrayContents()
+                if (hadValue)
+                {
+                    captures[name] = previous;
+                }
+                else
+                {
+                    captures.Remove(name);
+                }
             };
         }
 
@@ -290,7 +402,12 @@ namespace Jolt.Library.StandardLibrary
             return JsonContentComparer.Instance.Equals(patternValue, matchValue);
         }
 
-        private static bool IsObjectSubsetPropertyMatch(IJsonObject patternObject, IJsonObject matchObject, EvaluationContext context)
+        /// <summary>
+        /// Matches an object with an object pattern, which requires the properties it lists (the object may have others).
+        /// A property's value in the pattern is matched as an element of an array pattern is, and one that's itself an
+        /// object or array pattern is matched as one.
+        /// </summary>
+        private static bool IsObjectPatternMatch(IJsonObject patternObject, IJsonObject matchObject, Dictionary<string, IJsonToken?> captures, EvaluationContext context)
         {
             foreach (var property in patternObject)
             {
@@ -300,23 +417,19 @@ namespace Jolt.Library.StandardLibrary
                 }
 
                 var matchValue = matchObject[property.PropertyName];
+                var marker = PatternMarkers.Read(property.Value);
 
-                // Is this a variable-style discard pattern? Let's check on that before we try any evaluations.
-
-                if (property.Value?.Type == JsonTokenType.Object)
+                switch (marker?.Kind)
                 {
-                    var discard = property.Value.ToTypeOf<MatchDiscard>();
-
-                    if (discard.Kind == MatchKind.Variable && !string.IsNullOrWhiteSpace(discard.VariableName))
-                    {
-                        context.Scope.AddOrUpdateVariable(new RangeVariable(discard.VariableName, matchValue), forceApplyToCurrentLayer: true);
-
+                    case PatternMarkerKind.Capture:
+                        Capture(captures, marker.VariableName, matchValue);
                         continue;
-                    }
-                    else if (discard.Kind == MatchKind.Discard)
-                    {
+
+                    case PatternMarkerKind.Discard:
                         continue;
-                    }
+
+                    case PatternMarkerKind.Segment:
+                        return false;
                 }
 
                 if (!IsPropertyValueSameType(property.Value, matchValue))
@@ -326,10 +439,10 @@ namespace Jolt.Library.StandardLibrary
 
                 var isPropertyValueMatched = property.Value?.Type switch
                 {
-                    JsonTokenType.Object => IsObjectSubsetPropertyMatch(property.Value.AsObject(), matchValue.AsObject(), context),
-                    JsonTokenType.Array => IsArraySubsetPropertyMatch(property.Value.AsArray(), matchValue.AsArray(), context),
-                    JsonTokenType.Null when matchValue.IsValue() && matchValue.AsValue().ValueType == JsonValueType.Null => true,
-                    JsonTokenType.Value when matchValue.IsValue() => IsPropertyValueMatch(property.Value.AsValue(), matchValue.AsValue()),
+                    JsonTokenType.Object => IsObjectPatternMatch(property.Value.AsObject(), matchValue!.AsObject(), captures, context),
+                    JsonTokenType.Array => IsArrayPatternMatch(property.Value.AsArray(), matchValue!.AsArray(), captures, context),
+                    JsonTokenType.Null when matchValue.IsValue() && matchValue!.AsValue().ValueType == JsonValueType.Null => true,
+                    JsonTokenType.Value when matchValue.IsValue() => IsPropertyValueMatch(property.Value.AsValue(), matchValue!.AsValue()),
                     _ => false
                 };
 

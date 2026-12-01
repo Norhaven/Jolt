@@ -301,6 +301,12 @@ namespace Jolt.Exceptions
         [Description("JLT592")]
         UnableToUseSingleClosingBraceInStringLiteral,
         [Description("JLT593")]
-        UnableToEscapeQuoteWithBackslashInStringLiteral
+        UnableToEscapeQuoteWithBackslashInStringLiteral,
+        [Description("JLT594")]
+        ArrayPatternSegmentBoundsCanNeverMatch,
+        [Description("JLT595")]
+        UnableToUseArrayPatternSegmentOutsideOfArrayPattern,
+        [Description("JLT596")]
+        ExpectedRangeAfterInKeywordInArrayPattern
     }
 }

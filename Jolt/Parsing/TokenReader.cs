@@ -1064,9 +1064,19 @@ namespace Jolt.Parsing
             }
             else if (stream.CurrentToken == ExpressionToken.LetterI)
             {
-                var token = TokenUntilMatchedWith(stream, ExpressionTokenCategory.Into, ExpressionToken.Whitespace, ExpressionToken.CloseParentheses);
+                // A "." or "^" ends it too, for the "in" of an array pattern's segment that's straight before its range
+                // (e.g. "_ in..^3").
 
-                if (token.Value != ExpressionToken.Into)
+                var token = TokenUntilMatchedWith(stream, ExpressionTokenCategory.Into, ExpressionToken.Whitespace, ExpressionToken.CloseParentheses, ExpressionToken.Dot, ExpressionToken.RangeEndIndexer);
+
+                if (token.Value == ExpressionToken.In)
+                {
+                    // The "in" of an array pattern's segment (e.g. "[_, 2 in ..^3]"). A variable reads its own "in"
+                    // (e.g. "@x in $.items"), so this is one after anything else.
+
+                    yield return new ExpressionToken(token.Value, ExpressionTokenCategory.In);
+                }
+                else if (token.Value != ExpressionToken.Into)
                 {
                     if (token.Value != ExpressionToken.Integer)
                     {

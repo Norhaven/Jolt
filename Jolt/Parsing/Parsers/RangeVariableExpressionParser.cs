@@ -73,6 +73,14 @@ namespace Jolt.Parsing.Parsers
                     throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.UnableToParseEnumerationSourceForVariable, ((RangeVariableExpression)expression).Name);
                 }
 
+                // A range whose start is read first (e.g. the "3" of "@rest in 3..5", for an array pattern's segment that
+                // captures its run) is read on to its end.
+
+                if (rangeExpressionParser is RangeExpressionParser ranges && ranges.TryParseRangeFrom(context, enumerationSource!, out var range))
+                {
+                    enumerationSource = range;
+                }
+
                 expression = new EnumerateAsVariableExpression((RangeVariableExpression)expression, enumerationSource);
 
                 return true;

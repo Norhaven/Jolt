@@ -17,6 +17,7 @@ namespace Jolt.Structure
         UndeclaredVariable,
         UnsafeMethodUsage,
         MissingTransformerReference,
-        InvalidLambdaShape
+        InvalidLambdaShape,
+        InvalidPattern // For example, an array pattern segment whose bounds can never match an array.
     }
 }

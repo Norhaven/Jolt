@@ -398,17 +398,45 @@ type-literal
     | "null"
     ;
 
-### Array patterns: empty [], wildcard [_], head+tail, fixed elements.
+### Array patterns match an array's elements in order, and must account
+### for every one of them: [] matches an empty array, [_] exactly one
+### element, [_, _] exactly two, and [_, _ in ..] two or more.
 array-pattern
     = "[" [ array-pattern-element { "," array-pattern-element } ] "]"
     ;
 
 array-pattern-element
+    = array-pattern-single
+    | array-pattern-segment
+    ;
+
+array-pattern-single
     = discard              (* _ — matches any single element           *)
     | pattern-capture      (* @name — captures value into a variable   *)
     | scalar-pattern       (* 'text', 42, true, null — exact match     *)
-    | array-pattern        (* nested structural match                  *)
-    | object-pattern       (* nested structural match                  *)
+    | array-pattern        (* compared as a value                      *)
+    | object-pattern       (* compared as a value                      *)
+    ;
+
+### A segment matches a run of one or more elements that each match its
+### element (e.g. [1, 2 in ..^3, _, 5, 6] matches [1, 2, 2, 2, 2, 9, 5, 6]).
+### Its range gives the run's bounds as indexes into the matched array:
+### the end is excluded and "^" counts from the end.  An omitted start is
+### where the previous part of the pattern ended, and must be when given
+### (otherwise the pattern doesn't match); an omitted end is as far as the
+### rest of the pattern allows, trying each place in turn.  A capture as
+### the element is set to the run, as a new array (e.g. [1, @rest in ..]).
+### A segment can only be an element of an array pattern in #is.
+array-pattern-segment
+    = array-pattern-single "in" segment-range
+    ;
+
+segment-range
+    = [ segment-bound ] ".." [ segment-bound ]
+    ;
+
+segment-bound
+    = [ "^" ] value-expression
     ;
 
 ### Object patterns: empty {}, property-presence, value matching.
@@ -902,10 +930,10 @@ json-number
 ###            expression only.  They shadow outer variables of the
 ###            same name within the arm.
 #
-###        (c) Tail discard semantics: a trailing _ in an array pattern
-###            means "one or more remaining elements", not "exactly one".
-###            This is a notable departure from typical ML-style patterns
-###            where _ matches exactly one value.
+###        (c) Discard semantics: _ in an array pattern matches exactly
+###            one element, wherever it is.  A run of elements is matched
+###            with a segment, such as _ in .. for one or more elements
+###            (earlier versions read a trailing _ as "one or more").
 #
 ###        (d) Object patterns use an open-world assumption: extra
 ###            properties on the subject object are silently ignored.

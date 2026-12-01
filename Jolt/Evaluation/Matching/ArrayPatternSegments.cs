@@ -1,0 +1,240 @@
+using Jolt.Expressions;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace Jolt.Evaluation.Matching
+{
+    /// <summary>
+    /// Finds and checks array pattern segments (e.g. "2 in ..^3") in a pattern of #is, and describes them as they're
+    /// written for the messages of errors about them.
+    /// </summary>
+    internal static class ArrayPatternSegments
+    {
+        /// <summary>
+        /// Gets the arrays within a pattern of #is that are matched as array patterns: the pattern itself, when it's an
+        /// array, and those that are property values of an object pattern, at any depth. Arrays within an array pattern's
+        /// elements are values to compare rather than patterns.
+        /// </summary>
+        public static IEnumerable<ArrayLiteralExpression> FindArrayPatterns(Expression pattern)
+        {
+            switch (pattern)
+            {
+                case ArrayLiteralExpression array:
+                    yield return array;
+                    break;
+
+                case ObjectLiteralExpression obj:
+                    foreach (var property in obj.Properties)
+                        foreach (var array in FindArrayPatterns(property.PropertyValue))
+                            yield return array;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Finds the segments of an array pattern whose bounds can never match an array, given the parts of the pattern
+        /// around them, with why. Only bounds that are written as numbers are checked, and only against those anchored
+        /// the same way (from the start, or from the end with "^"), since others depend on the array.
+        /// </summary>
+        public static IEnumerable<(ArrayPatternSegmentExpression Segment, string Reason)> FindBoundsThatNeverMatch(ArrayLiteralExpression pattern)
+        {
+            var items = pattern.Elements.Select(x => new Item(x)).ToArray();
+            var found = new List<(ArrayPatternSegmentExpression, string)>();
+
+            void Report(Item item, string reason)
+            {
+                if (item.Segment != null && !found.Any(x => ReferenceEquals(x.Item1, item.Segment)))
+                {
+                    found.Add((item.Segment, reason));
+                }
+            }
+
+            foreach (var item in items.Where(x => x.Segment != null))
+            {
+                if (item.Start is long start && item.End is long end && item.IsStartFromEnd == item.IsEndFromEnd && Width(start, end, item.IsStartFromEnd) < 1)
+                {
+                    Report(item, "its range covers no elements, and a segment matches at least one");
+                }
+            }
+
+            // From the start: where each part begins, exactly when the parts before it have fixed widths, and at least.
+
+            long? exactPosition = 0;
+            long minimumPosition = 0;
+
+            foreach (var item in items)
+            {
+                if (item.Start is long start && !item.IsStartFromEnd)
+                {
+                    if (exactPosition is long exact && start != exact)
+                    {
+                        Report(item, $"it starts at index {Format(start)}, but the parts of the pattern before it always end at index {Format(exact)}");
+                    }
+                    else if (start < minimumPosition)
+                    {
+                        Report(item, $"it starts at index {Format(start)}, but the parts of the pattern before it need at least {Format(minimumPosition)} elements");
+                    }
+
+                    exactPosition = minimumPosition = start;
+                }
+
+                if (item.End is long end && !item.IsEndFromEnd)
+                {
+                    if (end < minimumPosition + 1)
+                    {
+                        Report(item, $"it ends at index {Format(end)}, which leaves no element for it after the parts of the pattern before it");
+                    }
+
+                    exactPosition = minimumPosition = end;
+                }
+                else
+                {
+                    minimumPosition += item.MinimumWidth;
+                    exactPosition = item.IsFixedWidth ? exactPosition + item.MinimumWidth : null;
+                }
+            }
+
+            // From the end, with "^": how many elements follow each part, exactly when the parts after it have fixed widths,
+            // and at least.
+
+            long? exactAfter = 0;
+            long minimumAfter = 0;
+
+            foreach (var item in items.Reverse())
+            {
+                if (item.End is long end && item.IsEndFromEnd)
+                {
+                    if (exactAfter is long exact && end != exact)
+                    {
+                        Report(item, $"it ends {Format(end)} elements before the end, but the parts of the pattern after it always match {Format(exact)} elements");
+                    }
+                    else if (end < minimumAfter)
+                    {
+                        Report(item, $"it ends {Format(end)} elements before the end, but the parts of the pattern after it need at least {Format(minimumAfter)} elements");
+                    }
+
+                    exactAfter = minimumAfter = end;
+                }
+
+                if (item.Start is long start && item.IsStartFromEnd)
+                {
+                    if (start < minimumAfter + 1)
+                    {
+                        Report(item, $"it starts {Format(start)} elements before the end, which leaves no element for it before the parts of the pattern after it");
+                    }
+
+                    exactAfter = minimumAfter = start;
+                }
+                else
+                {
+                    minimumAfter += item.MinimumWidth;
+                    exactAfter = item.IsFixedWidth ? exactAfter + item.MinimumWidth : null;
+                }
+            }
+
+            return found;
+        }
+
+        public static string Describe(ArrayPatternSegmentExpression segment)
+        {
+            return $"{DescribeElement(segment.Element)} in {DescribeRange(segment.Range)}";
+        }
+
+        public static string DescribeRange(RangeExpression range)
+        {
+            var start = range.IsStartOmitted ? string.Empty : DescribeIndex(range.StartIndex);
+            var end = range.IsEndOmitted ? string.Empty : DescribeIndex(range.EndIndex);
+
+            return $"{start}..{end}";
+        }
+
+        private static long Width(long start, long end, bool isFromEnd) => isFromEnd ? start - end : end - start;
+
+        private static string Format(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+        private static string DescribeIndex(RangeIndexExpression index)
+        {
+            var value = index.Index is LiteralExpression literal ? literal.Value : index.Index is RangeVariableExpression variable ? variable.Name : "…";
+
+            return (index.IsOffsetFromEnd ? "^" : string.Empty) + value;
+        }
+
+        private static string DescribeElement(Expression element)
+        {
+            return element switch
+            {
+                DiscardExpression _ => "_",
+                RangeVariableExpression variable => variable.Name,
+                LiteralExpression literal when literal.Type == typeof(string) => $"'{literal.Value}'",
+                LiteralExpression literal => literal.Value ?? "null",
+                ArrayLiteralExpression _ => "[…]",
+                ObjectLiteralExpression _ => "{…}",
+                _ => "…"
+            };
+        }
+
+        /// <summary>
+        /// A part of an array pattern, with the bounds of a segment that are written as whole numbers.
+        /// </summary>
+        private sealed class Item
+        {
+            public ArrayPatternSegmentExpression? Segment { get; }
+            public long? Start { get; }
+            public bool IsStartFromEnd { get; }
+            public long? End { get; }
+            public bool IsEndFromEnd { get; }
+
+            /// <summary>
+            /// Gets the fewest elements the part matches: one for a single element, and for a segment, at least one, or
+            /// exactly as many as its range covers when both of its bounds are numbers anchored the same way.
+            /// </summary>
+            public long MinimumWidth { get; }
+
+            /// <summary>
+            /// Gets whether the part always matches the same number of elements.
+            /// </summary>
+            public bool IsFixedWidth { get; }
+
+            public Item(Expression element)
+            {
+                MinimumWidth = 1;
+                IsFixedWidth = true;
+
+                if (!(element is ArrayPatternSegmentExpression segment))
+                {
+                    return;
+                }
+
+                Segment = segment;
+                IsFixedWidth = false;
+
+                if (!segment.Range.IsStartOmitted && NumberOf(segment.Range.StartIndex) is long start)
+                {
+                    Start = start;
+                    IsStartFromEnd = segment.Range.StartIndex.IsOffsetFromEnd;
+                }
+
+                if (!segment.Range.IsEndOmitted && NumberOf(segment.Range.EndIndex) is long end)
+                {
+                    End = end;
+                    IsEndFromEnd = segment.Range.EndIndex.IsOffsetFromEnd;
+                }
+
+                if (Start is long first && End is long last && IsStartFromEnd == IsEndFromEnd && Width(first, last, IsStartFromEnd) >= 1)
+                {
+                    MinimumWidth = Width(first, last, IsStartFromEnd);
+                    IsFixedWidth = true;
+                }
+            }
+
+            private static long? NumberOf(RangeIndexExpression index)
+            {
+                return index.Index is LiteralExpression literal && literal.Type == typeof(long) && long.TryParse(literal.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
+                    ? number
+                    : (long?)null;
+            }
+        }
+    }
+}

@@ -143,6 +143,66 @@ namespace Jolt.Testing.Unit
             new object[] { "#trim('a{}b')", "}" },
             new object[] { "#trim('a{$.a $.b}')", "$.b" });
 
+        public static IEnumerable<object[]> GetArrayPatternsWithSegmentIssues() => ForEachTestType(
+            new object[] { "[_, 2 in 3..5, 7]", "2 in 3..5" },
+            new object[] { "[2 in 3..3]", "2 in 3..3" },
+            new object[] { "[2 in ..^2, _, _, _]", "2 in ..^2" },
+            new object[] { "[_ in ..2, _ in 1..]", "_ in 1.." },
+            new object[] { "[_ in ^2.., _, _]", "_ in ^2.." },
+            new object[] { "{ 'a': [_, _ in 0..] }", "_ in 0.." });
+
+        public static IEnumerable<object[]> GetArrayPatternsWithoutSegmentIssues() => ForEachTestType(
+            new object[] { "[_ in ..]" },
+            new object[] { "[_, _ in ..]" },
+            new object[] { "[1, 2 in ..^3, _, 5, 6]" },
+            new object[] { "[1, _ in .., 2 in 3..5, _ in ..]" },
+            new object[] { "[_ in .., 3, _ in ..]" },
+            new object[] { "[1, @rest in ..]" },
+            new object[] { "[_, _ in 1..^1, _]" },
+            new object[] { "{ 'a': ['x', _ in ..] }" });
+
+        private ValidationIssue[] ValidateMatchCase(TestType testType, string pattern, string caseValue = "'matched'")
+        {
+            var context = CreateContext(testType);
+            var caseKey = System.Text.Json.JsonSerializer.Serialize($"#is({pattern})");
+            var caseText = System.Text.Json.JsonSerializer.Serialize(caseValue);
+            var transformer = context.JsonTokenReader.Read($"{{ \"#match($.a as @x) into 'result'\": [ {{ {caseKey}: {caseText} }} ] }}").AsObject();
+
+            return new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+        }
+
+        [Theory]
+        [MemberData(nameof(GetArrayPatternsWithSegmentIssues))]
+        public void ValidateTransformer_WithSegmentThatCanNeverMatch_ShouldReportItWhereItIs(TestType testType, string pattern, string expectedText)
+        {
+            var issue = ValidateMatchCase(testType, pattern).Single();
+            var span = issue.Span ?? throw new InvalidOperationException("The issue should have a span.");
+            var caseExpression = $"#is({pattern})";
+
+            issue.Code.Should().Be(ExceptionCode.ArrayPatternSegmentBoundsCanNeverMatch, "because the segment's bounds conflict with the rest of the pattern");
+            caseExpression.Substring(span.Start, span.Length).Should().Be(expectedText, "because that is the segment whose bounds conflict");
+        }
+
+        [Theory]
+        [MemberData(nameof(GetArrayPatternsWithoutSegmentIssues))]
+        public void ValidateTransformer_WithSegmentThatCanMatch_ShouldHaveNoIssues(TestType testType, string pattern)
+        {
+            ValidateMatchCase(testType, pattern, "@x").Length.Should().Be(0, "because the segment's bounds can line up with the rest of the pattern");
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestData))]
+        public void ValidateTransformer_WithSegmentOutsideOfArrayPattern_ShouldReportIt(TestType testType, string validationsFile)
+        {
+            var context = CreateContext(testType);
+            var transformer = context.JsonTokenReader.Read("{ \"values\": \"[1 in ..]\", \"#match($.a as @x) into 'r'\": [ { \"#is([[_ in ..]])\": 1 } ] }").AsObject();
+
+            var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+
+            string.Join(", ", issues.Select(x => x.Code)).Should().Be($"{ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern}, {ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern}",
+                "because a segment is only part of an array pattern in #is, and an array within one's elements is a value");
+        }
+
         public static IEnumerable<object[]> GetArrayLiteralsWithUnexpectedTokens() => ForEachTestType(
             new object[] { "[ 1, ) ]" },
             new object[] { "[ ) ]" },

@@ -1,4 +1,5 @@
 using Jolt.Evaluation;
+using Jolt.Evaluation.Matching;
 using Jolt.Exceptions;
 using Jolt.Expressions;
 using Jolt.Extensions;
@@ -22,6 +23,9 @@ namespace Jolt
         private const string IsMethodName = "is";
 
         private readonly TContext _context;
+
+        // The segments (e.g. "2 in ..^3") of the array patterns in #is, which are the only places a segment can be used.
+        private readonly HashSet<ArrayPatternSegmentExpression> _patternSegments = new HashSet<ArrayPatternSegmentExpression>();
 
         /// <summary>
         /// Initializes a new instance of the <see cref="JoltTransformerValidator{TContext}"/> class with the specified JSON context.
@@ -227,6 +231,9 @@ namespace Jolt
 
                     caseScope.Scope = caseScope.Scope.With(captured);
 
+                    foreach (var issue in ValidateArrayPatterns(methodCall, path))
+                        yield return issue;
+
                     foreach (var issue in ValidateExpression(methodCall, EvaluationMode.PropertyName, caseScope.Scope, path))
                         yield return issue;
                     break;
@@ -253,6 +260,12 @@ namespace Jolt
                 case ObjectLiteralExpression obj:
                     foreach (var property in obj.Properties)
                         CollectPatternVariables(property.PropertyValue, scope, captured, isWithinLiteral: true);
+                    break;
+
+                // A segment's variable (e.g. "@rest in ..") captures the run of elements that the segment matches.
+
+                case ArrayPatternSegmentExpression segment when isWithinLiteral:
+                    CollectPatternVariables(segment.Element, scope, captured, isWithinLiteral: true);
                     break;
 
                 case RangeVariableExpression variable when isWithinLiteral && variable.GetType() == typeof(RangeVariableExpression):
@@ -611,6 +624,53 @@ namespace Jolt
                     foreach (var issue in ValidateExpression(rangeIndex.Index, mode, scope, path, isWithinArguments))
                         yield return issue;
                     break;
+
+                case ArrayPatternSegmentExpression segment:
+                    if (!_patternSegments.Contains(segment))
+                    {
+                        yield return new ValidationIssue(
+                            ValidationIssueType.InvalidPattern,
+                            ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern,
+                            $"Unable to use the array pattern segment '{ArrayPatternSegments.Describe(segment)}' outside of an array pattern in #is, since it only describes elements to match.",
+                            path,
+                            ArrayPatternSegments.Describe(segment),
+                            mode == EvaluationMode.PropertyName,
+                            segment.Span);
+                    }
+
+                    foreach (var issue in ValidateExpression(segment.Element, mode, scope, path, isWithinArguments))
+                        yield return issue;
+                    foreach (var issue in ValidateExpression(segment.Range, mode, scope, path, isWithinArguments))
+                        yield return issue;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Notes the segments of the array patterns in an #is call as allowed where they are, and reports any whose bounds
+        /// can never match an array, given the parts of the pattern around them (e.g. "[_, 2 in 3..5, 7]", where the 2s
+        /// would start at index 1).
+        /// </summary>
+        private IEnumerable<ValidationIssue> ValidateArrayPatterns(MethodCallExpression isCall, string path)
+        {
+            foreach (var pattern in isCall.ParameterValues.Where(x => x != null).SelectMany(x => ArrayPatternSegments.FindArrayPatterns(x!)))
+            {
+                foreach (var segment in pattern.Elements.OfType<ArrayPatternSegmentExpression>())
+                    _patternSegments.Add(segment);
+
+                foreach (var (segment, reason) in ArrayPatternSegments.FindBoundsThatNeverMatch(pattern))
+                {
+                    var description = ArrayPatternSegments.Describe(segment);
+
+                    yield return new ValidationIssue(
+                        ValidationIssueType.InvalidPattern,
+                        ExceptionCode.ArrayPatternSegmentBoundsCanNeverMatch,
+                        $"The array pattern segment '{description}' can never match an array, since {reason}.",
+                        path,
+                        description,
+                        true,
+                        segment.Span);
+                }
             }
         }
 

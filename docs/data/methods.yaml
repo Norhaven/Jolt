@@ -272,8 +272,8 @@ methods:
       - title: Match an array shape
         source: { "somePath": [ 1, 2 ] }
         transformer:
-          "#match($.somePath as @x) into 'result'": [ { "#is([])": "'Found an empty array'" }, { "#is([_])": "'Found an array with one or more elements'" }, { "#default()": "'Found something else'" } ]
-        output: { "result": "Found an array with one or more elements" }
+          "#match($.somePath as @x) into 'result'": [ { "#is([])": "'Found an empty array'" }, { "#is([_])": "'Found an array with exactly one element'" }, { "#is([_ in ..])": "'Found an array with more than one element'" }, { "#default()": "'Found something else'" } ]
+        output: { "result": "Found an array with more than one element" }
     related: [is, given, default]
 
   - name: is
@@ -283,11 +283,25 @@ methods:
     parameters:
       - { name: pattern, type: pattern, description: "A type (`object`, `array`, `string`, `integer`, `decimal`, `boolean`, `null`), an array or object pattern, or a literal." }
     validIn: [match-case]
+    notes:
+      - "An array pattern matches the elements of an array in order, and must account for every one of them. A discard (`_`), a literal or a variable matches exactly one element, so `[_, _]` matches only an array of two elements."
+      - "A segment, written as an element followed by `in` and a range (such as `_ in ..` or `2 in ..^3`), matches a run of one or more elements that each match its element. The range gives the run's bounds as indexes into the array (the end isn't included, and `^` counts from the end), where a start that's left out is where the previous part of the pattern ended, and an end that's left out is as far as the rest of the pattern allows. A variable as its element, such as `@rest in ..`, is set to the run as a new array. See [pattern matching](../../../guide/pattern-matching/#segment-ranges)."
+      - "Variables in a pattern are set only when the whole pattern matches."
     examples:
       - title: Type pattern
         expression: "{ \"#is(object)\": \"'Found an object'\" }"
       - title: Object pattern with bindings
-        expression: "{ \"#is({ 'name': @name, 'values': [@firstValue, _] })\": \"#append('Name is ', @name)\" }"
+        expression: "{ \"#is({ 'name': @name, 'values': [@firstValue, _ in ..] })\": \"#append('Name is ', @name)\" }"
+      - title: Array pattern with a run of elements
+        source: { "readings": [ 1, 2, 2, 2, 9 ] }
+        transformer:
+          "#match($.readings as @r) into 'result'": [ { "#is([1, 2 in .., @last])": "@last" }, { "#default()": "'Not found'" } ]
+        output: { "result": 9 }
+      - title: Capture the rest of an array
+        source: { "steps": [ "start", "mix", "bake" ] }
+        transformer:
+          "#match($.steps as @s) into 'result'": [ { "#is(['start', @rest in ..])": "@rest" }, { "#default()": "'Not found'" } ]
+        output: { "result": [ "mix", "bake" ] }
     related: [match, given, default]
 
   - name: given

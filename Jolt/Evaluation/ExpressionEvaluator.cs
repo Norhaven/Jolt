@@ -170,6 +170,7 @@ namespace Jolt.Evaluation
                 VariableAliasExpression variable => UnwrapVariableAlias(variable, context),
                 LiteralExpression literal => UnwrapLiteralValue(literal, context),
                 InterpolatedStringExpression interpolated => EvaluateInterpolatedString(interpolated, context),
+                ArrayPatternSegmentExpression segment => throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern, ArrayPatternSegments.Describe(segment)),
                 PathExpression path => ExtractPath(path, context),
                 MethodCallExpression call => EndChain(ExecuteMethodCall(call, context, isRootExpression)),
                 BinaryExpression binary => EvaluateBinaryExpression(binary, context),
@@ -259,13 +260,13 @@ namespace Jolt.Evaluation
                 return context.CreateArrayFrom(Array.Empty<IJsonToken>());
             }
 
-            var jsonElements = from element in array.Elements
-                               select EvaluateExpression(element, context) into evaluatedElement
-                               let isPatternMatchVariable = evaluatedElement is RangeVariable variable && !context.Scope.ContainsVariable(variable.Name)
-                               let value = isPatternMatchVariable && evaluatedElement is RangeVariable variable ? new MatchDiscard(MatchKind.Variable, variable.Name) : evaluatedElement
-                               select context.CreateTokenFrom(context.ResolveQueryPathIfPresent(value));
+            var jsonElements = array.Elements
+                .Select(element => element is ArrayPatternSegmentExpression segment
+                    ? EvaluatePatternSegment(segment, context)
+                    : ToPatternToken(EvaluateExpression(element, context), context))
+                .ToArray();
 
-            return context.CreateArrayFrom(jsonElements.ToArray());
+            return context.CreateArrayFrom(jsonElements);
         }
 
         private object? EvaluateObjectLiteral(ObjectLiteralExpression obj, EvaluationContext context)
@@ -273,11 +274,47 @@ namespace Jolt.Evaluation
             var jsonProperties = from property in obj.Properties
                                  let propertyName = property.PropertyName
                                  let propertyValue = EvaluateExpression(property.PropertyValue, context)
-                                 let isPatternMatchVariable = propertyValue is RangeVariable variable && !context.Scope.ContainsVariable(variable.Name)
-                                 let value = isPatternMatchVariable && propertyValue is RangeVariable variable ? new MatchDiscard(MatchKind.Variable, variable.Name) : propertyValue
-                                 select new KeyValuePair<string, IJsonToken>(propertyName, context.CreateTokenFrom(context.ResolveQueryPathIfPresent(value)));
+                                 select new KeyValuePair<string, IJsonToken>(propertyName, ToPatternToken(propertyValue, context)!);
 
             return context.CreateTokenFrom(jsonProperties.ToDictionary(x => x.Key, x => x.Value));
+        }
+
+        /// <summary>
+        /// Gets the JSON for an element of an array literal or a property value of an object literal. Within a pattern in
+        /// #is, a discard ("_") or a variable that isn't declared yet stands for any value rather than a value of its own,
+        /// so a marker for it takes its place (see <see cref="PatternMarkers"/>).
+        /// </summary>
+        private static IJsonToken? ToPatternToken(object? value, EvaluationContext context)
+        {
+            var reader = context.JsonContext.JsonTokenReader;
+
+            return value switch
+            {
+                RangeVariable variable when !context.Scope.ContainsVariable(variable.Name) => PatternMarkers.CreateCapture(reader, variable.Name),
+                MatchDiscard discard when discard.Kind == MatchKind.Discard => PatternMarkers.CreateDiscard(reader),
+                _ => context.CreateTokenFrom(context.ResolveQueryPathIfPresent(value))
+            };
+        }
+
+        /// <summary>
+        /// Evaluates an array pattern's segment (e.g. "2 in ..^3") into the marker that #is matches with, which has what
+        /// each element of the run must match and the run's bounds. A segment only describes elements to match, so it
+        /// can only be used in a pattern.
+        /// </summary>
+        private IJsonToken? EvaluatePatternSegment(ArrayPatternSegmentExpression segment, EvaluationContext context)
+        {
+            if (!context.Token.IsWithinMatchBlock)
+            {
+                throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern, ArrayPatternSegments.Describe(segment));
+            }
+
+            var element = ToPatternToken(EvaluateExpression(segment.Element, context), context);
+            var (left, right) = EvaluateRangeIndexes(segment.Range, context);
+
+            var start = segment.Range.IsStartOmitted ? SegmentBound.Omitted : new SegmentBound(left, segment.Range.StartIndex.IsOffsetFromEnd);
+            var end = segment.Range.IsEndOmitted ? SegmentBound.Omitted : new SegmentBound(right, segment.Range.EndIndex.IsOffsetFromEnd);
+
+            return PatternMarkers.CreateSegment(context.JsonContext.JsonTokenReader, element, start, end);
         }
 
         private object? UnwrapEnumeration(EnumerateAsVariableExpression enumerate, EvaluationContext context)

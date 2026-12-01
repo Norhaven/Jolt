@@ -200,6 +200,14 @@ test('pattern captures resolve to their first use in the pattern', () => {
 	assert.equal(declarationOf(text, nth(text, '@f', 2))?.offset, capture);
 });
 
+test('an array pattern segment\'s variable captures its run, for use later in the case', () => {
+	const text = '{ "#match($.a as @m) into \'r\'": [ { "#is([1, @rest in ..]) && #given(#length(@rest) > 1)": "@rest" } ] }';
+	const capture = nth(text, 'rest in');
+
+	assert.equal(declarationOf(text, nth(text, '@rest', 1))?.offset, capture);
+	assert.equal(declarationOf(text, nth(text, '@rest', 2))?.offset, capture);
+});
+
 test('the innermost declaration is the one that is referred to', () => {
 	const text = '{ "@x": "1", "#foreach(@x in $.a) into \'r\'": [ { "v": "@x" } ], "w": "@x" }';
 
