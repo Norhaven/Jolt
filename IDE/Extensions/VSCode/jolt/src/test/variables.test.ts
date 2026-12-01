@@ -158,6 +158,17 @@ test('variables within string literals are not references', () => {
 	assert.equal(getVariableReferenceAt(text, nth(text, 'name')), undefined);
 });
 
+test('variables interpolated in string literals are references, but doubled braces are text', () => {
+	const text = `{ "@who": "1", "a": "#concat('Hi {@who} and { { 'k': @who } } @name', @x)", "b": "#trim('{{@who}} {'@name'}')" }`;
+
+	assert.equal(declarationOf(text, nth(text, '@who', 1))?.offset, nth(text, 'who'));
+	assert.equal(declarationOf(text, nth(text, '@who', 2))?.offset, nth(text, 'who'));
+	assert.equal(getVariableReferenceAt(text, nth(text, '@who', 3)), undefined);
+	assert.equal(getVariableReferenceAt(text, nth(text, 'name')), undefined);
+	assert.equal(getVariableReferenceAt(text, nth(text, 'name', 1)), undefined);
+	assert.equal(getVariableReferenceAt(text, nth(text, '@x'))?.name, 'x');
+});
+
 test('a reference resolves to a declaration in an earlier property', () => {
 	const text = '{ "@total": "1", "b": "@total" }';
 

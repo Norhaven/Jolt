@@ -169,6 +169,7 @@ namespace Jolt.Evaluation
                 EnumerateAsVariableExpression enumerate => UnwrapEnumeration(enumerate, context),
                 VariableAliasExpression variable => UnwrapVariableAlias(variable, context),
                 LiteralExpression literal => UnwrapLiteralValue(literal, context),
+                InterpolatedStringExpression interpolated => EvaluateInterpolatedString(interpolated, context),
                 PathExpression path => ExtractPath(path, context),
                 MethodCallExpression call => EndChain(ExecuteMethodCall(call, context, isRootExpression)),
                 BinaryExpression binary => EvaluateBinaryExpression(binary, context),
@@ -179,6 +180,63 @@ namespace Jolt.Evaluation
                 TypeLiteralExpression type => UnwrapTypeLiteral(type, context),
                 DiscardExpression discard => UnwrapDiscard(discard, context),
                 _ => default
+            };
+        }
+
+        /// <summary>
+        /// Evaluates a string literal with expressions interpolated in it (e.g. 'Hello {@x.name}!'), giving its text with
+        /// the text of each expression's value in its place.
+        /// </summary>
+        private string EvaluateInterpolatedString(InterpolatedStringExpression interpolated, EvaluationContext context)
+        {
+            var text = new StringBuilder();
+
+            foreach (var part in interpolated.Parts)
+            {
+                if (part is LiteralExpression literal && literal.Type == typeof(string))
+                {
+                    text.Append(literal.Value);
+
+                    continue;
+                }
+
+                text.Append(ToInterpolatedText(EvaluateExpression(part, context), context));
+            }
+
+            return text.ToString();
+        }
+
+        /// <summary>
+        /// Gets the text that an interpolated expression's value is written as in a string literal. Text is written as it
+        /// is, null (including a missing value) as nothing, a boolean as "true" or "false", a number as it's written in
+        /// JSON, and an object or array as its JSON.
+        /// </summary>
+        private static string ToInterpolatedText(object? result, EvaluationContext context)
+        {
+            var value = result switch
+            {
+                EvaluationResult evaluation => evaluation.TransformedToken,
+                QueryPathReference path => context.SelectTokenAt(path),
+                RangeVariable variable => variable.Value,
+                DereferencedPath path => path.MissingPaths.Length > 0 ? default : path.ObtainableToken,
+                SkippedChain _ => default,
+                _ => result
+            };
+
+            if (value is IJsonToken token && !(token is IJsonObject) && !(token is IJsonArray))
+            {
+                value = token.AsValue().ToTypeOf<object>();
+            }
+
+            return value switch
+            {
+                null => string.Empty,
+                string text => text,
+                bool boolean => boolean ? "true" : "false",
+                double number => number.ToString("R", CultureInfo.InvariantCulture),
+                float number => number.ToString("R", CultureInfo.InvariantCulture),
+                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+                var other => other.ToString() ?? string.Empty
             };
         }
 

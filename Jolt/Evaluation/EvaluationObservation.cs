@@ -58,7 +58,12 @@ namespace Jolt.Evaluation
         /// <summary>
         /// An object literal (e.g. "{ 'a': @a }").
         /// </summary>
-        ObjectLiteral
+        ObjectLiteral,
+
+        /// <summary>
+        /// A string literal with expressions interpolated in it (e.g. "'Hello {@x.name}'").
+        /// </summary>
+        InterpolatedString
     }
 
     /// <summary>

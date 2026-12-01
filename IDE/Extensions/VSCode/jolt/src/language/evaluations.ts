@@ -10,7 +10,7 @@ export interface EvaluationRange {
 }
 
 /** The kinds of expression that the language server reports evaluations of. */
-export type EvaluationKind = 'expression' | 'methodCall' | 'variable' | 'path' | 'propertyDereference' | 'index' | 'operator' | 'logicalNot' | 'arrayLiteral' | 'objectLiteral';
+export type EvaluationKind = 'expression' | 'methodCall' | 'variable' | 'path' | 'propertyDereference' | 'index' | 'operator' | 'logicalNot' | 'arrayLiteral' | 'objectLiteral' | 'interpolatedString';
 
 /**
  * What an expression, or part of one, evaluated to during a preview's run, combining each time it was evaluated (e.g.
@@ -162,7 +162,8 @@ const kindNames: Record<EvaluationKind, string> = {
 	operator: 'Operator',
 	logicalNot: 'Logical NOT',
 	arrayLiteral: 'Array literal',
-	objectLiteral: 'Object literal'
+	objectLiteral: 'Object literal',
+	interpolatedString: 'Interpolated string'
 };
 
 /**

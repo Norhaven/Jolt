@@ -157,6 +157,9 @@ namespace Jolt.Evaluation
                 case ObjectLiteralExpression obj:
                     return obj.Properties.Select(x => x.PropertyValue);
 
+                case InterpolatedStringExpression interpolated:
+                    return interpolated.Parts;
+
                 case SlicedVariableExpression sliced:
                     return new Expression[] { sliced.Range };
 

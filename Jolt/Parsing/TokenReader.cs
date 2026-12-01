@@ -346,25 +346,26 @@ namespace Jolt.Parsing
         }
 
         /// <summary>
-        /// Reads the text of a quoted value (e.g. 'text' or into 'name') once its opening quote, at the given offset, has been
-        /// consumed, up to but not including its closing quote, which may be straight after it (e.g. ''). A quote or a
-        /// backslash is included in the text when it's escaped with a backslash (e.g. 'it\'s', or 'C:\\' for text that ends
-        /// in a backslash), and any other backslash is kept as it is (e.g. the "\d" of a pattern). The token's span covers
-        /// the text as it's written, so it's set here, since the text read can differ from it.
+        /// Reads the name of a quoted value (e.g. into 'name') once its opening quote, at the given offset, has been
+        /// consumed, along with its closing quote. A quote is written in it as two quotes (e.g. 'it''s'), and a backslash
+        /// is text like any other character. The token's span covers the name as it's written, without its quotes.
         /// </summary>
         private ExpressionToken TokenForQuotedText(ITokenStream<char> stream, ExpressionTokenCategory category, int? openingQuote)
         {
-            const char Backslash = '\\';
-
             var text = new StringBuilder();
 
-            while (!stream.IsCompleted && stream.CurrentToken != ExpressionToken.SingleQuote)
+            while (true)
             {
+                if (stream.IsCompleted)
+                {
+                    ConsumeClosingQuote(stream);
+                }
+
                 var current = stream.ConsumeCurrent();
 
-                if (current == Backslash && !stream.IsCompleted && (stream.CurrentToken == ExpressionToken.SingleQuote || stream.CurrentToken == Backslash))
+                if (current == ExpressionToken.SingleQuote && !TryConsumeSecond(stream, ExpressionToken.SingleQuote))
                 {
-                    current = stream.ConsumeCurrent();
+                    break;
                 }
 
                 text.Append(current);
@@ -374,13 +375,198 @@ namespace Jolt.Parsing
 
             if (openingQuote is int start && OffsetOf(stream) is int end)
             {
-                // A string literal's span includes its quotes (see IncludeQuotes), and a generated name's doesn't.
-                token.Span = category == ExpressionTokenCategory.StringLiteral
-                    ? ExpressionSpan.FromBounds(start, stream.IsCompleted ? end : end + 1)
-                    : ExpressionSpan.FromBounds(start + 1, end);
+                token.Span = ExpressionSpan.FromBounds(start + 1, end - 1);
             }
 
             return token;
+        }
+
+        /// <summary>
+        /// Reads a string literal from its opening quote. A literal without a "{" that starts an interpolated expression
+        /// is a single token. One with them (e.g. 'Hello {@x.name}!') is read as its start, each piece of its text, the
+        /// tokens of each expression between "{" and "}", and its end, so that every token keeps its place in the
+        /// expression. An expression may contain anything another can, including string literals and object literals of
+        /// its own, since those are read as tokens, so their quotes and braces don't end it.
+        /// </summary>
+        private IEnumerable<ExpressionToken> ReadStringLiteral(ITokenStream<char> stream, EvaluationMode mode)
+        {
+            var openingQuote = OffsetOf(stream);
+
+            stream.ConsumeCurrent();
+
+            var textStart = OffsetOf(stream);
+            var text = ReadStringLiteralText(stream, out var textEnd, out var stop);
+
+            if (stop != StringLiteralStop.OpeningBrace)
+            {
+                var token = new ExpressionToken(text, ExpressionTokenCategory.StringLiteral);
+
+                if (openingQuote is int start && OffsetOf(stream) is int end)
+                {
+                    token.Span = ExpressionSpan.FromBounds(start, end);
+                }
+
+                yield return token;
+
+                EndStringLiteral(stream, text, stop);
+
+                yield break;
+            }
+
+            var startOfString = TokenFrom(ExpressionToken.SingleQuote.ToString(), ExpressionTokenCategory.StartOfInterpolatedString);
+
+            if (openingQuote is int quote)
+            {
+                startOfString.Span = new ExpressionSpan(quote, 1);
+            }
+
+            yield return startOfString;
+
+            while (true)
+            {
+                if (text.Length > 0)
+                {
+                    var textToken = TokenFrom(text, ExpressionTokenCategory.InterpolatedStringText);
+
+                    if (textStart is int from && textEnd is int to)
+                    {
+                        textToken.Span = ExpressionSpan.FromBounds(from, to);
+                    }
+
+                    yield return textToken;
+                }
+
+                if (stop != StringLiteralStop.OpeningBrace)
+                {
+                    var endOfString = TokenFrom(ExpressionToken.SingleQuote.ToString(), ExpressionTokenCategory.EndOfInterpolatedString);
+
+                    if (textEnd is int closingQuote && stop == StringLiteralStop.ClosingQuote)
+                    {
+                        endOfString.Span = new ExpressionSpan(closingQuote, 1);
+                    }
+
+                    EndStringLiteral(stream, text, stop);
+
+                    yield return endOfString;
+
+                    yield break;
+                }
+
+                // The "{" has been consumed along with the text before it.
+
+                var startOfInterpolation = TokenFrom(ExpressionToken.OpenCurlyBrace.ToString(), ExpressionTokenCategory.StartOfInterpolation);
+
+                if (textEnd is int openingBrace)
+                {
+                    startOfInterpolation.Span = new ExpressionSpan(openingBrace, 1);
+                }
+
+                yield return startOfInterpolation;
+
+                while (!stream.IsCompleted && stream.CurrentToken != ExpressionToken.CloseCurlyBrace)
+                {
+                    foreach (var token in ReadTokenFrom(stream, mode))
+                    {
+                        yield return token;
+                    }
+                }
+
+                if (stream.IsCompleted)
+                {
+                    throw _messageProvider.CreateErrorFor<TokenReader>(MessageCategory.Parsing, ExceptionCode.ExpectedEndOfInterpolationInStringLiteralButFoundEndOfExpression);
+                }
+
+                var closingBrace = OffsetOf(stream);
+
+                yield return WithSpanFrom(closingBrace, stream, TokenFromCurrent(stream, ExpressionTokenCategory.EndOfInterpolation));
+
+                textStart = OffsetOf(stream);
+                text = ReadStringLiteralText(stream, out textEnd, out stop);
+            }
+        }
+
+        /// <summary>
+        /// What ended a piece of a string literal's text.
+        /// </summary>
+        private enum StringLiteralStop
+        {
+            ClosingQuote,
+            OpeningBrace,
+            EndOfExpression
+        }
+
+        /// <summary>
+        /// Reads the text of a string literal up to its closing quote or the "{" that starts an interpolated expression,
+        /// either of which is consumed as well, or to the end of the expression. A quote or a brace is written in the text
+        /// as two of them ('', {{ or }}), and a "}" on its own is an error. A backslash is text like any other character
+        /// (e.g. the "\d" of a pattern, or 'C:\'). The offset where the text ends (where what ended it is) is given too.
+        /// </summary>
+        private string ReadStringLiteralText(ITokenStream<char> stream, out int? textEnd, out StringLiteralStop stop)
+        {
+            var text = new StringBuilder();
+
+            while (true)
+            {
+                textEnd = OffsetOf(stream);
+
+                if (stream.IsCompleted)
+                {
+                    stop = StringLiteralStop.EndOfExpression;
+
+                    return text.ToString();
+                }
+
+                var current = stream.ConsumeCurrent();
+
+                if (current == ExpressionToken.SingleQuote && !TryConsumeSecond(stream, ExpressionToken.SingleQuote))
+                {
+                    stop = StringLiteralStop.ClosingQuote;
+
+                    return text.ToString();
+                }
+
+                if (current == ExpressionToken.OpenCurlyBrace && !TryConsumeSecond(stream, ExpressionToken.OpenCurlyBrace))
+                {
+                    stop = StringLiteralStop.OpeningBrace;
+
+                    return text.ToString();
+                }
+
+                if (current == ExpressionToken.CloseCurlyBrace && !TryConsumeSecond(stream, ExpressionToken.CloseCurlyBrace))
+                {
+                    throw _messageProvider.CreateErrorFor<TokenReader>(MessageCategory.Parsing, ExceptionCode.UnableToUseSingleClosingBraceInStringLiteral)
+                        .WithSpan(textEnd is int brace ? new ExpressionSpan(brace, 1) : default(ExpressionSpan?));
+                }
+
+                text.Append(current);
+            }
+        }
+
+        /// <summary>
+        /// Consumes the character after one that has just been consumed when it's the same one, which makes the two of them
+        /// a single character of text (e.g. the '' of 'it''s').
+        /// </summary>
+        private static bool TryConsumeSecond(ITokenStream<char> stream, char character)
+        {
+            return !stream.IsCompleted && stream.TryMatchNextAndConsume(x => x == character);
+        }
+
+        /// <summary>
+        /// Checks how a string literal ended, once its closing quote has been consumed (or the expression has ended
+        /// without one). A backslash doesn't escape a quote, so a quote after one ends the literal. When it's followed by
+        /// more text (e.g. 'it\'s'), the backslash was most likely meant to escape it, as it once did, which is reported.
+        /// </summary>
+        private void EndStringLiteral(ITokenStream<char> stream, string lastText, StringLiteralStop stop)
+        {
+            if (stop == StringLiteralStop.EndOfExpression)
+            {
+                ConsumeClosingQuote(stream);
+            }
+
+            if (lastText.EndsWith("\\") && !stream.IsCompleted && (char.IsLetterOrDigit(stream.CurrentToken) || stream.CurrentToken == ExpressionToken.SingleQuote))
+            {
+                throw _messageProvider.CreateErrorFor<TokenReader>(MessageCategory.Parsing, ExceptionCode.UnableToEscapeQuoteWithBackslashInStringLiteral, lastText);
+            }
         }
 
         /// <summary>
@@ -912,8 +1098,6 @@ namespace Jolt.Parsing
                         stream.ConsumeCurrent();
 
                         yield return TokenForQuotedText(stream, ExpressionTokenCategory.GeneratedNameIdentifier, openingQuote);
-
-                        ConsumeClosingQuote(stream);
                     }
                     else if (stream.CurrentToken == ExpressionToken.At)
                     {
@@ -935,13 +1119,10 @@ namespace Jolt.Parsing
             }
             else if (stream.CurrentToken == ExpressionToken.SingleQuote)
             {
-                var openingQuote = OffsetOf(stream);
-
-                stream.ConsumeCurrent();
-
-                yield return TokenForQuotedText(stream, ExpressionTokenCategory.StringLiteral, openingQuote);
-
-                ConsumeClosingQuote(stream);
+                foreach (var token in ReadStringLiteral(stream, mode))
+                {
+                    yield return token;
+                }
             }
             else if (stream.CurrentToken == ExpressionToken.DollarSign)
             {
@@ -1049,7 +1230,9 @@ namespace Jolt.Parsing
             }
             else if (char.IsLetter(stream.CurrentToken))
             {
-                var possibleBoolToken = TokenUntilMatchedWith(stream, ExpressionTokenCategory.BooleanLiteral, ExpressionToken.Comma, ExpressionToken.CloseParentheses, ExpressionToken.Whitespace);
+                // A "}" ends it too, for one that ends an expression interpolated in a string literal (e.g. 'Found: {true}').
+
+                var possibleBoolToken = TokenUntilMatchedWith(stream, ExpressionTokenCategory.BooleanLiteral, ExpressionToken.Comma, ExpressionToken.CloseParentheses, ExpressionToken.Whitespace, ExpressionToken.CloseCurlyBrace);
 
                 if (bool.TryParse(possibleBoolToken.Value, out var value))
                 {

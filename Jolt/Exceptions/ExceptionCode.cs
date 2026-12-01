@@ -293,6 +293,14 @@ namespace Jolt.Exceptions
         [Description("JLT588")]
         UnableToPerformNumericLibraryCallOnNonNumericValue,
         [Description("JLT589")]
-        UnableToRegisterMethodWithSameNameAsStandardLibraryMethod
+        UnableToRegisterMethodWithSameNameAsStandardLibraryMethod,
+        [Description("JLT590")]
+        ExpectedEndOfInterpolationInStringLiteralButFoundEndOfExpression,
+        [Description("JLT591")]
+        ExpectedExpressionWithinInterpolationInStringLiteral,
+        [Description("JLT592")]
+        UnableToUseSingleClosingBraceInStringLiteral,
+        [Description("JLT593")]
+        UnableToEscapeQuoteWithBackslashInStringLiteral
     }
 }

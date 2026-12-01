@@ -8,7 +8,9 @@
     "usedNonStatementMethodInWhen": "AttemptedToUseNonStatementMethodWithinWhenLibraryCall",
     "externalMethodException": "ExternalMethodInvocationCausedAnException",
     "nullValueInLibraryCall": "UnableToPerformLibraryCallOnNullValue",
-    "dereferencedMissingProperty": "AttemptedToDereferenceMissingPath"
+    "dereferencedMissingProperty": "AttemptedToDereferenceMissingPath",
+    "nonNumericValueInNumericMethod": "UnableToPerformNumericLibraryCallOnNonNumericValue",
+    "missingRequiredParameter": "MissingRequiredMethodParameter"
   },
   "testGroups": [
     {
@@ -6725,6 +6727,107 @@
           }
         },
         {
+          "name": "AddSeconds works with positive, negative and fractional second values",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "positive": "#addSeconds(@x, 90)",
+            "negative": "#addSeconds(@x, -30)",
+            "fractional": "#addSeconds(@x, 1.5)"
+          },
+          "result": {
+            "positive": "2024-01-15T10:31:30.0000000",
+            "negative": "2024-01-15T10:29:30.0000000",
+            "fractional": "2024-01-15T10:30:01.5000000"
+          }
+        },
+        {
+          "name": "AddMonths works with positive and negative month values, across years",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "positive": "#addMonths(@x, 2)",
+            "negative": "#addMonths(@x, -1)",
+            "acrossYears": "#addMonths(@x, 14)"
+          },
+          "result": {
+            "positive": "2024-03-15T10:30:00.0000000",
+            "negative": "2023-12-15T10:30:00.0000000",
+            "acrossYears": "2025-03-15T10:30:00.0000000"
+          }
+        },
+        {
+          "name": "AddMonths gives the last day of a shorter month rather than overflowing into the next",
+          "transformer": {
+            "leapYear": "#addMonths('2024-01-31T00:00:00', 1)",
+            "otherYear": "#addMonths('2023-01-31T00:00:00', 1)"
+          },
+          "result": {
+            "leapYear": "2024-02-29T00:00:00.0000000",
+            "otherYear": "2023-02-28T00:00:00.0000000"
+          }
+        },
+        {
+          "name": "AddYears works with positive and negative year values, and a range variable",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "@years": 10,
+            "positive": "#addYears(@x, 1)",
+            "negative": "#addYears(@x, -4)",
+            "variable": "#addYears(@x, @years)"
+          },
+          "result": {
+            "positive": "2025-01-15T10:30:00.0000000",
+            "negative": "2020-01-15T10:30:00.0000000",
+            "variable": "2034-01-15T10:30:00.0000000"
+          }
+        },
+        {
+          "name": "AddYears from the 29th of February gives the 28th in a year that isn't a leap year",
+          "transformer": {
+            "resultValue": "#addYears('2024-02-29T08:00:00', 1)"
+          },
+          "result": {
+            "resultValue": "2025-02-28T08:00:00.0000000"
+          }
+        },
+        {
+          "name": "ToEpoch gives the Unix epoch time in seconds, taking a date and time without an offset to be in UTC",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "withoutOffset": "#toEpoch(@x)",
+            "utc": "#toEpoch('2024-01-15T10:30:00Z')",
+            "withOffset": "#toEpoch('2024-01-15T12:30:00+02:00')",
+            "dateOnly": "#toEpoch('2024-01-15')",
+            "epoch": "#toEpoch('1970-01-01T00:00:00Z')",
+            "beforeEpoch": "#toEpoch('1969-12-31T23:59:59Z')"
+          },
+          "result": {
+            "withoutOffset": 1705314600,
+            "utc": 1705314600,
+            "withOffset": 1705314600,
+            "dateOnly": 1705276800,
+            "epoch": 0,
+            "beforeEpoch": -1
+          }
+        },
+        {
+          "name": "ToEpoch leaves out fractions of a second",
+          "transformer": {
+            "resultValue": "#toEpoch('2024-01-15T10:30:00.999Z')"
+          },
+          "result": {
+            "resultValue": 1705314600
+          }
+        },
+        {
+          "name": "ToEpoch works at the end of a pipe of date methods",
+          "transformer": {
+            "resultValue": "#valueOf($.isoDateString)->#addDays(1)->#toEpoch()"
+          },
+          "result": {
+            "resultValue": 1705401000
+          }
+        },
+        {
           "name": "Date arithmetic chain: parseDateTime then format",
           "transformer": {
             "@parsed": "#parseDateTime($.customFormattedDate, 'MM/dd/yyyy')",
@@ -7981,14 +8084,22 @@
             "formatDateTime": "#formatDateTime(@v.date, @v.format)",
             "addDays": "#addDays(@v.date, @v.count)",
             "addHours": "#addHours(@v.date, @v.count)",
-            "addMinutes": "#addMinutes(@v.date, @v.count)"
+            "addMinutes": "#addMinutes(@v.date, @v.count)",
+            "addSeconds": "#addSeconds(@v.date, @v.count)",
+            "addMonths": "#addMonths(@v.date, @v.count)",
+            "addYears": "#addYears(@v.date, @v.count)",
+            "toEpoch": "#toEpoch(@v.date)"
           },
           "result": {
             "parseDateTime": "2024-01-15T10:30:00.0000000",
             "formatDateTime": "2024-01-15",
             "addDays": "2024-01-17T10:30:00.0000000",
             "addHours": "2024-01-15T12:30:00.0000000",
-            "addMinutes": "2024-01-15T10:32:00.0000000"
+            "addMinutes": "2024-01-15T10:32:00.0000000",
+            "addSeconds": "2024-01-15T10:30:02.0000000",
+            "addMonths": "2024-03-15T10:30:00.0000000",
+            "addYears": "2026-01-15T10:30:00.0000000",
+            "toEpoch": 1705314600
           }
         },
         {
@@ -8463,6 +8574,317 @@
           },
           "exceptionCode": "externalMethodException",
           "rootExceptionCode": "UnableToPerformLoopLibraryCallOnNonLoopableToken"
+        }
+      ]
+    },
+    {
+      "name": "Abs, floor and ceiling work on a single number",
+      "source": {
+        "negativeInteger": -3,
+        "negativeDecimal": -2.5,
+        "positiveDecimal": 2.5,
+        "wholeDecimal": -2.0,
+        "fraction": 0.25,
+        "text": "5",
+        "flag": true,
+        "values": { "price": -7.75 }
+      },
+      "tests": [
+        {
+          "name": "Abs gives the magnitude of whole and decimal numbers, keeping whole numbers whole",
+          "transformer": {
+            "integer": "#abs($.negativeInteger)",
+            "decimal": "#abs($.negativeDecimal)",
+            "wholeDecimal": "#abs($.wholeDecimal)",
+            "literal": "#abs(-4)",
+            "positive": "#abs($.positiveDecimal)"
+          },
+          "result": {
+            "integer": 3,
+            "decimal": 2.5,
+            "wholeDecimal": 2,
+            "literal": 4,
+            "positive": 2.5
+          }
+        },
+        {
+          "name": "Floor rounds down to a whole number, toward negative infinity",
+          "transformer": {
+            "negative": "#floor($.negativeDecimal)",
+            "positive": "#floor($.positiveDecimal)",
+            "fraction": "#floor($.fraction)",
+            "integer": "#floor($.negativeInteger)"
+          },
+          "result": {
+            "negative": -3,
+            "positive": 2,
+            "fraction": 0,
+            "integer": -3
+          }
+        },
+        {
+          "name": "Ceiling rounds up to a whole number, toward positive infinity",
+          "transformer": {
+            "negative": "#ceiling($.negativeDecimal)",
+            "positive": "#ceiling($.positiveDecimal)",
+            "fraction": "#ceiling($.fraction)",
+            "negativeFraction": "#ceiling(-0.25)",
+            "integer": "#ceiling($.negativeInteger)"
+          },
+          "result": {
+            "negative": -2,
+            "positive": 3,
+            "fraction": 1,
+            "negativeFraction": 0,
+            "integer": -3
+          }
+        },
+        {
+          "name": "Numeric methods work with variables, dereferences, expressions and pipes",
+          "transformer": {
+            "@v": "#valueOf($.values)",
+            "@d": "#valueOf($.negativeDecimal)",
+            "variable": "#floor(@d)",
+            "dereference": "#abs(@v.price)",
+            "expression": "#ceiling(#valueOf($.positiveDecimal) * 3)",
+            "piped": "#valueOf($.negativeDecimal)->#abs()->#ceiling()"
+          },
+          "result": {
+            "variable": -3,
+            "dereference": 7.75,
+            "expression": 8,
+            "piped": 3
+          }
+        },
+        {
+          "name": "Abs of a string is an error, even one that holds a number",
+          "transformer": {
+            "result": "#abs($.text)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "nonNumericValueInNumericMethod"
+        },
+        {
+          "name": "Floor of a boolean is an error",
+          "transformer": {
+            "result": "#floor($.flag)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "nonNumericValueInNumericMethod"
+        },
+        {
+          "name": "Ceiling of an object is an error",
+          "transformer": {
+            "result": "#ceiling($.values)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "nonNumericValueInNumericMethod"
+        },
+        {
+          "name": "A numeric method's error can be caught with try, which gives its code",
+          "transformer": {
+            "result": "#try(#abs($.text), @e: @e.code)"
+          },
+          "result": {
+            "result": "JLT588"
+          }
+        }
+      ]
+    },
+    {
+      "name": "All, count, first and last query an array with a lambda",
+      "source": {
+        "numbers": [ 1, 2, 3, 4 ],
+        "empty": [],
+        "orders": [ { "id": "a", "total": 5 }, { "id": "b", "total": 30 }, { "id": "c", "total": 12 } ],
+        "mixedAfterMatch": [ 6, "text" ],
+        "mixedBeforeMatch": [ "text", 6 ]
+      },
+      "tests": [
+        {
+          "name": "All is true when every element matches, and for an empty array",
+          "transformer": {
+            "every": "#all($.numbers, @x: @x > 0)",
+            "notEvery": "#all($.numbers, @x: @x > 1)",
+            "empty": "#all($.empty, @x: @x > 1)",
+            "dereference": "#all($.orders, @x: @x.total >= 5)"
+          },
+          "result": {
+            "every": true,
+            "notEvery": false,
+            "empty": true,
+            "dereference": true
+          }
+        },
+        {
+          "name": "All stops at the first element that doesn't match",
+          "transformer": {
+            "result": "#all($.mixedBeforeMatch, @x: #isInteger(@x))"
+          },
+          "result": {
+            "result": false
+          }
+        },
+        {
+          "name": "Count gives how many elements match",
+          "transformer": {
+            "matching": "#count($.numbers, @x: @x > 2)",
+            "none": "#count($.numbers, @x: @x > 9)",
+            "empty": "#count($.empty, @x: @x > 2)",
+            "dereference": "#count($.orders, @x: @x.total > 10)"
+          },
+          "result": {
+            "matching": 2,
+            "none": 0,
+            "empty": 0,
+            "dereference": 2
+          }
+        },
+        {
+          "name": "First gives the first element, or the first that matches, or null when there's none",
+          "transformer": {
+            "first": "#first($.numbers)",
+            "firstMatching": "#first($.numbers, @x: @x > 2)",
+            "noMatch": "#first($.numbers, @x: @x > 9)",
+            "empty": "#first($.empty)",
+            "object": "#first($.orders, @x: @x.total > 10)"
+          },
+          "result": {
+            "first": 1,
+            "firstMatching": 3,
+            "noMatch": null,
+            "empty": null,
+            "object": { "id": "b", "total": 30 }
+          }
+        },
+        {
+          "name": "Last gives the last element, or the last that matches, or null when there's none",
+          "transformer": {
+            "last": "#last($.numbers)",
+            "lastMatching": "#last($.numbers, @x: @x < 3)",
+            "noMatch": "#last($.numbers, @x: @x > 9)",
+            "empty": "#last($.empty)",
+            "object": "#last($.orders, @x: @x.total > 10)"
+          },
+          "result": {
+            "last": 4,
+            "lastMatching": 2,
+            "noMatch": null,
+            "empty": null,
+            "object": { "id": "c", "total": 12 }
+          }
+        },
+        {
+          "name": "First and last stop at the element that matches, so later elements aren't tested",
+          "transformer": {
+            "first": "#first($.mixedAfterMatch, @x: @x > 5)",
+            "last": "#last($.mixedBeforeMatch, @x: @x > 5)"
+          },
+          "result": {
+            "first": 6,
+            "last": 6
+          }
+        },
+        {
+          "name": "All, count, first and last work with variables, pipes and dereferences of their results",
+          "transformer": {
+            "@numbers": "#valueOf($.numbers)",
+            "@limit": 2,
+            "all": "#all(@numbers, @x: @x <= 4)",
+            "count": "@numbers->#count(@x: @x > @limit)",
+            "first": "#valueOf($.numbers)->#where(@x: @x > 1)->#first()",
+            "last": "#valueOf($.orders)->#last()",
+            "@cheapest": "#first($.orders, @x: @x.total < 10)",
+            "cheapestId": "@cheapest.id"
+          },
+          "result": {
+            "all": true,
+            "count": 2,
+            "first": 2,
+            "last": { "id": "c", "total": 12 },
+            "cheapestId": "a"
+          }
+        },
+        {
+          "name": "Count requires a lambda",
+          "transformer": {
+            "result": "#count($.numbers)"
+          },
+          "exceptionCode": "missingRequiredParameter"
+        }
+      ]
+    },
+    {
+      "name": "IndexOf finds the index of the first element that matches a lambda",
+      "source": {
+        "numbers": [ 5, 8, 13, 8 ],
+        "empty": [],
+        "orders": [ { "id": "a", "total": 5 }, { "id": "b", "total": 30 }, { "id": "c", "total": 12 } ],
+        "mixedAfterMatch": [ 6, "text" ],
+        "text": "hello"
+      },
+      "tests": [
+        {
+          "name": "IndexOf with a lambda gives the index of the first matching element, or -1 when there's none",
+          "transformer": {
+            "first": "#indexOf($.numbers, @x: @x > 6)",
+            "none": "#indexOf($.numbers, @x: @x > 99)",
+            "empty": "#indexOf($.empty, @x: @x > 1)",
+            "dereference": "#indexOf($.orders, @x: @x.id == 'c')"
+          },
+          "result": {
+            "first": 1,
+            "none": -1,
+            "empty": -1,
+            "dereference": 2
+          }
+        },
+        {
+          "name": "IndexOf with a lambda stops at the first matching element, so later elements aren't tested",
+          "transformer": {
+            "result": "#indexOf($.mixedAfterMatch, @x: @x > 5)"
+          },
+          "result": {
+            "result": 0
+          }
+        },
+        {
+          "name": "IndexOf with a lambda works with variables and pipes",
+          "transformer": {
+            "@orders": "#valueOf($.orders)",
+            "@limit": 10,
+            "variable": "#indexOf(@orders, @x: @x.total > @limit)",
+            "piped": "#valueOf($.numbers)->#indexOf(@x: @x == 13)"
+          },
+          "result": {
+            "variable": 1,
+            "piped": 2
+          }
+        },
+        {
+          "name": "IndexOf still finds a value in an array and text in a string",
+          "transformer": {
+            "value": "#indexOf($.numbers, 8)",
+            "text": "#indexOf($.text, 'l')"
+          },
+          "result": {
+            "value": 1,
+            "text": 2
+          }
+        },
+        {
+          "name": "IndexOf with a lambda in a string is an error",
+          "transformer": {
+            "result": "#indexOf($.text, @x: @x == 'l')"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "A lambda is still an error for a parameter of another library method that takes a value",
+          "transformer": {
+            "result": "#contains($.numbers, @x: @x > 6)"
+          },
+          "exceptionCode": "lambdaUsedForNonDelegate"
         }
       ]
     }

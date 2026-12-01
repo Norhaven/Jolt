@@ -1,7 +1,8 @@
 {
     "#foreach(@value;@index in $.path) into @results": [
         {
-            "name": "@value->#substring(2..10)"
+            "name": "@value->#substring(2..10)",
+            "i": "('Index is {@index}!')"
         }
     ],
     "#match(@results as @item) into 'result'": [

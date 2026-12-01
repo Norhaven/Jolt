@@ -14,7 +14,7 @@ A transformer is ordinary JSON. Jolt looks for **expressions** inside its proper
 | `#name(...)` | A [method call](../methods-and-piping/). Names are case-sensitive. | `#valueOf($.a)` |
 | `$...` | A JSON Path into the source document | `$.order.items` |
 | `@name` | A [range variable](../variables/) | `@total` |
-| `'text'` | A string literal, which is always text, even when it looks like a path (e.g. `'$.a'`) | `'hello'` |
+| `'text'` | A [string literal](#string-literals), which is always text, even when it looks like a path (e.g. `'$.a'`), except for any [expressions between `{` and `}`](#interpolated-expressions) | `'hello {@name}'` |
 | `->` | [Pipe](../methods-and-piping/#piping) a value into a method's first parameter | `@x->#length()` |
 | `?->` | [Pipe](../null-handling/) a value only when it isn't null, otherwise skip the rest of the chain | `@x.name?->#trim()` |
 | `@x: ...` | A [lambda](../lambdas/) | `@x: @x.price > 10` |
@@ -32,6 +32,54 @@ Each property name or value that contains an expression must hold exactly one co
 | `#valueOf($.a))` | Leftover closing parenthesis |
 | `#valueOf($.a) @b` | Two expressions with no operator between them |
 | `#valueOf($.a) ==` | An operator with nothing after it |
+
+## String literals
+
+A string literal is text between single quotes, such as `'hello'`, and may be empty (`''`). A quote or a brace that's part of the text is written twice: `''` for `'`, `{{` for `{` and `}}` for `}`. A backslash is text like any other character, so `'\d+'` is the text `\d+`, though the transformer's JSON needs it written as `\\`, as it does for any backslash in a JSON string:
+
+```jolt
+{
+    "isOBrien": "#valueOf($.name) == 'O''Brien'",
+    "folder": "('C:\\temp\\')",
+    "braces": "('{{ and }}')"
+}
+```
+
+These give `true` for an `O'Brien`, `C:\temp\`, and `{ and }`.
+
+:::note
+In earlier versions of Jolt, a backslash escaped a quote or a backslash in a string literal (`'it\'s'` and `'C:\\'`). Those are now written `'it''s'` and `'C:\'`. A string literal that still has a backslash before a quote with more text after it, such as `'it\'s'`, is reported as [`JLT593`](../../reference/errors/jlt593/).
+:::
+
+### Interpolated expressions
+
+An expression between `{` and `}` in a string literal is evaluated, and its value takes its place in the text:
+
+```jolt
+{
+    "greeting": "('Hello {$.customer.name}!')",
+    "summary": "('{#length($.items)} items for {$.customer.name}')",
+    "labels": "#select($.items, @x: '{@x.sku} x {@x.quantity * 2}')"
+}
+```
+
+A value is only an expression when it starts with one of `#`, `@`, `(`, `[`, `{` or `!`, so a value that's only a string literal goes in parentheses, as `greeting` and `summary` do. Without them, it's written out as the text it is, quotes and braces included.
+
+Each value is written as text like this:
+
+| Value | Written as |
+| ----- | ---------- |
+| Text | As it is |
+| A number | As it's written in JSON, e.g. `3` or `1.5` |
+| A boolean | `true` or `false` |
+| Null, or a missing path | Nothing |
+| An object or array | Its JSON, e.g. `{"a":1}` or `[1,2]` |
+
+Any expression can go between the braces, including method calls, operators, variables, and string and object literals of their own, whose quotes and braces don't end it. For example, `'Tags: {#joinWith($.tags, ', ')}'` joins the tags with a comma.
+
+Braces meant as text are written twice, including those of a regular expression, such as `'\d{{3}}'` for `\d{3}`. So `'{{@x}}'` is the text `{@x}`, and `'{{{@x}}}'` is the value of `@x` in braces. Within the expression itself, braces aren't doubled, so `'{ { 'a': 1 }}'` ends an object literal and then the expression.
+
+Braces that are empty or hold more than one expression are an error ([`JLT591`](../../reference/errors/jlt591/)), as are a `{` that's never closed ([`JLT590`](../../reference/errors/jlt590/)) and a `}` of text that isn't doubled ([`JLT592`](../../reference/errors/jlt592/)).
 
 ## Where expressions appear
 

@@ -18,6 +18,7 @@ namespace Jolt.Parsing.Parsers
         LogicalNot,
         ObjectLiteral,
         TypeLiteral,
-        Discard
+        Discard,
+        InterpolatedString
     }
 }

@@ -241,6 +241,17 @@ test('a reference that is a whole value takes the declared value as it is', opti
 	assert.equal(await inlineResult('{ "@¦x": "literal text", "b": "@x", "c": "#concat(@x, \'!\')" }'), '{ "b": "literal text", "c": "#concat(\'literal text\', \'!\')" }');
 	assert.equal(await inlineResult('{ "@¦x": 3, "b": "@x", "c": "#toString(@x)" }'), '{ "b": 3, "c": "#toString(3)" }');
 	assert.match(await inlineDisabled('{ "@¦x": [1], "b": "#length(@x)" }'), /whole of a value/);
+	// Quotes and braces are doubled in a string literal, so that they stay text, and a backslash is text as it is.
+	assert.equal(
+		await inlineResult('{ "@¦x": "it\'s {b} C:\\\\", "c": "#concat(@x, \'!\')" }'),
+		'{ "c": "#concat(\'it\'\'s {{b}} C:\\\\\', \'!\')" }');
+	assert.equal(await inlineResult('{ "@¦x": "a {b}", "c": "@x" }'), '{ "c": "a {b}" }');
+});
+
+test('an expression interpolated in a string literal can be extracted to a variable', options, async () => {
+	assert.equal(
+		await extractResult('{ "a": "#trim(\'Hi {«#valueOf($.name)»}!\')" }'),
+		'{ "@valueOf": "#valueOf($.name)", "a": "#trim(\'Hi {@valueOf}!\')" }');
 });
 
 test('a variable is only inlined where its value means the same', options, async () => {

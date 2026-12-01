@@ -51,6 +51,17 @@ Transformers are JSON, but may also have comments (`// ...` and `/* ... */`, as 
 
 The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=Norhaven.jolt) expects transformers with comments to be in `.jolt.jsonc` files, and keeps `.jolt.json` files strict JSON.
 
+Text within an expression is written as a string literal in single quotes, such as `'hello'`. A string literal can include the value of any expression by putting it between `{` and `}`, which is called interpolation:
+
+```json
+{
+    "greeting": "('Hello {$.customer.name}, you have {#length($.orders)} orders')",
+    "labels": "#select($.orders, @x: 'Order {@x.id}: {@x.total * 1.2}')"
+}
+```
+
+A value is only an expression when it starts with something like `#`, `@` or `(`, so a value that's just a string literal goes in parentheses, as `greeting` does above. Null, or a missing value, is written as nothing, and an object or array as its JSON. A quote or a brace that's part of the text is written twice (`''`, `{{` and `}}`), so `"('It''s {{not interpolated}}')"` gives `It's {not interpolated}`. A backslash is text like any other character, so a regular expression such as `'^\\d{{3}}$'` needs only JSON's own escaping of its backslash.
+
 As a quick note before we move on, each property name or value that contains an expression must hold exactly one complete expression. Anything left over after it, such as an extra closing parenthesis (`#valueOf($.a))`) or a second expression without an operator between them (`#valueOf($.a) @b`), is a parsing error, as is an operator with nothing after it (`#valueOf($.a) == `).
 
 ## Methods

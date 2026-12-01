@@ -17,7 +17,7 @@ test('finds the transformer names given to #transformWith', () => {
 test('only literal names are found, and not text that looks like a call', () => {
 	assert.deepEqual(namesIn({
 		a: '#transformWith($.address, @name)',
-		b: '\'#transformWith($.a, \\\'quoted\\\')\'',
+		b: '\'#transformWith($.a, \'\'quoted\'\')\'',
 		c: '#transformWith($.address)',
 		d: '#transformWith($.address, \'unfinished'
 	}), []);

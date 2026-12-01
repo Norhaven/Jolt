@@ -144,6 +144,8 @@ namespace Jolt.Evaluation
                     return EvaluationObservationKind.ArrayLiteral;
                 case ObjectLiteralExpression _:
                     return EvaluationObservationKind.ObjectLiteral;
+                case InterpolatedStringExpression _:
+                    return EvaluationObservationKind.InterpolatedString;
                 default:
                     return null;
             }

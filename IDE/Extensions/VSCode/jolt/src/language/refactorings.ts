@@ -67,12 +67,17 @@ const kinds: Record<string, TokenKind> = {
 	OpenParenthesesGroup: 'open',
 	StartOfIndexerOrArrayLiteral: 'open',
 	StartOfObjectLiteral: 'open',
+	StartOfInterpolatedString: 'open',
+	StartOfInterpolation: 'open',
 	CloseParenthesesGroup: 'close',
 	EndOfIndexerOrArrayLiteral: 'close',
 	EndOfObjectLiteral: 'close',
+	EndOfInterpolatedString: 'close',
+	EndOfInterpolation: 'close',
 	ParameterSeparator: 'comma',
 	LambdaSeparatorOrObjectLiteralPropertySeparator: 'colon',
 	StringLiteral: 'literal',
+	InterpolatedStringText: 'literal',
 	BooleanLiteral: 'literal',
 	NullLiteral: 'literal',
 	TypeLiteral: 'literal',
@@ -609,8 +614,9 @@ function toInlineExpression(text: string, value: Node, read: ExpressionReader): 
 	}
 
 	if (!found.isExpression) {
-		// Literal text becomes a Jolt string literal. Backslashes and quotes would need escaping, so they aren't inlined.
-		return /[\\']/.test(content) ? undefined : { text: `'${content}'`, isPrimary: false, isVariable: false, isCall: false };
+		// Literal text becomes a Jolt string literal, with its quotes and braces doubled so that they stay text. It's the
+		// raw text of the JSON string, so a JSON escape sequence (e.g. \") stays as it is, and stays valid JSON.
+		return { text: `'${content.replace(/['{}]/g, '$&$&')}'`, isPrimary: false, isVariable: false, isCall: false };
 	}
 
 	if (found.error) {

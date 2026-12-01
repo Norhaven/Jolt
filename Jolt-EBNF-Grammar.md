@@ -646,20 +646,35 @@ property-name-char
     ;
 
 ### Jolt string literals use single quotes inside expression strings.
-### A single quote or a backslash is included by escaping it with a
-### backslash ("\'" or "\\"), e.g. 'it\'s' is the text it's and 'C:\\'
-### is the text C:\.  Any other backslash is kept as it is, e.g. '\d+'
-### is the text \d+.  A literal may be empty ('').  In a transformer's
-### JSON, each backslash is itself escaped:
-### "#valueOf($.name) == 'O\\'Brien'".
+### A single quote or a brace is included by writing it twice ("''",
+### "{{" or "}}"), e.g. 'it''s' is the text it's and '\d{{3}}' is the
+### text \d{3}.  A backslash is an ordinary character, e.g. 'C:\' is
+### the text C:\ (written "('C:\\')" in a transformer's JSON, which
+### escapes it).  A literal may be empty ('').  A backslash before a
+### quote that ends a literal, followed by more text (e.g. 'it\'s'),
+### is an error (JLT593), as the way quotes were escaped before.
+###
+### An expression between a single "{" and its "}" is interpolated:
+### it's evaluated, and its value is written in its place as text, e.g.
+### 'Hello {@x.name}!'.  Text is written as it is, a number as it is in
+### JSON, a boolean as true or false, null (or a missing value) as
+### nothing, and an object or array as its JSON.  The expression may
+### hold string and object literals of its own, whose quotes and braces
+### don't end it, and aren't doubled.  A single "}" in the text is an
+### error (JLT592).
 string-literal
-    = "'" { string-char } "'"
+    = "'" { string-char | interpolation } "'"
     ;
 
 string-char
-    = "\'"
-    | "\\"
-    | ? any character except "'" ?
+    = "''"
+    | "{{"
+    | "}}"
+    | ? any character except "'", "{" and "}" ?
+    ;
+
+interpolation
+    = "{" value-expression "}"
     ;
 
 number-literal

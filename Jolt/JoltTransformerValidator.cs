@@ -537,6 +537,12 @@ namespace Jolt
                             yield return issue;
                     break;
 
+                case InterpolatedStringExpression interpolated:
+                    foreach (var part in interpolated.Parts)
+                        foreach (var issue in ValidateExpression(part, mode, scope, path, isWithinArguments))
+                            yield return issue;
+                    break;
+
                 // SlicedVariableExpression and PropertyDereferenceExpression must precede RangeVariableExpression
                 // since they both extend it.
 

@@ -4,7 +4,11 @@
     "invalidMethodUseInPropertyName": "UnableToUseMethodWithinPropertyName",
     "lambdaUsedForNonDelegate": "UnableToUseLambdaAsArgumentForNonDelegateParameter",
     "nonLambdaUsedForDelegate": "DelegateParameterRequiresLambdaArgument",
-    "unableToConvertArrayToType": "UnableToConvertJsonArrayToRequiredParameterType"
+    "unableToConvertArrayToType": "UnableToConvertJsonArrayToRequiredParameterType",
+    "emptyInterpolation": "ExpectedExpressionWithinInterpolationInStringLiteral",
+    "interpolationNotClosed": "ExpectedEndOfInterpolationInStringLiteralButFoundEndOfExpression",
+    "singleClosingBrace": "UnableToUseSingleClosingBraceInStringLiteral",
+    "backslashBeforeQuote": "UnableToEscapeQuoteWithBackslashInStringLiteral"
   },
   "testGroups": [
     {
@@ -159,18 +163,18 @@
       ]
     },
     {
-      "name": "String literals with escaped quotes",
+      "name": "String literals with quotes and backslashes",
       "source": {
         "name": "O'Brien"
       },
       "tests": [
         {
-          "name": "A quote escaped with a backslash is part of the string",
+          "name": "Two quotes are a single quote in the string",
           "transformer": {
-            "joined": "['it\\'s', 'fine']->#joinWith(' ')",
-            "onlyQuotes": "['\\'', 'quoted', '\\'']->#joinWith('|')",
-            "inObject": "{ 'text': 'don\\'t', 'it\\'s': 1 }",
-            "compared": "#valueOf($.name) == 'O\\'Brien'"
+            "joined": "['it''s', 'fine']->#joinWith(' ')",
+            "onlyQuotes": "['''', 'quoted', '''']->#joinWith('|')",
+            "inObject": "{ 'text': 'don''t', 'it''s': 1 }",
+            "compared": "#valueOf($.name) == 'O''Brien'"
           },
           "result": {
             "joined": "it's fine",
@@ -180,28 +184,28 @@
           }
         },
         {
-          "name": "A backslash that isn't before a quote is kept as it is",
+          "name": "A backslash is text like any other character, so a string can end in one",
           "transformer": {
-            "backslash": "['a\\b', '\\d+']->#joinWith(',')"
+            "backslash": "['a\\b', '\\d+']->#joinWith(',')",
+            "endsInBackslash": "['C:\\', 'temp\\']->#joinWith('|')",
+            "onlyABackslash": "['\\', 'x']->#joinWith('|')",
+            "backslashThenQuote": "['a\\''b']->#joinWith('|')",
+            "inObject": "{ 'path': 'C:\\' }"
           },
           "result": {
-            "backslash": "a\\b,\\d+"
-          }
-        },
-        {
-          "name": "A backslash escaped with a backslash is a single backslash, so a string can end in one",
-          "transformer": {
-            "endsInBackslash": "['C:\\\\', 'temp\\\\']->#joinWith('|')",
-            "onlyABackslash": "['\\\\', 'x']->#joinWith('|')",
-            "backslashThenQuote": "['a\\\\\\'b']->#joinWith('|')",
-            "inObject": "{ 'path': 'C:\\\\' }"
-          },
-          "result": {
+            "backslash": "a\\b,\\d+",
             "endsInBackslash": "C:\\|temp\\",
             "onlyABackslash": "\\|x",
             "backslashThenQuote": "a\\'b",
             "inObject": { "path": "C:\\" }
           }
+        },
+        {
+          "name": "A backslash before a quote doesn't escape it, which throws an exception when text follows the quote",
+          "transformer": {
+            "value": "['it\\'s']->#joinWith('')"
+          },
+          "exceptionCode": "backslashBeforeQuote"
         }
       ]
     },
@@ -228,6 +232,163 @@
             "comparedToEmpty": true,
             "comparedToText": false
           }
+        }
+      ]
+    },
+    {
+      "name": "String literals with interpolated expressions",
+      "source": {
+        "name": "Ann",
+        "count": 3,
+        "price": 1.5,
+        "active": true,
+        "missing": null,
+        "tags": [
+          "a",
+          "b"
+        ],
+        "address": {
+          "city": "Oslo"
+        },
+        "items": [
+          {
+            "id": 1,
+            "name": "x"
+          },
+          {
+            "id": 2,
+            "name": "y"
+          }
+        ]
+      },
+      "tests": [
+        {
+          "name": "An expression between braces is replaced by its value",
+          "transformer": {
+            "greeting": "#trim('Hello {$.name}!')",
+            "onlyAnExpression": "#trim('{$.name}')",
+            "several": "#trim('{$.name} has {$.count} at {$.price}')",
+            "adjacent": "#trim('{$.count}{$.count}')",
+            "withoutBraces": "#trim('Hello')",
+            "compared": "#valueOf($.name) == '{$.name}'",
+            "pipedFrom": "['{$.name}  ']->#joinWith('')->#trim()"
+          },
+          "result": {
+            "greeting": "Hello Ann!",
+            "onlyAnExpression": "Ann",
+            "several": "Ann has 3 at 1.5",
+            "adjacent": "33",
+            "withoutBraces": "Hello",
+            "compared": true,
+            "pipedFrom": "Ann"
+          }
+        },
+        {
+          "name": "A value is written as text, with null as nothing and an object or array as its JSON",
+          "transformer": {
+            "boolean": "#trim('active: {$.active}')",
+            "nullValue": "#trim('[{$.missing}]')",
+            "missingPath": "#trim('[{$.nothing}]')",
+            "array": "#trim('tags: {$.tags}')",
+            "object": "#trim('address: {$.address}')",
+            "negative": "#trim('{0 - $.price}')"
+          },
+          "result": {
+            "boolean": "active: true",
+            "nullValue": "[]",
+            "missingPath": "[]",
+            "array": "tags: [\"a\",\"b\"]",
+            "object": "address: {\"city\":\"Oslo\"}",
+            "negative": "-1.5"
+          }
+        },
+        {
+          "name": "Any expression can be interpolated, including ones with string and object literals of their own",
+          "transformer": {
+            "operator": "#trim('double: {$.count * 2}')",
+            "methodCall": "#trim('tags: {#joinWith($.tags, ', ')}')",
+            "nullCoalescing": "#trim('{$.missing ?? 'none'}')",
+            "objectLiteral": "#trim('{ { 'a': 1 } }')",
+            "nested": "#trim('a{'b{$.count}c'}d')",
+            "pipe": "#trim('{#valueOf($.name)->#toUpperCase()}')"
+          },
+          "result": {
+            "operator": "double: 6",
+            "methodCall": "tags: a, b",
+            "nullCoalescing": "none",
+            "objectLiteral": "{\"a\":1}",
+            "nested": "ab3cd",
+            "pipe": "ANN"
+          }
+        },
+        {
+          "name": "Variables and lambda parameters can be interpolated",
+          "transformer": {
+            "@who": "#valueOf($.name)",
+            "byVariable": "#trim('Hi {@who}')",
+            "labels": "#select($.items, @x: '{@x.id}: {@x.name}')",
+            "#foreach(@item in $.items) into 'rows'": [
+              "#trim('row {@item.id} of {#length($.items)}')"
+            ]
+          },
+          "result": {
+            "byVariable": "Hi Ann",
+            "labels": [
+              "1: x",
+              "2: y"
+            ],
+            "rows": [
+              "row 1 of 2",
+              "row 2 of 2"
+            ]
+          }
+        },
+        {
+          "name": "Two braces are a single brace of text",
+          "transformer": {
+            "escaped": "#trim('{{not}} }} {$.count}')",
+            "aroundAnExpression": "#trim('{{{$.count}}}')",
+            "pattern": "#isRegexMatch('123', '^\\d{{3}}$')",
+            "inObject": "{ 'text': '{{x}}' }",
+            "backslashBeforeBrace": "#trim('\\{$.count}')"
+          },
+          "result": {
+            "escaped": "{not} } 3",
+            "aroundAnExpression": "{3}",
+            "pattern": true,
+            "inObject": {
+              "text": "{x}"
+            },
+            "backslashBeforeBrace": "\\3"
+          }
+        },
+        {
+          "name": "A closing brace on its own throws an exception",
+          "transformer": {
+            "value": "#trim('a } b')"
+          },
+          "exceptionCode": "singleClosingBrace"
+        },
+        {
+          "name": "Braces without an expression between them throw an exception",
+          "transformer": {
+            "value": "#trim('a{}b')"
+          },
+          "exceptionCode": "emptyInterpolation"
+        },
+        {
+          "name": "More than one expression between braces throws an exception",
+          "transformer": {
+            "value": "#trim('a{$.count $.count}b')"
+          },
+          "exceptionCode": "emptyInterpolation"
+        },
+        {
+          "name": "Braces that aren't closed throw an exception",
+          "transformer": {
+            "value": "#trim('a{1"
+          },
+          "exceptionCode": "interpolationNotClosed"
         }
       ]
     }

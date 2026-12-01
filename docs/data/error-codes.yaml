@@ -1329,3 +1329,57 @@ codes:
       A transformer calls a custom method by its alias, given in `[JoltExternalMethod("alias")]` or in its `MethodRegistration`, or by its method name when it has no alias. When that's the name of a standard library method, such as `count` or `first`, a transformer could never call it, so creating a transformer with it raises this error rather than quietly calling the standard library method. Names are case-sensitive, so `First` is a different name from `first`.
     fix: 'Give the method an alias that isn''t the name of a standard library method, such as `[JoltExternalMethod("countItems")]`.'
     see: [host/external-methods, host/manual-registration]
+
+  - code: JLT590
+    name: ExpectedEndOfInterpolationInStringLiteralButFoundEndOfExpression
+    summary: A `{` in a string literal starts an interpolated expression that has no `}` to end it.
+    message: "Expected '}' to end the expression interpolated in a string literal, but found the end of the expression instead"
+    details: |
+      Within a string literal, `{` starts an expression whose value takes its place in the text, such as the `{$.name}` of `'Hello {$.name}'`, and `}` ends it. A `{` meant as text is written twice (`{{`).
+
+      Everything after the `{` is read as the expression until its `}`, including the quote that was meant to end the string literal, which starts a string literal of its own instead. So a missing `}` is often reported as a missing closing quote ([`JLT101`](../jlt101/)) instead, or as a path that can't be parsed ([`JLT581`](../jlt581/)) when the expression ends in a path, as in `'Hello {$.name'`.
+    fix: 'Add the `}` that ends the expression, or write the `{` twice (`{{`) if it''s meant as text.'
+    see: [guide/syntax]
+
+  - code: JLT591
+    name: ExpectedExpressionWithinInterpolationInStringLiteral
+    summary: The braces of an interpolated expression in a string literal are empty, or hold more than one expression.
+    message: "Expected a single expression between '{' and '}' in a string literal, but found '…' instead"
+    details: |
+      Within a string literal, `{` and `}` surround one expression, such as the `{$.count * 2}` of `'Total: {$.count * 2}'`. Empty braces, `{}`, have no expression, and two expressions without an operator between them, such as `{$.a $.b}`, are more than one. Braces meant as text are written twice (`{{` and `}}`).
+    fix: 'Put one expression between the braces, give each value braces of its own (`''{$.a} {$.b}''`), or write braces that are meant as text twice (`''{{}}''`).'
+    example:
+      source: { "first": "Ada", "last": "Lovelace" }
+      transformer: { "name": "('{$.first $.last}')" }
+      fixed: { "name": "('{$.first} {$.last}')" }
+    see: [guide/syntax]
+
+  - code: JLT592
+    name: UnableToUseSingleClosingBraceInStringLiteral
+    summary: A string literal has a `}` in its text that isn't written twice.
+    message: "Found a '}' in a string literal without a '{' before it, write it as '}}' to make it part of the text"
+    details: |
+      Within a string literal, a single `{` starts an interpolated expression and its `}` ends it, so a brace that's part of the text is written twice: `{{` for `{` and `}}` for `}`. A `}` on its own in the text has no `{` to end, so it's an error rather than being taken as text, which would make `}}` mean something different from what it seems to.
+
+      A pair of single braces isn't reported, since it's an interpolated expression. So the braces of a regular expression need doubling too, or `'\d{3}'` is the text `\d3`, with the `3` as an expression.
+    fix: 'Write the `}` twice (`}}`), along with any `{` that goes with it, such as `''\d{{3}}''` for `\d{3}`.'
+    example:
+      source: {}
+      transformer: { "smiley": "(':-}')" }
+      fixed: { "smiley": "(':-}}')" }
+    see: [guide/syntax]
+
+  - code: JLT593
+    name: UnableToEscapeQuoteWithBackslashInStringLiteral
+    summary: A string literal has a backslash before a quote, with more text after the quote.
+    message: "A backslash doesn't escape a quote in a string literal, so the quote after '…' ends it, write a quote as two quotes ('') to make it part of the text"
+    details: |
+      A quote that's part of a string literal's text is written twice, so `'it''s'` is the text `it's`. A backslash is text like any other character, so it doesn't escape the quote after it, which ends the string literal. Earlier versions of Jolt escaped a quote with a backslash, as in `'it\'s'`, so a quote after a backslash that's followed by more text is reported with this error, rather than as text that's left over after the string literal.
+
+      A string literal can end in a backslash, so `'C:\'` is the text `C:\`.
+    fix: 'Write the quote twice instead of putting a backslash before it, such as `''it''''s''` for `it''s`. A backslash that was escaped with another, such as the `\\` of `''C:\\''`, is now a single backslash, `''C:\''`.'
+    example:
+      source: { "name": "O'Brien" }
+      transformer: { "isOBrien": "#valueOf($.name) == 'O\\'Brien'" }
+      fixed: { "isOBrien": "#valueOf($.name) == 'O''Brien'" }
+    see: [guide/syntax]

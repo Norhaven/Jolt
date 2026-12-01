@@ -93,6 +93,5 @@ An undeclared variable inside an array or object pattern is set to the value at 
   TODO(docs): The README doesn't specify:
   - whether `#is(...) && #given(...)` means case keys are general boolean expressions over match predicates;
   - whether a trailing `_` really means "one or more" (so `[_]` never matches `[]`), or zero-or-more;
-  - how to escape a single quote inside a '...' string literal.
   Confirm against the parser and document here.
 -->

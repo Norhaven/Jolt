@@ -104,6 +104,16 @@ namespace Jolt.Parsing
         [Description("the start of a null-conditional piped method call")]
         StartOfNullConditionalPipedMethodCall,
         [Description("a modulo operator")]
-        Modulo
+        Modulo,
+        [Description("the start of an interpolated string literal")]
+        StartOfInterpolatedString,
+        [Description("the text of an interpolated string literal")]
+        InterpolatedStringText,
+        [Description("the start of an interpolated expression")]
+        StartOfInterpolation,
+        [Description("the end of an interpolated expression")]
+        EndOfInterpolation,
+        [Description("the end of an interpolated string literal")]
+        EndOfInterpolatedString
     }
 }

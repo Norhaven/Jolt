@@ -78,28 +78,47 @@ const jsonEscapes: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b:
  * The callback may return the index of the last character it has read (e.g. the end of a token) to continue after it.
  *
  * The expression is the raw text of a JSON string, so JSON escape sequences (e.g. \\ or \") are read as the single
- * character that Jolt sees, which matters within literals: 'it\\'s' in the JSON is the literal 'it\'s' to Jolt.
- * Characters written as escape sequences are not passed to the callback, as Jolt's syntax never needs them.
+ * character that Jolt sees. Characters written as escape sequences are not passed to the callback, as Jolt's syntax
+ * never needs them.
+ *
+ * Within a literal, a quote or a brace of text is written as two of them ('it''s' or '\d{{3}}'), and a backslash is
+ * text like any other character. An expression interpolated in a literal, between a single '{' and its '}' (e.g. the
+ * @x.name of 'Hi {@x.name}'), is outside of it, so its characters are passed to the callback, though the braces around
+ * it aren't.
  */
 export function forEachOutsideLiterals(expression: string, callback: (index: number) => number | void): void {
-	let isInLiteral = false;
-	let isLiteralEscape = false;
+	// What the characters are within: a literal, or an expression (the whole one, or one interpolated in a literal),
+	// with how many of the braces of its own object literals are open, so that its closing '}' can be told from theirs.
+	const within: { isLiteral: boolean; openBraces: number }[] = [{ isLiteral: false, openBraces: 0 }];
 
 	for (let i = 0; i < expression.length;) {
 		const length = expression[i] !== '\\' ? 1 : expression[i + 1] === 'u' ? 6 : 2;
 		const current = length === 1 ? expression[i] : decodeJsonEscape(expression.substr(i, length));
+		const innermost = within[within.length - 1];
 
-		if (isInLiteral) {
-			if (isLiteralEscape) {
-				isLiteralEscape = false;
-			} else if (current === '\\') {
-				isLiteralEscape = true;
-			} else if (current === '\'') {
-				isInLiteral = false;
+		if (innermost.isLiteral) {
+			// Quotes and braces can't be written as JSON escape sequences, so a doubled one is two characters in a row.
+			if ((current === '\'' || current === '{' || current === '}') && expression[i + 1] === current) {
+				i += 2;
+				continue;
+			}
+
+			if (current === '\'') {
+				within.pop();
+			} else if (current === '{') {
+				within.push({ isLiteral: false, openBraces: 0 });
 			}
 		} else if (current === '\'') {
-			isInLiteral = true;
+			within.push({ isLiteral: true, openBraces: 0 });
+		} else if (current === '}' && within.length > 1 && innermost.openBraces === 0) {
+			within.pop();
 		} else if (length === 1) {
+			if (current === '{') {
+				innermost.openBraces++;
+			} else if (current === '}' && innermost.openBraces > 0) {
+				innermost.openBraces--;
+			}
+
 			const last = callback(i);
 
 			if (last !== undefined) {

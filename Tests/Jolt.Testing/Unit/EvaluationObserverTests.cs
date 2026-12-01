@@ -128,6 +128,25 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void InterpolatedString_ShouldBeObservedWithEachOfItsExpressions(TestType testType)
+        {
+            var transformer = "{ \"text\": \"#trim('{$.a} and {$.b + 1}')\" }";
+
+            var actual = Observe(testType, "{ \"a\": 2, \"b\": 3 }", transformer).Select(x => Describe(x, transformer));
+
+            AssertDescriptions(new[]
+            {
+                "Root $.text Path '$.a' = 2",
+                "Root $.text Path '$.b' = 3",
+                "Root $.text Operator '$.b + 1' = 4",
+                "Root $.text InterpolatedString ''{$.a} and {$.b + 1}'' = \"2 and 4\"",
+                "Root $.text MethodCall '#trim('{$.a} and {$.b + 1}')' = \"2 and 4\"",
+                "Root $.text Expression = \"2 and 4\""
+            }, actual);
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void NestedObjectsAndArrays_ShouldBeObservedAtTheirPaths(TestType testType)
         {
             var transformer = "{ \"outer\": { \"inner\": \"#valueOf($.a)\" }, \"list\": [ \"literal\", \"#valueOf($.b)\" ] }";

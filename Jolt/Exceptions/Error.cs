@@ -63,7 +63,11 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToParseObjectLiteralPropertyValueAtPosition] = "Unable to parse object literal property value at position '{0}'",
             [ExceptionCode.UnableToParseMalformedExpression] = "Unable to parse expression '{0}', it may be incomplete or malformed",
             [ExceptionCode.UnexpectedContentAfterExpression] = "Unexpected '{0}' after the end of the expression, which may be missing an operator or have an extra closing bracket",
-            [ExceptionCode.ExpectedExpressionAfterOperator] = "Expected an expression after the '{0}' operator"
+            [ExceptionCode.ExpectedExpressionAfterOperator] = "Expected an expression after the '{0}' operator",
+            [ExceptionCode.ExpectedEndOfInterpolationInStringLiteralButFoundEndOfExpression] = "Expected '}}' to end the expression interpolated in a string literal, but found the end of the expression instead",
+            [ExceptionCode.ExpectedExpressionWithinInterpolationInStringLiteral] = "Expected a single expression between '{{' and '}}' in a string literal, but found '{0}' instead",
+            [ExceptionCode.UnableToUseSingleClosingBraceInStringLiteral] = "Found a '}}' in a string literal without a '{{' before it, write it as '}}}}' to make it part of the text",
+            [ExceptionCode.UnableToEscapeQuoteWithBackslashInStringLiteral] = "A backslash doesn't escape a quote in a string literal, so the quote after '{0}' ends it, write a quote as two quotes ('') to make it part of the text"
         };
 
         private static readonly Dictionary<ExceptionCode, string> _resolutionErrorsByCode = new Dictionary<ExceptionCode, string>

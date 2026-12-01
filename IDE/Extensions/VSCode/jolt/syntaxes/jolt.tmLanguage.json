@@ -319,7 +319,7 @@
 			]
 		},
 		"string-literal": {
-			"comment": "§12 string-literal: single-quoted text inside an expression.",
+			"comment": "§12 string-literal: single-quoted text inside an expression, which may interpolate expressions between '{' and '}'.",
 			"name": "string.quoted.single.jolt",
 			"begin": "'",
 			"beginCaptures": {
@@ -327,7 +327,7 @@
 					"name": "punctuation.definition.string.begin.jolt"
 				}
 			},
-			"end": "'|(?=\")",
+			"end": "'(?!')|(?=\")",
 			"endCaptures": {
 				"0": {
 					"name": "punctuation.definition.string.end.jolt"
@@ -335,7 +335,39 @@
 			},
 			"patterns": [
 				{
+					"include": "#string-literal-escape"
+				},
+				{
 					"include": "#json-escape"
+				},
+				{
+					"include": "#string-interpolation"
+				}
+			]
+		},
+		"string-literal-escape": {
+			"comment": "§12 a quote or brace that's text in a string literal, written as two of them ('', {{ or }}).",
+			"name": "constant.character.escape.jolt",
+			"match": "''|\\{\\{|\\}\\}"
+		},
+		"string-interpolation": {
+			"comment": "§12 an expression interpolated in a string literal, between '{' and '}'.",
+			"name": "meta.interpolation.jolt",
+			"begin": "\\{",
+			"beginCaptures": {
+				"0": {
+					"name": "punctuation.section.interpolation.begin.jolt"
+				}
+			},
+			"end": "\\}|(?=\")",
+			"endCaptures": {
+				"0": {
+					"name": "punctuation.section.interpolation.end.jolt"
+				}
+			},
+			"patterns": [
+				{
+					"include": "#expression"
 				}
 			]
 		},

@@ -26,6 +26,14 @@ test('parentheses within string literals do not count as method arguments', () =
 	assert.equal(contextAt('{ "\'(\' #¦": 1 }')?.target, 'propertyName');
 });
 
+test('an expression interpolated in a string literal is read as an expression', () => {
+	assert.equal(contextAt('{ "#using($.a as @x) into \'r\'": [ "#setAt(@x.a, \'{#¦" ] }')?.target, 'propertyValue');
+	// Its braces and those of its object literals don't count as groups, and its parentheses do as arguments.
+	assert.equal(contextAt('{ "\'{ { \'a\': 1 } }\' #¦": 1 }')?.target, 'propertyName');
+	assert.equal(contextAt('{ "\'{#a(\' #¦": 1 }')?.target, 'propertyValue');
+	assert.equal(contextAt('{ "\'{{(\' #¦": 1 }')?.target, 'propertyName');
+});
+
 test('strings within a #using array are a statement block target', () => {
 	assert.equal(contextAt('{ "#using($.a as @x) into \'r\'": [ "#¦" ] }')?.target, 'statementBlock');
 });

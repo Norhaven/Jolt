@@ -55,29 +55,86 @@ namespace Jolt.Testing.Unit
         }
 
         [Theory]
-        [InlineData(@"#concat('it\'s', 'a\b')", "it's|a\\b", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'it\'s' | ParameterSeparator , | StringLiteral 'a\b' | CloseParenthesesGroup )")]
-        [InlineData(@"#concat('\'', '\'\'')", "'|''", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral '\'' | ParameterSeparator , | StringLiteral '\'\'' | CloseParenthesesGroup )")]
-        [InlineData(@"#concat('C:\\', '\\\'')", @"C:\|\'", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'C:\\' | ParameterSeparator , | StringLiteral '\\\'' | CloseParenthesesGroup )")]
+        [InlineData(@"#concat('it''s', 'a\b')", @"it's|a\b", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'it''s' | ParameterSeparator , | StringLiteral 'a\b' | CloseParenthesesGroup )")]
+        [InlineData(@"#concat('''', '''''')", "'|''", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral '''' | ParameterSeparator , | StringLiteral '''''' | CloseParenthesesGroup )")]
+        [InlineData(@"#concat('C:\', '\''')", @"C:\|\'", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'C:\' | ParameterSeparator , | StringLiteral '\''' | CloseParenthesesGroup )")]
         [InlineData(@"#concat('', 'a')", "|a", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral '' | ParameterSeparator , | StringLiteral 'a' | CloseParenthesesGroup )")]
-        public void ReadToEnd_WithEscapedQuote_ShouldIncludeItInTheString(string expression, string expectedValues, string expectedSpans)
+        [InlineData(@"#concat('',@x)", "", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral '' | ParameterSeparator , | RangeVariable @x | CloseParenthesesGroup )")]
+        public void ReadToEnd_WithDoubledQuote_ShouldIncludeOneInTheString(string expression, string expectedValues, string expectedSpans)
         {
             var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
             var values = reader.ReadToEnd(expression, EvaluationMode.PropertyValue).Where(x => x.Category == ExpressionTokenCategory.StringLiteral).Select(x => x.Value);
 
-            string.Join("|", values).Should().Be(expectedValues, "because an escaped quote or backslash is part of the string, and other backslashes are kept");
+            string.Join("|", values).Should().Be(expectedValues, "because two quotes are one quote in the string, and a backslash is text like any other character");
             ReadSpans(expression).Should().Be(expectedSpans, "because a string literal's span covers it as it's written");
+        }
+
+        [Theory]
+        [InlineData("'a{@x}b'", "StartOfInterpolatedString ' | InterpolatedStringText a | StartOfInterpolation { | RangeVariable @x | EndOfInterpolation } | InterpolatedStringText b | EndOfInterpolatedString '")]
+        [InlineData("'{ @x.a + 1 }{$.b}'", "StartOfInterpolatedString ' | StartOfInterpolation { | RangeVariable @x | PropertyDereference .a | Addition + | NumericLiteral 1 | EndOfInterpolation } | StartOfInterpolation { | PathLiteral $.b | EndOfInterpolation } | EndOfInterpolatedString '")]
+        [InlineData("'{#t('}}', 'x')}'", "StartOfInterpolatedString ' | StartOfInterpolation { | StartOfMethodCall # | Identifier t | StartOfMethodParameters ( | StringLiteral '}}' | ParameterSeparator , | StringLiteral 'x' | CloseParenthesesGroup ) | EndOfInterpolation } | EndOfInterpolatedString '")]
+        [InlineData("'{ { 'a': 1 } }'", "StartOfInterpolatedString ' | StartOfInterpolation { | StartOfObjectLiteral { | StringLiteral 'a' | LambdaSeparatorOrObjectLiteralPropertySeparator : | NumericLiteral 1 | EndOfObjectLiteral } | EndOfInterpolation } | EndOfInterpolatedString '")]
+        [InlineData("'{{ {'a':1}}}'", "StartOfInterpolatedString ' | InterpolatedStringText {{  | StartOfInterpolation { | StringLiteral 'a' | LambdaSeparatorOrObjectLiteralPropertySeparator : | NumericLiteral 1 | EndOfInterpolation } | InterpolatedStringText }} | EndOfInterpolatedString '")]
+        [InlineData("'a{'b{@x}'}'", "StartOfInterpolatedString ' | InterpolatedStringText a | StartOfInterpolation { | StartOfInterpolatedString ' | InterpolatedStringText b | StartOfInterpolation { | RangeVariable @x | EndOfInterpolation } | EndOfInterpolatedString ' | EndOfInterpolation } | EndOfInterpolatedString '")]
+        [InlineData("'{true}'->#t()", "StartOfInterpolatedString ' | StartOfInterpolation { | BooleanLiteral true | EndOfInterpolation } | EndOfInterpolatedString ' | StartOfPipedMethodCall -># | Identifier t | StartOfMethodParameters ( | CloseParenthesesGroup )")]
+        public void ReadToEnd_WithInterpolatedString_ShouldReadEachPartWhereItIs(string expression, string expected)
+        {
+            ReadSpans(expression).Should().Be(expected, "because an interpolated string is read as its text and the tokens of its expressions");
+        }
+
+        [Theory]
+        [InlineData(@"'a{{b}}c'", "a{b}c", @"StringLiteral 'a{{b}}c'")]
+        [InlineData(@"'\d{{3}}'", @"\d{3}", @"StringLiteral '\d{{3}}'")]
+        [InlineData(@"'{{@x}}'", "{@x}", @"StringLiteral '{{@x}}'")]
+        [InlineData(@"'\{@x}{{'", @"\|{", @"StartOfInterpolatedString ' | InterpolatedStringText \ | StartOfInterpolation { | RangeVariable @x | EndOfInterpolation } | InterpolatedStringText {{ | EndOfInterpolatedString '")]
+        [InlineData(@"'{{{@x}}}'", @"{|}", @"StartOfInterpolatedString ' | InterpolatedStringText {{ | StartOfInterpolation { | RangeVariable @x | EndOfInterpolation } | InterpolatedStringText }} | EndOfInterpolatedString '")]
+        public void ReadToEnd_WithDoubledBrace_ShouldIncludeOneInTheString(string expression, string expectedValues, string expectedSpans)
+        {
+            var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
+            var values = reader.ReadToEnd(expression, EvaluationMode.PropertyValue)
+                .Where(x => x.Category == ExpressionTokenCategory.StringLiteral || x.Category == ExpressionTokenCategory.InterpolatedStringText)
+                .Select(x => x.Value);
+
+            string.Join("|", values).Should().Be(expectedValues, "because two braces are one brace of text rather than the start or end of an expression");
+            ReadSpans(expression).Should().Be(expectedSpans, "because text covers the string as it's written");
+        }
+
+        [Theory]
+        [InlineData("'a}b'", ExceptionCode.UnableToUseSingleClosingBraceInStringLiteral)]
+        [InlineData("'{@x}}'", ExceptionCode.UnableToUseSingleClosingBraceInStringLiteral)]
+        [InlineData(@"#concat('it\'s', 'a')", ExceptionCode.UnableToEscapeQuoteWithBackslashInStringLiteral)]
+        [InlineData(@"{ 'it\'s': 1 }", ExceptionCode.UnableToEscapeQuoteWithBackslashInStringLiteral)]
+        public void ReadToEnd_WithBraceOrQuoteThatIsNotEscaped_ShouldBeAnError(string expression, ExceptionCode expected)
+        {
+            var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
+
+            var error = Assert.ThrowsAny<JoltException>(() => reader.ReadToEnd(expression, EvaluationMode.PropertyValue).ToArray());
+
+            error.Code.Should().Be(expected, "because a '}' of text is written as two of them, and a backslash doesn't escape a quote");
+        }
+
+        [Theory]
+        [InlineData("'a{@x")]
+        [InlineData("'a{1")]
+        public void ReadToEnd_WithInterpolationThatIsNotClosed_ShouldBeAnError(string expression)
+        {
+            var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
+
+            var error = Assert.ThrowsAny<JoltException>(() => reader.ReadToEnd(expression, EvaluationMode.PropertyValue).ToArray());
+
+            error.Code.Should().Be(ExceptionCode.ExpectedEndOfInterpolationInStringLiteralButFoundEndOfExpression, "because the expression has no '}' to end it");
         }
 
         [Fact]
         public void ReadToEnd_WithEscapedQuoteInGeneratedName_ShouldIncludeItInTheName()
         {
-            const string expression = @"#foreach(@x in $.a) into 'it\'s'";
+            const string expression = @"#foreach(@x in $.a) into 'it''s'";
             var reader = new TokenReader(new MessageProvider(JoltOptions.Default));
             var name = reader.ReadToEnd(expression, EvaluationMode.PropertyName).Single(x => x.Category == ExpressionTokenCategory.GeneratedNameIdentifier);
             var span = name.Span ?? new ExpressionSpan(0, 0);
 
             name.Value.Should().Be("it's", "because an escaped quote is part of the name");
-            expression.Substring(span.Start, span.Length).Should().Be(@"it\'s", "because a generated name's span covers it as it's written, without its quotes");
+            expression.Substring(span.Start, span.Length).Should().Be(@"it''s", "because a generated name's span covers it as it's written, without its quotes");
         }
     }
 }

@@ -37,8 +37,8 @@ test('a method name within a string literal is not a reference', () => {
 	assert.equal(getMethodReferenceAt(literal, literal.lastIndexOf('count'))?.name, 'count');
 });
 
-test('an escaped quote within a string literal does not end it', () => {
-	const literal = `{ "a": "#concat('it\\\\'s #count', $.b)" }`;
+test('a doubled quote within a string literal does not end it', () => {
+	const literal = `{ "a": "#concat('it''s #count', $.b)" }`;
 
 	assert.equal(getMethodReferenceAt(literal, literal.indexOf('count')), undefined);
 });

@@ -110,23 +110,46 @@ namespace Jolt.Testing.Unit
             issues[2].Span.Should().Be(new ExpressionSpan(9, 0), "because the expression ends where the parameters were expected");
         }
 
+        /// <summary>
+        /// Gives each case once for each JSON library, with the test type first (e.g. a case of an expression and the text
+        /// of its issue becomes a test type, an expression and the text of its issue).
+        /// </summary>
+        private static IEnumerable<object[]> ForEachTestType(params object[][] cases)
+        {
+            foreach (var testType in new[] { TestType.DotNet, TestType.Newtonsoft })
+                foreach (var testCase in cases)
+                    yield return new object[] { testType }.Concat(testCase).ToArray();
+        }
+
+        public static IEnumerable<object[]> GetExpressionsWithIssues() => ForEachTestType(
+            new object[] { "#valueOf($.a) + @missing", "@missing" },
+            new object[] { "#nope($.a)", "#nope" },
+            new object[] { "#valueOf($.a)->#nope()", "#nope" },
+            new object[] { "#currentDateTime('extra')", "#currentDateTime" },
+            new object[] { "#valueOf($.a)->#eval()", "#eval" },
+            new object[] { "#reduce($.a, @acc;@current: @acc + @current + @other)", "@other" },
+            new object[] { "#transformWith($.a, 'person')", "'person'" },
+            new object[] { "#valueOf(@x?.y)", "@x" },
+            new object[] { "#valueOf(@xs[1..2])", "@xs" },
+            new object[] { "#valueOf(  $.a  ,  @y  )", "#valueOf" },
+            new object[] { "#valueOf(   @y   )", "@y" },
+            new object[] { "#valueOf($.a) @b", "@b" },
+            new object[] { "#valueOf($.a)) + 1", ") + 1" },
+            new object[] { "(#valueOf($.a) == )", "==" },
+            new object[] { "#valueOf($.a) &&", "&&" },
+            new object[] { "#trim('Hi {@missing}!')", "@missing" },
+            new object[] { "#trim('a{'b{@missing}'}')", "@missing" },
+            new object[] { "#trim('Hi {#nope()}')", "#nope" },
+            new object[] { "#trim('a{}b')", "}" },
+            new object[] { "#trim('a{$.a $.b}')", "$.b" });
+
+        public static IEnumerable<object[]> GetArrayLiteralsWithUnexpectedTokens() => ForEachTestType(
+            new object[] { "[ 1, ) ]" },
+            new object[] { "[ ) ]" },
+            new object[] { "[ 1 2 ]" });
+
         [Theory]
-        [InlineData(TestType.DotNet, "#valueOf($.a) + @missing", "@missing")]
-        [InlineData(TestType.DotNet, "#nope($.a)", "#nope")]
-        [InlineData(TestType.DotNet, "#valueOf($.a)->#nope()", "#nope")]
-        [InlineData(TestType.DotNet, "#currentDateTime('extra')", "#currentDateTime")]
-        [InlineData(TestType.DotNet, "#valueOf($.a)->#eval()", "#eval")]
-        [InlineData(TestType.DotNet, "#reduce($.a, @acc;@current: @acc + @current + @other)", "@other")]
-        [InlineData(TestType.DotNet, "#transformWith($.a, 'person')", "'person'")]
-        [InlineData(TestType.DotNet, "#valueOf(@x?.y)", "@x")]
-        [InlineData(TestType.DotNet, "#valueOf(@xs[1..2])", "@xs")]
-        [InlineData(TestType.DotNet, "#valueOf(  $.a  ,  @y  )", "#valueOf")]
-        [InlineData(TestType.DotNet, "#valueOf(   @y   )", "@y")]
-        [InlineData(TestType.DotNet, "#valueOf($.a) @b", "@b")]
-        [InlineData(TestType.DotNet, "#valueOf($.a)) + 1", ") + 1")]
-        [InlineData(TestType.DotNet, "(#valueOf($.a) == )", "==")]
-        [InlineData(TestType.DotNet, "#valueOf($.a) &&", "&&")]
-        [InlineData(TestType.Newtonsoft, "#valueOf($.a) + @missing", "@missing")]
+        [MemberData(nameof(GetExpressionsWithIssues))]
         public void ValidateTransformer_WithIssue_ShouldLocateItWithinTheExpression(TestType testType, string expression, string expectedText)
         {
             var context = CreateContext(testType);
@@ -139,10 +162,7 @@ namespace Jolt.Testing.Unit
         }
 
         [Theory]
-        [InlineData(TestType.DotNet, "[ 1, ) ]")]
-        [InlineData(TestType.DotNet, "[ ) ]")]
-        [InlineData(TestType.DotNet, "[ 1 2 ]")]
-        [InlineData(TestType.Newtonsoft, "[ 1, ) ]")]
+        [MemberData(nameof(GetArrayLiteralsWithUnexpectedTokens))]
         public void ValidateTransformer_WithUnexpectedTokenAfterArrayLiteralElement_ShouldReportIssue(TestType testType, string expression)
         {
             var context = CreateContext(testType);
