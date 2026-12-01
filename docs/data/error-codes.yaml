@@ -1404,7 +1404,7 @@ codes:
     summary: An array pattern segment, such as `_ in ..`, was used outside an array pattern in `#is`.
     message: "Unable to use the array pattern segment '…' outside of an array pattern in #is, since it only describes elements to match"
     details: |
-      A segment describes a run of elements that an array pattern matches, so it has no value of its own. It can be an element of an array that's the pattern of `#is`, or of an array within an object pattern, such as the `['a', _ in ..]` of `#is({ 'tags': ['a', _ in ..] })`. An array within an array pattern's elements is a value to compare rather than a pattern, so a segment there is reported too.
+      A segment describes a run of elements that an array pattern matches, so it has no value of its own. It can be an element of an array that's the pattern of `#is`, or of any array within that pattern, such as the `['a', _ in ..]` of `#is({ 'tags': ['a', _ in ..] })` or the `[1, _ in ..]` of `#is([[1, _ in ..]])`.
     fix: Use the segment in an `#is` pattern, or use a range with `#slice` or an indexer (`@x[1..3]`) to get part of an array.
     example:
       source: { "values": [ 1, 2, 3 ] }
@@ -1424,3 +1424,16 @@ codes:
       transformer: { "#match($.values as @v) into 'result'": [ { "#is([1, _ in 2])": "'found'" }, { "#default()": "'not found'" } ] }
       fixed: { "#match($.values as @v) into 'result'": [ { "#is([1, _ in ..])": "'found'" }, { "#default()": "'not found'" } ] }
     see: [guide/pattern-matching, "#is"]
+
+  - code: JLT597
+    name: UnableToUseRangeAfterInKeywordOutsideOfArrayPattern
+    summary: A variable's `in` is followed by a range, such as `1..3`, outside an array pattern.
+    message: "Unable to use a range after 'in' for variable '…' outside of an array pattern, since only a segment of an array pattern can have a range after 'in' (e.g. '[… in ..]')"
+    details: |
+      A range after `in` gives the bounds of a run of elements, which only means something as a segment of an array pattern in `#is`, such as `[1, @rest in ..]`. Elsewhere, such as in `#foreach(@x in 1..3)`, `in` needs something to enumerate, and a range isn't a list of numbers.
+    fix: Enumerate an array or an object, such as `#foreach(@x in $.values)`. To use only part of an array elsewhere, take it with `#slice`, such as `#slice($.values, 1..3)`.
+    example:
+      source: { "values": [ 1, 2, 3, 4 ] }
+      transformer: { "#foreach(@x in 1..3) into 'result'": { "value": "@x" } }
+      fixed: { "#foreach(@x in $.values) into 'result'": { "value": "@x" } }
+    see: [guide/pattern-matching, "#foreach"]

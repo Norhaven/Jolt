@@ -14,8 +14,8 @@ namespace Jolt.Evaluation.Matching
     {
         /// <summary>
         /// Gets the arrays within a pattern of #is that are matched as array patterns: the pattern itself, when it's an
-        /// array, and those that are property values of an object pattern, at any depth. Arrays within an array pattern's
-        /// elements are values to compare rather than patterns.
+        /// array, and those within it at any depth, as property values of an object pattern, elements of an array pattern,
+        /// or the elements of segments.
         /// </summary>
         public static IEnumerable<ArrayLiteralExpression> FindArrayPatterns(Expression pattern)
         {
@@ -23,6 +23,15 @@ namespace Jolt.Evaluation.Matching
             {
                 case ArrayLiteralExpression array:
                     yield return array;
+
+                    foreach (var element in array.Elements)
+                        foreach (var inner in FindArrayPatterns(element))
+                            yield return inner;
+                    break;
+
+                case ArrayPatternSegmentExpression segment:
+                    foreach (var inner in FindArrayPatterns(segment.Element))
+                        yield return inner;
                     break;
 
                 case ObjectLiteralExpression obj:

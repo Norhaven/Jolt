@@ -426,7 +426,10 @@ array-pattern-single
 ### (otherwise the pattern doesn't match); an omitted end is as far as the
 ### rest of the pattern allows, trying each place in turn.  A capture as
 ### the element is set to the run, as a new array (e.g. [1, @rest in ..]).
-### A segment can only be an element of an array pattern in #is.
+### A segment can only be an element of an array pattern in #is, at any
+### depth.  An object or array as an element (or a segment's element) is
+### a pattern of its own (e.g. [{ 'a': _ }] matches an array of one object
+### with an "a" property).  Only a segment can have a range after "in".
 array-pattern-segment
     = array-pattern-single "in" segment-range
     ;

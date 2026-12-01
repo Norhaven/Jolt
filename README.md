@@ -619,7 +619,7 @@ In practice, these should help you out, but just in case you need more fine-grai
     ]
 }
 ```
-The underscore `_` character is a discard character, allowing it to match with any one element. The explicit values, such as 'test', must match exactly. An array pattern matches the elements of an array in order, so it has to account for every one of them.
+The underscore `_` character is a discard character, allowing it to match with any one element. The explicit values, such as 'test', must match exactly. An object or array as an element is a pattern of its own for that element, so `[{ 'a': _ }]` matches an array of exactly one object that has an `a` property. An array pattern matches the elements of an array in order, so it has to account for every one of them.
 
 To match a run of elements, write an element followed by `in` and a range, such as `_ in ..`, which is called a segment. A segment matches **one or more** elements that each match its element, so `[_, _ in ..]` matches any array with at least two elements, and `[1, 2 in ..]` matches a 1 followed by any number of 2s. The range gives the run's bounds as indexes into the array, as a slice does (the end isn't included, and `^` counts from the end), where a start that's left out is where the previous part of the pattern ended, and an end that's left out is as far as the rest of the pattern allows. For example, `[1, 2 in ..^3, _, 5, 6]` matches `[1, 2, 2, 2, 2, 9, 5, 6]`, and `[1, _ in .., 2 in 3..5, _ in ..]` matches `[1, 9, 8, 2, 2, 2, 6, 7]`. Validating a transformer reports a segment whose bounds can never line up with the rest of its pattern, such as the `2 in 3..5` of `[_, 2 in 3..5, 7]`.
 

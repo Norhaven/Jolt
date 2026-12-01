@@ -58,7 +58,8 @@ For finer control over arrays, `#is` accepts an array pattern, which matches an 
 ```
 
 - `_` is a **discard**: it matches any one element.
-- Literal values such as `'test'` must match exactly, with text compared by its case. Numbers match by value, as with `==`, so `1` matches `1.0` but not `1.5`, including within nested arrays and objects.
+- Literal values such as `'test'` must match exactly, with text compared by its case. Numbers match by value, as with `==`, so `1` matches `1.0` but not `1.5`.
+- An object or array as an element is a pattern of its own for that one element. `[{ 'a': _ }]` matches an array of exactly one object that has an `a` property, with any value and any other properties, and `[[1, _ in ..], _]` matches an array of two elements whose first is an array starting with 1.
 - A **segment**, written as an element followed by `in` and a range, such as `_ in ..`, matches a run of **one or more** elements that each match its element. `2 in ..` matches a run of 2s, and `_ in ..` a run of anything.
 
 ### Segment ranges
@@ -76,10 +77,12 @@ A segment's start has to be where the parts of the pattern before it end, or the
 
 When a segment's end is left out, it can end in several places, and each is tried in turn until the rest of the pattern matches. That's how `[_ in .., 3, _ in ..]` finds a 3 anywhere between the first and last elements.
 
-A segment can only be used in an array pattern in `#is` ([`JLT595`](../../reference/errors/jlt595/)), and needs a range with `..` after its `in` ([`JLT596`](../../reference/errors/jlt596/)).
+A segment can only be used in an array pattern in `#is`, including an array nested within one ([`JLT595`](../../reference/errors/jlt595/)), and needs a range with `..` after its `in` ([`JLT596`](../../reference/errors/jlt596/)). A range after a variable's `in` anywhere else, such as `#foreach(@x in 1..3)`, is a parse error ([`JLT597`](../../reference/errors/jlt597/)).
+
+A segment's element can be a nested pattern too, which each element of the run must match. `[{ 'a': _ } in ..]` matches a non-empty array of objects that all have an `a` property.
 
 :::note
-In earlier versions of Jolt, a discard at the end of an array pattern matched one or more elements, so `[_]` matched any array with elements. A discard now always matches one element. Patterns that relied on the old meaning are written with a segment instead:
+In earlier versions of Jolt, a discard at the end of an array pattern matched one or more elements, so `[_]` matched any array with elements, and an object or array within an array pattern was compared as a whole, so `[{ 'a': 1 }]` didn't match `[{ "a": 1, "b": 2 }]`. A discard now always matches one element, and a nested object or array is a pattern, so `[{ 'a': 1 }]` matches that array. Patterns that relied on the old meaning of a discard are written with a segment instead:
 
 | Before | Now |
 | ------ | --- |

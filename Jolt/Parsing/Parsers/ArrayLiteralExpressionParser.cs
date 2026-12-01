@@ -34,8 +34,14 @@ namespace Jolt.Parsing.Parsers
 
             var elements = new List<Expression>();
 
+            var rangeVariableParser = GetExpressionParserOf<RangeVariableExpressionParser>();
+
             while (_reader.CurrentToken != null && _reader.CurrentToken.Category != ExpressionTokenCategory.EndOfIndexerOrArrayLiteral)
             {
+                // A variable that starts the element may have a range after its "in" (e.g. "@rest in ..").
+
+                rangeVariableParser.ArrayElementStart = _reader.ConsumedCount;
+
                 if (!_atomParser.TryParse(context, out var element))
                 {
                     throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.UnableToParseArrayLiteralElementAtPosition, _reader.Position);

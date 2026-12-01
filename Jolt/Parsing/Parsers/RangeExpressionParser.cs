@@ -44,15 +44,21 @@ namespace Jolt.Parsing.Parsers
 
         /// <summary>
         /// Completes a range whose start has already been read as an expression of its own (e.g. the "3" of "3..5", which
-        /// is read before it's known to start a range), when a ".." follows it. Otherwise, nothing is read.
+        /// is read before it's known to start a range), when a ".." follows it. Otherwise, nothing is read. When the end
+        /// isn't to be read, only whether a ".." follows is given.
         /// </summary>
-        internal bool TryParseRangeFrom(IJsonContext context, Expression start, out RangeExpression? range)
+        internal bool TryParseRangeFrom(IJsonContext context, Expression start, out RangeExpression? range, bool readEnd = true)
         {
             range = default;
 
             if (_reader.IsCompleted || _reader.CurrentToken.Category != ExpressionTokenCategory.RangeExpressionOperator)
             {
                 return false;
+            }
+
+            if (!readEnd)
+            {
+                return true;
             }
 
             _reader.ConsumeCurrent();

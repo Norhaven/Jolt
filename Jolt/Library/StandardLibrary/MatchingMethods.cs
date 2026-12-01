@@ -210,6 +210,8 @@ namespace Jolt.Library.StandardLibrary
         /// every element of the array. Each element of the pattern is one of:
         /// <list type="bullet">
         /// <item>a value, which matches one element that's equal to it (see <see cref="JsonContentComparer"/>);</item>
+        /// <item>an object or array, which is itself a pattern that matches one element (e.g. "[{ 'a': _ }]" matches an
+        /// array of one object that has an "a" property);</item>
         /// <item>a discard ("_"), which matches any one element;</item>
         /// <item>a variable that isn't declared yet, which matches any one element and captures it;</item>
         /// <item>a segment (e.g. "2 in ..^3"), which matches a run of one or more elements that each match its element.
@@ -247,19 +249,19 @@ namespace Jolt.Library.StandardLibrary
 
                 if (marker?.Kind != PatternMarkerKind.Segment)
                 {
-                    if (position >= elements.Length || !TryMatchElement(items[itemIndex], marker, elements[position], out var captureName))
+                    if (position >= elements.Length)
                     {
                         return false;
                     }
 
-                    var undo = Capture(captures, captureName, elements[position]);
+                    var beforeElement = Snapshot(captures);
 
-                    if (MatchFrom(itemIndex + 1, position + 1))
+                    if (TryMatchElement(items[itemIndex], marker, elements[position], captures, context) && MatchFrom(itemIndex + 1, position + 1))
                     {
                         return true;
                     }
 
-                    undo();
+                    Restore(captures, beforeElement);
 
                     return false;
                 }
@@ -284,13 +286,16 @@ namespace Jolt.Library.StandardLibrary
                 }
 
                 // Each longer run has the shorter one's elements, so the runs are tried shortest first, and once an
-                // element doesn't match, no longer run can.
+                // element doesn't match, no longer run can. A variable as the segment's element captures the whole run
+                // rather than each element.
+
+                var beforeSegment = Snapshot(captures);
 
                 for (var end = position + 1; end <= lastEnd; end++)
                 {
-                    if (!TryMatchElement(marker.Element, elementMarker, elements[end - 1], out _))
+                    if (!isCapture && !TryMatchElement(marker.Element, elementMarker, elements[end - 1], captures, context))
                     {
-                        return false;
+                        break;
                     }
 
                     if (end < firstEnd)
@@ -298,16 +303,22 @@ namespace Jolt.Library.StandardLibrary
                         continue;
                     }
 
-                    var run = isCapture ? context.CreateArrayFrom(elements.Skip(position).Take(end - position).ToArray()) : default;
-                    var undo = Capture(captures, isCapture ? elementMarker!.VariableName : null, run);
+                    var beforeRest = Snapshot(captures);
+
+                    if (isCapture)
+                    {
+                        captures[elementMarker!.VariableName!] = context.CreateArrayFrom(elements.Skip(position).Take(end - position).ToArray());
+                    }
 
                     if (MatchFrom(itemIndex + 1, end))
                     {
                         return true;
                     }
 
-                    undo();
+                    Restore(captures, beforeRest);
                 }
+
+                Restore(captures, beforeSegment);
 
                 return false;
             }
@@ -316,56 +327,50 @@ namespace Jolt.Library.StandardLibrary
         }
 
         /// <summary>
-        /// Matches one element with a part of a pattern that matches one element: a discard or a capture, which match any
-        /// element (giving the name of the variable that a capture sets), or a value that the element must be equal to.
+        /// Matches one element with a part of a pattern that matches one element: a discard, which matches any element, a
+        /// capture, which matches any element and captures it, an object or array, which is matched as a pattern of its own
+        /// (so an object pattern needs only the properties it lists), or a value that the element must be equal to. What a
+        /// failed match captured along the way is left for the caller to put back.
         /// </summary>
-        private static bool TryMatchElement(IJsonToken? pattern, PatternMarker? marker, IJsonToken? element, out string? captureName)
+        private static bool TryMatchElement(IJsonToken? pattern, PatternMarker? marker, IJsonToken? element, Dictionary<string, IJsonToken?> captures, EvaluationContext context)
         {
-            captureName = null;
-
             switch (marker?.Kind)
             {
                 case PatternMarkerKind.Discard:
                     return true;
 
                 case PatternMarkerKind.Capture:
-                    captureName = marker.VariableName;
+                    captures[marker.VariableName!] = element;
                     return true;
 
                 case PatternMarkerKind.Segment:
                     return false;
-
-                default:
-                    return JsonContentComparer.Instance.Equals(pattern, element);
             }
+
+            return pattern?.Type switch
+            {
+                JsonTokenType.Object => element?.Type == JsonTokenType.Object && IsObjectPatternMatch(pattern.AsObject(), element.AsObject(), captures, context),
+                JsonTokenType.Array => element?.Type == JsonTokenType.Array && IsArrayPatternMatch(pattern.AsArray(), element.AsArray(), captures, context),
+                _ => JsonContentComparer.Instance.Equals(pattern, element)
+            };
+        }
+
+        private static Dictionary<string, IJsonToken?> Snapshot(Dictionary<string, IJsonToken?> captures)
+        {
+            return new Dictionary<string, IJsonToken?>(captures, StringComparer.Ordinal);
         }
 
         /// <summary>
-        /// Sets a captured variable for the rest of the match, and gives what puts the variable back as it was, for when
-        /// the rest of the pattern doesn't match.
+        /// Puts the captured variables back as they were before a part of the pattern that didn't match was tried.
         /// </summary>
-        private static Action Capture(Dictionary<string, IJsonToken?> captures, string? name, IJsonToken? value)
+        private static void Restore(Dictionary<string, IJsonToken?> captures, Dictionary<string, IJsonToken?> snapshot)
         {
-            if (name is null || string.IsNullOrWhiteSpace(name))
+            captures.Clear();
+
+            foreach (var capture in snapshot)
             {
-                return () => { };
+                captures[capture.Key] = capture.Value;
             }
-
-            var hadValue = captures.TryGetValue(name, out var previous);
-
-            captures[name] = value;
-
-            return () =>
-            {
-                if (hadValue)
-                {
-                    captures[name] = previous;
-                }
-                else
-                {
-                    captures.Remove(name);
-                }
-            };
         }
 
         private static bool IsPropertyValueSameType(IJsonToken? patternToken, IJsonToken? matchToken)
@@ -422,7 +427,7 @@ namespace Jolt.Library.StandardLibrary
                 switch (marker?.Kind)
                 {
                     case PatternMarkerKind.Capture:
-                        Capture(captures, marker.VariableName, matchValue);
+                        captures[marker.VariableName!] = matchValue;
                         continue;
 
                     case PatternMarkerKind.Discard:

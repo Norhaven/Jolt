@@ -69,6 +69,7 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToUseSingleClosingBraceInStringLiteral] = "Found a '}}' in a string literal without a '{{' before it, write it as '}}}}' to make it part of the text",
             [ExceptionCode.UnableToEscapeQuoteWithBackslashInStringLiteral] = "A backslash doesn't escape a quote in a string literal, so the quote after '{0}' ends it, write a quote as two quotes ('') to make it part of the text",
             [ExceptionCode.ExpectedRangeAfterInKeywordInArrayPattern] = "Expected a range with '..' after 'in' in an array pattern (e.g. '_ in ..' or '2 in ..^3'), but found '{0}' instead",
+            [ExceptionCode.UnableToUseRangeAfterInKeywordOutsideOfArrayPattern] = "Unable to use a range after 'in' for variable '{0}' outside of an array pattern, since only a segment of an array pattern can have a range after 'in' (e.g. '[{0} in ..]')",
             [ExceptionCode.ArrayPatternSegmentBoundsCanNeverMatch] = "The array pattern segment '{0}' can never match an array, since {1}",
             [ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern] = "Unable to use the array pattern segment '{0}' outside of an array pattern in #is, since it only describes elements to match"
         };

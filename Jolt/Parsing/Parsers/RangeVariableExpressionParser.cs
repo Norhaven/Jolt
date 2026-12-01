@@ -41,9 +41,18 @@ namespace Jolt.Parsing.Parsers
             return true;
         }
 
+        /// <summary>
+        /// Gets or sets how many tokens had been read when an array literal started reading one of its elements, so that a
+        /// variable that starts the element can read a range after its "in" (e.g. "@rest in .."), for an array pattern's
+        /// segment that captures its run. A range after "in" anywhere else is an error.
+        /// </summary>
+        internal int? ArrayElementStart { get; set; }
+
         public override bool TryParse(IJsonContext context, out Expression? expression)
         {
             expression = default;
+
+            var isArrayElement = ArrayElementStart == _reader.ConsumedCount;
 
             if (TryParseRangeVariable(context, out expression))
             {
@@ -74,11 +83,20 @@ namespace Jolt.Parsing.Parsers
                 }
 
                 // A range whose start is read first (e.g. the "3" of "@rest in 3..5", for an array pattern's segment that
-                // captures its run) is read on to its end.
+                // captures its run) is read on to its end. Only an element of an array (a pattern in #is) can have a range
+                // after "in"; anywhere else (e.g. "#foreach(@x in 1..3)"), there's nothing to enumerate.
 
-                if (rangeExpressionParser is RangeExpressionParser ranges && ranges.TryParseRangeFrom(context, enumerationSource!, out var range))
+                var isRangeSource = enumerationSource is RangeExpression;
+
+                if (rangeExpressionParser is RangeExpressionParser ranges && ranges.TryParseRangeFrom(context, enumerationSource!, out var range, readEnd: isArrayElement))
                 {
                     enumerationSource = range;
+                    isRangeSource = true;
+                }
+
+                if (isRangeSource && !isArrayElement)
+                {
+                    throw context.CreateParsingErrorFor<ExpressionParser>(ExceptionCode.UnableToUseRangeAfterInKeywordOutsideOfArrayPattern, ((RangeVariableExpression)expression).Name);
                 }
 
                 expression = new EnumerateAsVariableExpression((RangeVariableExpression)expression, enumerationSource);

@@ -149,7 +149,9 @@ namespace Jolt.Testing.Unit
             new object[] { "[2 in ..^2, _, _, _]", "2 in ..^2" },
             new object[] { "[_ in ..2, _ in 1..]", "_ in 1.." },
             new object[] { "[_ in ^2.., _, _]", "_ in ^2.." },
-            new object[] { "{ 'a': [_, _ in 0..] }", "_ in 0.." });
+            new object[] { "{ 'a': [_, _ in 0..] }", "_ in 0.." },
+            new object[] { "[[_, _ in 0..]]", "_ in 0.." },
+            new object[] { "[{ 'a': [_, _ in 0..] } in ..]", "_ in 0.." });
 
         public static IEnumerable<object[]> GetArrayPatternsWithoutSegmentIssues() => ForEachTestType(
             new object[] { "[_ in ..]" },
@@ -159,7 +161,9 @@ namespace Jolt.Testing.Unit
             new object[] { "[_ in .., 3, _ in ..]" },
             new object[] { "[1, @rest in ..]" },
             new object[] { "[_, _ in 1..^1, _]" },
-            new object[] { "{ 'a': ['x', _ in ..] }" });
+            new object[] { "{ 'a': ['x', _ in ..] }" },
+            new object[] { "[{ 'a': _ }]" },
+            new object[] { "[[1, _ in ..], { 'b': [_ in ..] } in ..]" });
 
         private ValidationIssue[] ValidateMatchCase(TestType testType, string pattern, string caseValue = "'matched'")
         {
@@ -199,8 +203,8 @@ namespace Jolt.Testing.Unit
 
             var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
 
-            string.Join(", ", issues.Select(x => x.Code)).Should().Be($"{ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern}, {ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern}",
-                "because a segment is only part of an array pattern in #is, and an array within one's elements is a value");
+            string.Join(", ", issues.Select(x => x.Code)).Should().Be($"{ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern}",
+                "because a segment is only part of an array pattern in #is, which includes an array within one's elements");
         }
 
         public static IEnumerable<object[]> GetArrayLiteralsWithUnexpectedTokens() => ForEachTestType(
