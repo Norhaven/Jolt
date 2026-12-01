@@ -127,6 +127,20 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithSetMethodGivenSomethingOtherThanAnArray_ShouldBeAnError(TestType testType)
+        {
+            foreach (var method in new[] { "union", "intersect", "except" })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}($.items, 'text')\" }}");
+
+                error.Message.Should().Be($"Call to method '{method}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to use method '{method}' with a value that isn't an array", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void Transform_WithLibraryMethodRaisingJoltError_ShouldNameItByItsAlias(TestType testType)
         {
             var error = TransformWithError(testType, "{ \"#foreach(@x in $.items) into 'doubled'\": \"@x * 2\" }");

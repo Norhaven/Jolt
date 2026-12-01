@@ -56,7 +56,7 @@ For finer control over arrays, `#is` accepts an array pattern.
 ```
 
 - `_` is a **discard**: it matches any value.
-- Literal values such as `'test'` must match exactly.
+- Literal values such as `'test'` must match exactly, with text compared by its case. Numbers match by value, as with `==`, so `1` matches `1.0` but not `1.5`, including within nested arrays and objects.
 - A discard at the **end** of an array pattern matches one or more remaining elements.
 
 ## Object patterns
@@ -74,7 +74,7 @@ Object patterns work the same way and can mix in discards.
 }
 ```
 
-An object pattern requires the properties you list. The object may have any number of other properties.
+An object pattern requires the properties you list. The object may have any number of other properties. A property's value is compared as in an array pattern, so `{ 'count': 2 }` matches `{ "count": 2.0 }` but not `{ "count": 2.5 }`.
 
 ## Binding variables in patterns
 

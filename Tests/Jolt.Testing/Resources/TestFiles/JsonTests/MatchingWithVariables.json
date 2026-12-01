@@ -517,6 +517,83 @@
           }
         }
       ]
+    },
+    {
+      "name": "Match patterns compare numbers by value",
+      "source": {
+        "decimalArray": [ 1.0, 2 ],
+        "nestedArray": [ [ 1.0 ], 3 ],
+        "objectsInArray": [ { "a": 1.0 } ],
+        "decimalProperty": { "a": 1.0 },
+        "fractionProperty": { "a": 2.5 },
+        "nestedDecimals": { "a": [ 1.0, 2 ], "b": { "c": 3.0, "d": 4 } }
+      },
+      "tests": [
+        {
+          "name": "A whole number in an array pattern matches the same number written with a decimal point, and the other way around",
+          "transformer": {
+            "#match($.decimalArray as @x) into 'wholePattern'": [
+              { "#is([1, _])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.decimalArray as @x) into 'exactPattern'": [
+              { "#is([1, 2.0])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.nestedArray as @x) into 'nestedPattern'": [
+              { "#is([[1], _])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.objectsInArray as @x) into 'objectPattern'": [
+              { "#is([{ 'a': 1 }])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.decimalArray as @x) into 'captured'": [
+              { "#is([1, @n])": "@n" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "wholePattern": "matched",
+            "exactPattern": "matched",
+            "nestedPattern": "matched",
+            "objectPattern": "matched",
+            "captured": 2
+          }
+        },
+        {
+          "name": "A number in an object pattern matches the same value, at any depth, and not a different one",
+          "transformer": {
+            "#match($.decimalProperty as @x) into 'sameValue'": [
+              { "#is({ 'a': 1 })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.fractionProperty as @x) into 'differentValue'": [
+              { "#is({ 'a': 2 })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.fractionProperty as @x) into 'fraction'": [
+              { "#is({ 'a': 2.5 })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.nestedDecimals as @x) into 'nested'": [
+              { "#is({ 'a': [1, 2], 'b': { 'c': 3 } })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.decimalProperty as @x) into 'differentType'": [
+              { "#is({ 'a': '1' })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "sameValue": "matched",
+            "differentValue": "not matched",
+            "fraction": "matched",
+            "nested": "matched",
+            "differentType": "not matched"
+          }
+        }
+      ]
     }
   ]
 }

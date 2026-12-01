@@ -285,13 +285,18 @@ namespace Jolt.Library.StandardLibrary
             return context.CreateTokenFrom(index);
         }
 
+        /// <summary>
+        /// Gets the index of the first element of an array that's equal to the given one, comparing their JSON values as
+        /// #union, #intersect, #except and #distinct do (e.g. 1 and 1.0 are equal, as are objects with the same properties
+        /// in any order), or -1 when none is.
+        /// </summary>
         private static int IndexOfElement(IJsonArray array, IJsonToken? element)
         {
             var index = 0;
 
             foreach (var item in array)
             {
-                if (Equals(item, element))
+                if (JsonContentComparer.Instance.Equals(item, element))
                 {
                     return index;
                 }

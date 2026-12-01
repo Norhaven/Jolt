@@ -521,6 +521,33 @@
       ]
     },
     {
+      "name": "except",
+      "description": "Returns a new array with the distinct elements of the first array that aren't in the second, without changing either array",
+      "example": "#except($.some.path, $.other.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "other",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "exists",
       "description": "Returns true if the provided value is not null, false otherwise",
       "example": "#exists($.some.path)",
@@ -783,6 +810,33 @@
         },
         {
           "name": "search",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "intersect",
+      "description": "Returns a new array with the distinct elements of the first array that are also in the second, without changing either array",
+      "example": "#intersect($.some.path, $.other.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "other",
           "kind": "value",
           "isOptional": false,
           "isVariadic": false,
@@ -2102,6 +2156,33 @@
           "lambdaVariables": [
             "e"
           ],
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "union",
+      "description": "Returns a new array with the distinct elements of two arrays, in the order they're first found, without changing either array",
+      "example": "#union($.some.path, $.other.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "other",
+          "kind": "value",
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false

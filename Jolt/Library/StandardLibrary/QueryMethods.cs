@@ -107,7 +107,10 @@ namespace Jolt.Library.StandardLibrary
 
         public IEnumerable<IJsonToken> Distinct(EvaluationContext context)
         {
-            return ProjectByUniqueKey(new HashSet<IJsonToken>(), context);
+            // Keys are compared by their JSON values, as #contains and the set methods compare elements (e.g. 1 and 1.0
+            // are the same key, as are objects with the same properties in any order).
+
+            return ProjectByUniqueKey(new HashSet<IJsonToken>(JsonContentComparer.Instance), context);
         }
 
         public IJsonToken ExecuteLambda(IJsonToken parameterValue, EvaluationContext context)

@@ -9018,6 +9018,176 @@
           "exceptionCode": "externalMethodException"
         }
       ]
+    },
+    {
+      "name": "Union, intersect and except combine two arrays as sets",
+      "source": {
+        "first": [ 1, 2, 2, 3, null ],
+        "second": [ 3, 4, 4, 1.0, null ],
+        "tags": [ "a", "b", "A" ],
+        "otherTags": [ "b", "c" ],
+        "people": [ { "id": 1, "name": "Ada" }, { "id": 2 } ],
+        "otherPeople": [ { "name": "Ada", "id": 1 }, { "id": 3 } ],
+        "pairs": [ [ 1, 2 ], [ 3 ] ],
+        "otherPairs": [ [ 3 ], [ 2, 1 ] ],
+        "mixed": [ 1, "1", true ],
+        "otherMixed": [ "1", 1 ],
+        "empty": [],
+        "text": "hello"
+      },
+      "tests": [
+        {
+          "name": "Each gives its elements without duplicates, in the order they're first found, with numbers equal by value",
+          "transformer": {
+            "union": "#union($.first, $.second)",
+            "intersect": "#intersect($.first, $.second)",
+            "except": "#except($.first, $.second)",
+            "exceptTheOtherWay": "#except($.second, $.first)"
+          },
+          "result": {
+            "union": [ 1, 2, 3, null, 4 ],
+            "intersect": [ 1, 3, null ],
+            "except": [ 2 ],
+            "exceptTheOtherWay": [ 4 ]
+          }
+        },
+        {
+          "name": "Strings are compared with their case, and values of different types are never equal",
+          "transformer": {
+            "union": "#union($.tags, $.otherTags)",
+            "intersect": "#intersect($.tags, $.otherTags)",
+            "mixed": "#intersect($.mixed, $.otherMixed)"
+          },
+          "result": {
+            "union": [ "a", "b", "A", "c" ],
+            "intersect": [ "b" ],
+            "mixed": [ 1, "1" ]
+          }
+        },
+        {
+          "name": "Objects are equal when their properties are, in any order, and arrays when their elements are, in the same order",
+          "transformer": {
+            "unionOfObjects": "#union($.people, $.otherPeople)",
+            "intersectOfObjects": "#intersect($.people, $.otherPeople)",
+            "exceptOfObjects": "#except($.people, $.otherPeople)",
+            "unionOfArrays": "#union($.pairs, $.otherPairs)",
+            "intersectOfArrays": "#intersect($.pairs, $.otherPairs)"
+          },
+          "result": {
+            "unionOfObjects": [ { "id": 1, "name": "Ada" }, { "id": 2 }, { "id": 3 } ],
+            "intersectOfObjects": [ { "id": 1, "name": "Ada" } ],
+            "exceptOfObjects": [ { "id": 2 } ],
+            "unionOfArrays": [ [ 1, 2 ], [ 3 ], [ 2, 1 ] ],
+            "intersectOfArrays": [ [ 3 ] ]
+          }
+        },
+        {
+          "name": "Numbers within objects and arrays are equal by value too, at any depth",
+          "transformer": {
+            "objects": "#intersect([{ 'a': 1, 'b': [1, 2.5] }, { 'a': 2 }], [{ 'b': [1.0, 2.5], 'a': 1.0 }])",
+            "arrays": "#intersect([[1, [2]], [3]], [[1.0, [2.0]], [3, 4]])",
+            "deep": "#intersect([{ 'x': { 'y': { 'z': 1 } } }], [{ 'x': { 'y': { 'z': 1.0 } } }])",
+            "duplicates": "#union([{ 'a': 1 }, { 'a': 1.0 }], [{ 'a': 1 }])",
+            "differentNames": "#intersect([{ 'a': null }], [{ 'b': null }])",
+            "extraProperty": "#intersect([{ 'a': 1 }], [{ 'a': 1, 'c': 2 }])",
+            "differentTypes": "#intersect([{ 'a': '1' }], [{ 'a': 1 }])"
+          },
+          "result": {
+            "objects": [ { "a": 1, "b": [ 1, 2.5 ] } ],
+            "arrays": [ [ 1, [ 2 ] ] ],
+            "deep": [ { "x": { "y": { "z": 1 } } } ],
+            "duplicates": [ { "a": 1 } ],
+            "differentNames": [],
+            "extraProperty": [],
+            "differentTypes": []
+          }
+        },
+        {
+          "name": "Contains, indexOf and distinct compare values as the set methods do",
+          "transformer": {
+            "containsNumber": "#contains([1, 2], 2.0)",
+            "containsObject": "#contains([{ 'a': 1, 'b': 2 }], { 'b': 2.0, 'a': 1 })",
+            "containsDifferentType": "#contains([1, 2], '2')",
+            "indexOfNumber": "#indexOf([1, 2], 2.0)",
+            "indexOfObject": "#indexOf([{ 'a': 2 }, { 'a': 1 }], { 'a': 1.0 })",
+            "distinctNumbers": "#distinct([1, 1.0, 2, 1], @x: @x)",
+            "distinctObjects": "#distinct([{ 'k': 1 }, { 'k': 1 }, { 'k': 1.0 }, { 'k': 2 }], @x: @x)",
+            "distinctByKey": "#distinct(#union($.people, [{ 'id': 1.0 }]), @x: @x.id)"
+          },
+          "result": {
+            "containsNumber": true,
+            "containsObject": true,
+            "containsDifferentType": false,
+            "indexOfNumber": 1,
+            "indexOfObject": 1,
+            "distinctNumbers": [ 1, 2 ],
+            "distinctObjects": [ { "k": 1 }, { "k": 2 } ],
+            "distinctByKey": [ { "id": 1, "name": "Ada" }, { "id": 2 } ]
+          }
+        },
+        {
+          "name": "An empty array, an array literal, a variable or a piped value can be combined",
+          "transformer": {
+            "@first": "#valueOf($.first)",
+            "unionWithEmpty": "#union($.empty, $.first)",
+            "intersectWithEmpty": "#intersect($.first, $.empty)",
+            "exceptOfEmpty": "#except($.first, $.empty)",
+            "literals": "#union([1, 2], [2, 3])",
+            "variable": "#except(@first, [2, null])",
+            "piped": "#valueOf($.first)->#intersect([3, 2])"
+          },
+          "result": {
+            "unionWithEmpty": [ 1, 2, 3, null ],
+            "intersectWithEmpty": [],
+            "exceptOfEmpty": [ 1, 2, 3, null ],
+            "literals": [ 1, 2, 3 ],
+            "variable": [ 1, 3 ],
+            "piped": [ 2, 3 ]
+          }
+        },
+        {
+          "name": "Neither array is changed",
+          "transformer": {
+            "@first": "#valueOf($.first)",
+            "@second": "#valueOf($.second)",
+            "union": "#union(@first, @second)",
+            "intersect": "#intersect(@first, @second)",
+            "except": "#except(@first, @second)",
+            "firstAfter": "@first",
+            "secondAfter": "@second",
+            "sourceAfter": "#valueOf($.first)"
+          },
+          "result": {
+            "union": [ 1, 2, 3, null, 4 ],
+            "intersect": [ 1, 3, null ],
+            "except": [ 2 ],
+            "firstAfter": [ 1, 2, 2, 3, null ],
+            "secondAfter": [ 3, 4, 4, 1.0, null ],
+            "sourceAfter": [ 1, 2, 2, 3, null ]
+          }
+        },
+        {
+          "name": "Union with a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#union($.first, $.text)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Intersect with a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#intersect($.text, $.first)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Except with a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#except($.first, $.text)"
+          },
+          "exceptionCode": "externalMethodException"
+        }
+      ]
     }
   ]
 }

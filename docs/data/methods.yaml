@@ -338,6 +338,8 @@ methods:
       - { name: search, type: any | lambda, description: "The value to find, or, for an array, a lambda that returns true for the element to find. A lambda is tested against the elements in order, stopping at the first that matches." }
     returns: { type: integer }
     validIn: [property-value]
+    notes:
+      - "Array elements are compared by their JSON values, as `#contains` compares them: numbers by value (so `2` and `2.0` are the same), strings with their case, and objects when they have the same properties with equal values in any order, at any depth."
     examples:
       - title: Find a character
         source: { "text": "hello" }
@@ -358,6 +360,8 @@ methods:
       - { name: search, type: any, description: "The value to find." }
     returns: { type: boolean }
     validIn: [property-value]
+    notes:
+      - "Array elements are compared by their JSON values, as `#union` and `#intersect` compare them: numbers by value (so `2` and `2.0` are the same), strings with their case, and objects when they have the same properties with equal values in any order, at any depth. A string is searched for as text."
     examples:
       - title: Substring and element
         source: { "text": "hello world", "tags": [ "a", "b" ] }
@@ -701,6 +705,66 @@ methods:
         output: { "batches": [ [ "a", "b", "c" ], [ "d" ] ] }
     related: [take, skip, slice]
 
+  - name: union
+    category: sequences
+    summary: Returns a new array with the distinct elements of two arrays.
+    signature: "#union(array, other)"
+    parameters:
+      - { name: array, type: path | array, description: "The first array, whose elements come first." }
+      - { name: other, type: path | array, description: "The second array." }
+    returns: { type: array }
+    validIn: [property-value]
+    notes:
+      - "Elements are equal when their JSON values are: numbers by value (so `1` and `1.0` are the same, as with `==`), strings with their case, objects when they have the same properties with equal values in any order, and arrays when they have equal elements in the same order. The same rules apply within objects and arrays at any depth, so `{ 'a': 1 }` and `{ 'a': 1.0 }` are equal. Values of different types, such as `1` and `\"1\"`, are never equal."
+      - "The result is a new array, so neither array is changed. A missing array is taken to be an empty one, and a value that isn't an array is an error."
+      - "The elements are in the order they're first found, the first array's before the second's, with each one only once."
+    examples:
+      - title: Every tag from both lists
+        source: { "tags": [ "red", "blue", "red" ], "newTags": [ "blue", "green" ] }
+        transformer: { "result": "#union($.tags, $.newTags)" }
+        output: { "result": [ "red", "blue", "green" ] }
+    related: [intersect, except, distinct]
+
+  - name: intersect
+    category: sequences
+    summary: Returns a new array with the distinct elements of the first array that are also in the second.
+    signature: "#intersect(array, other)"
+    parameters:
+      - { name: array, type: path | array, description: "The array whose elements are kept." }
+      - { name: other, type: path | array, description: "The array they must also be in." }
+    returns: { type: array }
+    validIn: [property-value]
+    notes:
+      - "Elements are equal when their JSON values are: numbers by value (so `1` and `1.0` are the same, as with `==`), strings with their case, objects when they have the same properties with equal values in any order, and arrays when they have equal elements in the same order. The same rules apply within objects and arrays at any depth, so `{ 'a': 1 }` and `{ 'a': 1.0 }` are equal. Values of different types, such as `1` and `\"1\"`, are never equal."
+      - "The result is a new array, so neither array is changed. A missing array is taken to be an empty one, and a value that isn't an array is an error."
+      - "The elements are in the order they're in the first array, with each one only once."
+    examples:
+      - title: Products in both orders
+        source: { "monday": [ "a1", "b2", "c3" ], "tuesday": [ "c3", "a1", "d4" ] }
+        transformer: { "result": "#intersect($.monday, $.tuesday)" }
+        output: { "result": [ "a1", "c3" ] }
+    related: [union, except, contains]
+
+  - name: except
+    category: sequences
+    summary: Returns a new array with the distinct elements of the first array that aren't in the second.
+    signature: "#except(array, other)"
+    parameters:
+      - { name: array, type: path | array, description: "The array whose elements are kept." }
+      - { name: other, type: path | array, description: "The elements to leave out." }
+    returns: { type: array }
+    validIn: [property-value]
+    notes:
+      - "Elements are equal when their JSON values are: numbers by value (so `1` and `1.0` are the same, as with `==`), strings with their case, objects when they have the same properties with equal values in any order, and arrays when they have equal elements in the same order. The same rules apply within objects and arrays at any depth, so `{ 'a': 1 }` and `{ 'a': 1.0 }` are equal. Values of different types, such as `1` and `\"1\"`, are never equal."
+      - "The result is a new array, so neither array is changed. A missing array is taken to be an empty one, and a value that isn't an array is an error."
+      - "The elements are in the order they're in the first array, with each one only once."
+    examples:
+      - title: Users who haven't replied
+        source: { "invited": [ { "id": 1 }, { "id": 2 }, { "id": 3 } ], "replied": [ { "id": 2 } ] }
+        transformer: { "result": "#except($.invited, $.replied)" }
+        output: { "result": [ { "id": 1 }, { "id": 3 } ] }
+    related: [union, intersect, where]
+
   - name: takeWhile
     category: sequences
     summary: Returns the leading elements of an array that satisfy a condition.
@@ -742,6 +806,8 @@ methods:
       - { name: key, type: lambda, optional: true, description: "Selects the value that determines uniqueness." }
     returns: { type: array }
     validIn: [property-value]
+    notes:
+      - "Keys are compared by their JSON values, as `#contains` and `#union` compare them: numbers by value (so `1` and `1.0` are the same key), strings with their case, and objects when they have the same properties with equal values in any order, at any depth. The first element with each key is kept."
     examples:
       - title: Distinct by property
         expression: "#distinct($.some.path, @x: @x.propertyName)"

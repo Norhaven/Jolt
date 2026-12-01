@@ -201,7 +201,10 @@ namespace Jolt.Library.StandardLibrary
             bool IsDiscardAtEnd() => HasMatches() && IsDiscardAtPosition(patternArray.Length - 1);
             int GetNumberOfRequiredSingleElements() => IsDiscardAtEnd() ? patternArray.Length - 1 : patternArray.Length;
 
-            bool IsEqual(IJsonToken patternToken, IJsonToken value) => IsDiscard(patternToken) || patternToken.DeepEquals(value);
+            // Elements are compared by their JSON values, as #contains and the set methods compare them, so numbers are
+            // equal by value (e.g. 1 and 1.0), at any depth, whichever JSON library is used.
+
+            bool IsEqual(IJsonToken patternToken, IJsonToken value) => IsDiscard(patternToken) || JsonContentComparer.Instance.Equals(patternToken, value);
             bool IsEqualAtPosition(int index) => IsEqual(patternArray[index], matchArray[index]);
 
             bool IsPatternLongerThanMatch() => patternArray.Length > matchArray.Length;
@@ -278,19 +281,13 @@ namespace Jolt.Library.StandardLibrary
             return true;
         }
 
+        /// <summary>
+        /// Compares a property's value with the pattern's, as #contains and the set methods compare values: numbers by value
+        /// (so 1 matches 1.0, and 2 doesn't match 2.5), strings with their case, and values of different types never.
+        /// </summary>
         private static bool IsPropertyValueMatch(IJsonValue patternValue, IJsonValue matchValue)
         {
-            bool IsDecimal() => patternValue.ToTypeOf<string>().Contains(".") && matchValue.ToTypeOf<string>().Contains(".");
-
-            return (patternValue.ValueType, matchValue.ValueType) switch
-            {
-                (JsonValueType.String, JsonValueType.String) => patternValue.ToTypeOf<string>() == matchValue.ToTypeOf<string>(),
-                (JsonValueType.Boolean, JsonValueType.Boolean) => patternValue.ToTypeOf<bool>() == matchValue.ToTypeOf<bool>(),
-                (JsonValueType.Null, JsonValueType.Null) => true,
-                (JsonValueType.Number, JsonValueType.Number) when IsDecimal() => patternValue.ToTypeOf<double>() == matchValue.ToTypeOf<double>(),
-                (JsonValueType.Number, JsonValueType.Number) => patternValue.ToTypeOf<long>() == matchValue.ToTypeOf<long>(),
-                _ => false
-            };
+            return JsonContentComparer.Instance.Equals(patternValue, matchValue);
         }
 
         private static bool IsObjectSubsetPropertyMatch(IJsonObject patternObject, IJsonObject matchObject, EvaluationContext context)
