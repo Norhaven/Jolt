@@ -223,7 +223,39 @@ namespace Jolt.Json.DotNet
                 return JsonSerializer.Deserialize<T>(_token.ToJsonString(), options);
             }
 
+            // A number created in code (e.g. an element of an array literal, or a lambda's result) holds the .NET value
+            // it was created from, which System.Text.Json only gives as that exact type, so a whole number can't be read
+            // as a double (as a parsed number can). It's converted instead, as the Newtonsoft provider converts it.
+
+            if (_token is Nodes.JsonValue number && !number.TryGetValue<T>(out _) && _token.GetValueKind() == JsonValueKind.Number && IsNumericType(typeof(T)))
+            {
+                var numericType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+
+                return (T)Convert.ChangeType(ToTypeOf<object>(), numericType, System.Globalization.CultureInfo.InvariantCulture);
+            }
+
             return _token.GetValue<T>();
+        }
+
+        private static bool IsNumericType(System.Type type)
+        {
+            switch (System.Type.GetTypeCode(Nullable.GetUnderlyingType(type) ?? type))
+            {
+                case TypeCode.Byte:
+                case TypeCode.SByte:
+                case TypeCode.Int16:
+                case TypeCode.UInt16:
+                case TypeCode.Int32:
+                case TypeCode.UInt32:
+                case TypeCode.Int64:
+                case TypeCode.UInt64:
+                case TypeCode.Single:
+                case TypeCode.Double:
+                case TypeCode.Decimal:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         public override string ToString() => _token?.ToJsonString(new JsonSerializerOptions { TypeInfoResolver = new DefaultJsonTypeInfoResolver(), WriteIndented = false });

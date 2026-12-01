@@ -5541,6 +5541,33 @@
           }
         },
         {
+          "name": "Sum, max, min and average work with whole and decimal numbers mixed in an array made by the transformer",
+          "transformer": {
+            "@numbers": "[2, 3.5, 1.25]",
+            "@objects": "[{ 'p': 2 }, { 'p': 3.5 }, { 'p': 1.25 }]",
+            "sum": "#sum(@numbers)",
+            "max": "#max(@numbers)",
+            "min": "#min(@numbers)",
+            "average": "#average(@numbers)",
+            "sumOfLiteral": "#sum([1.5, 3])",
+            "sumOfProjection": "#sum(@objects, @x: @x.p)",
+            "maxOfProjection": "#max(@objects, @x: @x.p)",
+            "minOfProjection": "#min(@objects, @x: @x.p)",
+            "averageOfProjection": "#average(@objects, @x: @x.p)"
+          },
+          "result": {
+            "sum": 6.75,
+            "max": 3.5,
+            "min": 1.25,
+            "average": 2.25,
+            "sumOfLiteral": 4.5,
+            "sumOfProjection": 6.75,
+            "maxOfProjection": 3.5,
+            "minOfProjection": 1.25,
+            "averageOfProjection": 2.25
+          }
+        },
+        {
           "name": "JoinWith works with a range variable containing a string array",
           "transformer": {
             "@x": "#valueOf($.stringArray)",
