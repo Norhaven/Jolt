@@ -55,6 +55,15 @@ namespace Jolt.Testing.Unit
         }
 
         [Theory]
+        [InlineData("[1, null]", "StartOfIndexerOrArrayLiteral [ | NumericLiteral 1 | ParameterSeparator , | NullLiteral null | EndOfIndexerOrArrayLiteral ]")]
+        [InlineData("[true]", "StartOfIndexerOrArrayLiteral [ | BooleanLiteral true | EndOfIndexerOrArrayLiteral ]")]
+        [InlineData("{'a':false}", "StartOfObjectLiteral { | StringLiteral 'a' | LambdaSeparatorOrObjectLiteralPropertySeparator : | BooleanLiteral false | EndOfObjectLiteral }")]
+        public void ReadToEnd_WithNullOrBooleanBeforeClosingBracket_ShouldEndItThere(string expression, string expected)
+        {
+            ReadSpans(expression).Should().Be(expected, "because a closing bracket isn't part of a null or boolean literal");
+        }
+
+        [Theory]
         [InlineData(@"#concat('it''s', 'a\b')", @"it's|a\b", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'it''s' | ParameterSeparator , | StringLiteral 'a\b' | CloseParenthesesGroup )")]
         [InlineData(@"#concat('''', '''''')", "'|''", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral '''' | ParameterSeparator , | StringLiteral '''''' | CloseParenthesesGroup )")]
         [InlineData(@"#concat('C:\', '\''')", @"C:\|\'", @"StartOfMethodCall # | Identifier concat | StartOfMethodParameters ( | StringLiteral 'C:\' | ParameterSeparator , | StringLiteral '\''' | CloseParenthesesGroup )")]

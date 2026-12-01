@@ -8914,6 +8914,110 @@
           "exceptionCode": "lambdaUsedForNonDelegate"
         }
       ]
+    },
+    {
+      "name": "Chunk splits an array into arrays of at most the given size",
+      "source": {
+        "numbers": [ 1, 2, 3, 4, 5 ],
+        "empty": [],
+        "orders": [ { "id": "a" }, { "id": "b" }, { "id": "c" } ],
+        "size": 2,
+        "text": "hello"
+      },
+      "tests": [
+        {
+          "name": "Chunk gives arrays of the given size in order, with the elements left over in the last one",
+          "transformer": {
+            "pairs": "#chunk($.numbers, 2)",
+            "exact": "#chunk($.numbers, 5)",
+            "larger": "#chunk($.numbers, 10)",
+            "single": "#chunk($.numbers, 1)",
+            "objects": "#chunk($.orders, 2)",
+            "empty": "#chunk($.empty, 3)"
+          },
+          "result": {
+            "pairs": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "exact": [ [ 1, 2, 3, 4, 5 ] ],
+            "larger": [ [ 1, 2, 3, 4, 5 ] ],
+            "single": [ [ 1 ], [ 2 ], [ 3 ], [ 4 ], [ 5 ] ],
+            "objects": [ [ { "id": "a" }, { "id": "b" } ], [ { "id": "c" } ] ],
+            "empty": []
+          }
+        },
+        {
+          "name": "Chunk takes its size from a literal, a variable, a path or an expression",
+          "transformer": {
+            "@numbers": "#valueOf($.numbers)",
+            "@size": "#valueOf($.size)",
+            "fromVariable": "#chunk(@numbers, @size)",
+            "fromPath": "#chunk($.numbers, $.size)",
+            "fromOperator": "#chunk($.numbers, $.size + 1)",
+            "fromMethod": "#chunk($.numbers, #length($.orders))",
+            "piped": "#valueOf($.numbers)->#chunk(4)",
+            "fromLiteral": "#chunk([ 'a', 'b', 'c' ], 2)"
+          },
+          "result": {
+            "fromVariable": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "fromPath": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "fromOperator": [ [ 1, 2, 3 ], [ 4, 5 ] ],
+            "fromMethod": [ [ 1, 2, 3 ], [ 4, 5 ] ],
+            "piped": [ [ 1, 2, 3, 4 ], [ 5 ] ],
+            "fromLiteral": [ [ "a", "b" ], [ "c" ] ]
+          }
+        },
+        {
+          "name": "Chunk with a size of zero throws an exception",
+          "transformer": {
+            "result": "#chunk($.numbers, 0)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Chunk with a size that isn't a whole number throws an exception",
+          "transformer": {
+            "result": "#chunk($.numbers, 1.5)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Chunk, take and skip accept a whole number written with a decimal point or given by an expression",
+          "transformer": {
+            "chunk": "#chunk($.numbers, 2.0)",
+            "take": "#take($.numbers, 2.0)",
+            "skip": "#skip($.numbers, 3.0)",
+            "takeFromExpression": "#take($.numbers, $.size * 1.5)",
+            "takeMoreThanAnArrayHolds": "#take($.numbers, 10000000000)"
+          },
+          "result": {
+            "chunk": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "take": [ 1, 2 ],
+            "skip": [ 4, 5 ],
+            "takeFromExpression": [ 1, 2, 3 ],
+            "takeMoreThanAnArrayHolds": [ 1, 2, 3, 4, 5 ]
+          }
+        },
+        {
+          "name": "Take with a count that isn't a whole number throws an exception",
+          "transformer": {
+            "result": "#take($.numbers, 1.5)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Skip with a count that isn't a whole number throws an exception",
+          "transformer": {
+            "result": "#skip($.numbers, 2.5)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Chunk of a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#chunk($.text, 2)"
+          },
+          "exceptionCode": "externalMethodException"
+        }
+      ]
     }
   ]
 }

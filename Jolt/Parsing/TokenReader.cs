@@ -1230,9 +1230,10 @@ namespace Jolt.Parsing
             }
             else if (char.IsLetter(stream.CurrentToken))
             {
-                // A "}" ends it too, for one that ends an expression interpolated in a string literal (e.g. 'Found: {true}').
+                // A "]" or "}" ends it too, for one that's the last element of an array literal (e.g. [1, null]), or that ends
+                // an object literal or an expression interpolated in a string literal (e.g. 'Found: {true}').
 
-                var possibleBoolToken = TokenUntilMatchedWith(stream, ExpressionTokenCategory.BooleanLiteral, ExpressionToken.Comma, ExpressionToken.CloseParentheses, ExpressionToken.Whitespace, ExpressionToken.CloseCurlyBrace);
+                var possibleBoolToken = TokenUntilMatchedWith(stream, ExpressionTokenCategory.BooleanLiteral, ExpressionToken.Comma, ExpressionToken.CloseParentheses, ExpressionToken.Whitespace, ExpressionToken.CloseSquareBracket, ExpressionToken.CloseCurlyBrace);
 
                 if (bool.TryParse(possibleBoolToken.Value, out var value))
                 {

@@ -322,6 +322,33 @@
       ]
     },
     {
+      "name": "chunk",
+      "description": "Returns an array of arrays that is the result of splitting an array into chunks of at most the specified size, in order, with any remaining elements in the last chunk",
+      "example": "#chunk($.some.path, 5)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "size",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "contains",
       "description": "Returns true when an array or string contains the provided value",
       "example": "#contains($.some.path, 'some string')",
@@ -1552,7 +1579,7 @@
           "isLazy": false
         },
         {
-          "name": "amountToSkip",
+          "name": "count",
           "kind": "value",
           "isOptional": false,
           "isVariadic": false,
@@ -1778,7 +1805,7 @@
           "isLazy": false
         },
         {
-          "name": "amountToTake",
+          "name": "count",
           "kind": "value",
           "isOptional": false,
           "isVariadic": false,

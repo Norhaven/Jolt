@@ -99,6 +99,34 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithChunkSizeLessThanOne_ShouldBeAnError(TestType testType)
+        {
+            foreach (var size in new[] { "0", "-2" })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#chunk($.items, {size})\" }}");
+
+                error.Message.Should().Be("Call to method 'chunk' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"chunks of size {size}, the size must be at least 1", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithCountThatIsNotAWholeNumber_ShouldBeAnErrorRatherThanRounded(TestType testType)
+        {
+            foreach (var (method, argument) in new[] { ("take", "count"), ("skip", "count"), ("chunk", "size") })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}($.items, 1.5)\" }}");
+
+                error.Message.Should().Be($"Call to method '{method}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to use 1.5 as the {argument} for method '{method}', which must be a whole number", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void Transform_WithLibraryMethodRaisingJoltError_ShouldNameItByItsAlias(TestType testType)
         {
             var error = TransformWithError(testType, "{ \"#foreach(@x in $.items) into 'doubled'\": \"@x * 2\" }");

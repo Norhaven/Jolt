@@ -648,9 +648,11 @@ methods:
     signature: "#take(array, count)"
     parameters:
       - { name: array, type: path | array, description: "The source array." }
-      - { name: count, type: integer, description: "How many elements to take." }
+      - { name: count, type: integer, description: "How many elements to take: a whole number, from a literal, a variable, a path or an expression." }
     returns: { type: array }
     validIn: [property-value]
+    notes:
+      - "A count that isn't a whole number, such as `1.5`, is an error rather than being rounded. One written with a decimal point, such as `2.0`, is fine, and a count of zero or less gives an empty array."
     examples:
       - title: First two
         source: { "numbers": [ 1, 2, 3, 4 ] }
@@ -664,15 +666,40 @@ methods:
     signature: "#skip(array, count)"
     parameters:
       - { name: array, type: path | array, description: "The source array." }
-      - { name: count, type: integer, description: "How many elements to skip." }
+      - { name: count, type: integer, description: "How many elements to skip: a whole number, from a literal, a variable, a path or an expression." }
     returns: { type: array }
     validIn: [property-value]
+    notes:
+      - "A count that isn't a whole number, such as `1.5`, is an error rather than being rounded. One written with a decimal point, such as `2.0`, is fine, and a count of zero or less gives the whole array."
     examples:
       - title: All but the first two
         source: { "numbers": [ 1, 2, 3, 4 ] }
         transformer: { "result": "#skip($.numbers, 2)" }
         output: { "result": [ 3, 4 ] }
     related: [take, skipWhile, slice]
+
+  - name: chunk
+    category: sequences
+    summary: Splits an array into arrays of at most the specified size.
+    signature: "#chunk(array, size)"
+    parameters:
+      - { name: array, type: path | array, description: "The source array." }
+      - { name: size, type: integer, description: "The most elements in each chunk: a whole number of at least 1, from a literal, a variable, a path or an expression." }
+    returns: { type: array }
+    validIn: [property-value]
+    notes:
+      - "The chunks keep the order of the array, and each one has `size` elements except the last, which has whatever elements are left. An empty array gives an empty array."
+      - "A size that's less than 1 or isn't a whole number, such as `1.5`, is an error rather than being rounded."
+    examples:
+      - title: Pairs, with one left over
+        source: { "numbers": [ 1, 2, 3, 4, 5 ] }
+        transformer: { "result": "#chunk($.numbers, 2)" }
+        output: { "result": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ] }
+      - title: Batches of a size given in the input
+        source: { "orders": [ "a", "b", "c", "d" ], "batchSize": 3 }
+        transformer: { "batches": "#chunk($.orders, $.batchSize)" }
+        output: { "batches": [ [ "a", "b", "c" ], [ "d" ] ] }
+    related: [take, skip, slice]
 
   - name: takeWhile
     category: sequences

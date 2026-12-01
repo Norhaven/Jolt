@@ -791,6 +791,7 @@ json-number
 ###   orderByDesc(path|expr [, λ?])
 ###   take(path|expr, count)
 ###   skip(path|expr, count)
+###   chunk(path|expr, size)
 ###   takeWhile(path|expr, λ)
 ###   skipWhile(path|expr, λ)
 ###   reduce(path|expr, λ(@acc;@cur) [, seed])

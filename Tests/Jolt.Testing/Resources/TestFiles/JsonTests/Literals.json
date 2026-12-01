@@ -33,6 +33,29 @@
           }
         },
         {
+          "name": "Null and boolean literals can be the last element of an array literal",
+          "transformer": {
+            "endsInNull": "[1, 'a', null]",
+            "withoutSpaces": "[1,null]",
+            "onlyNull": "[null]",
+            "endsInTrue": "[1, true]",
+            "endsInFalse": "[false]",
+            "nested": "[[1, null], true]",
+            "inObject": "{ 'values': [null] }",
+            "piped": "[1, null]->#length()"
+          },
+          "result": {
+            "endsInNull": [ 1, "a", null ],
+            "withoutSpaces": [ 1, null ],
+            "onlyNull": [ null ],
+            "endsInTrue": [ 1, true ],
+            "endsInFalse": [ false ],
+            "nested": [ [ 1, null ], true ],
+            "inObject": { "values": [ null ] },
+            "piped": 2
+          }
+        },
+        {
           "name": "New object literal can be defined using only variables",
           "transformer": {
             "@integerValue": "#valueOf($.one)",

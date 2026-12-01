@@ -486,7 +486,7 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("take")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Take(object value, object amountToTake, EvaluationContext context)
+        public static IJsonToken? Take(object value, object count, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -495,7 +495,9 @@ namespace Jolt.Library.StandardLibrary
                 return context.CreateEmptyArray();
             }
 
-            var resolvedAmount = context.ResolveArgumentOf<int>(context.ResolveValueOf(amountToTake, typeof(int)));
+            // A count beyond what an array can hold takes all of it.
+
+            var resolvedAmount = (int)Math.Min(ResolveWholeNumberArgument(count, nameof(count), "take", context), int.MaxValue);
 
             var takenItems = resolved switch
             {
@@ -504,6 +506,51 @@ namespace Jolt.Library.StandardLibrary
             };
 
             return context.CreateArrayFrom(takenItems.ToArray());
+        }
+
+        /// <summary>
+        /// Splits an array into arrays of the given size, in order, where the last one has whatever elements are left
+        /// (e.g. [1, 2, 3, 4, 5] in chunks of 2 is [[1, 2], [3, 4], [5]]). The size can be any expression that gives a
+        /// whole number, and must be at least 1.
+        /// </summary>
+        [JoltLibraryMethod("chunk")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? Chunk(object value, object size, EvaluationContext context)
+        {
+            var resolved = context.ResolveValueOf<IJsonArray>(value);
+
+            if (resolved is null)
+            {
+                return context.CreateEmptyArray();
+            }
+
+            var requestedSize = ResolveWholeNumberArgument(size, nameof(size), "chunk", context);
+
+            if (requestedSize < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(size), $"Unable to split an array into chunks of size {requestedSize}, the size must be at least 1");
+            }
+
+            // A size beyond what an array can hold puts all of it in one chunk.
+
+            var chunkLength = (int)Math.Min(requestedSize, int.MaxValue);
+
+            if (!(resolved is IJsonArray array))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to split into chunks with unsupported object type '{resolved.GetType()}'");
+            }
+
+            var elements = array.ToArray();
+            var chunks = new List<IJsonToken>();
+
+            for (var start = 0; start < elements.Length; start += chunkLength)
+            {
+                var chunk = elements.Skip(start).Take(chunkLength).ToArray();
+
+                chunks.Add(context.CreateArrayFrom(chunk) ?? context.CreateEmptyArray()!);
+            }
+
+            return context.CreateArrayFrom(chunks.ToArray());
         }
 
         [JoltLibraryMethod("skipWhile")]
@@ -528,7 +575,7 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("skip")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Skip(object? value, object amountToSkip, EvaluationContext context)
+        public static IJsonToken? Skip(object? value, object count, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -537,16 +584,16 @@ namespace Jolt.Library.StandardLibrary
                 return context.CreateEmptyArray();
             }
 
-            var resolvedAmount = context.ResolveValueOf(amountToSkip, typeof(long));
-
-            if (resolvedAmount is null)
+            if (context.ResolveValueOf(count, typeof(double)) is null)
             {
                 return context.CreateEmptyArray();
             }
-            
+
+            var resolvedAmount = ResolveWholeNumberArgument(count, nameof(count), "skip", context);
+
             var takenItems = resolved switch
             {
-                IJsonArray array => new QueryMethods(array).Skip(context, context.ResolveArgumentOf<long>(resolvedAmount)),
+                IJsonArray array => new QueryMethods(array).Skip(context, resolvedAmount),
                 _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to check contents for any with unsupported object type '{value?.GetType()}'")
             };
 
@@ -689,6 +736,24 @@ namespace Jolt.Library.StandardLibrary
             };
 
             return resultToken;
+        }
+
+        /// <summary>
+        /// Resolves an argument that's a count of elements (e.g. #take's count), from a literal, a variable, a path or an
+        /// expression. It's read as a number first, so that part of a whole number (e.g. 1.5) is an error rather than being
+        /// rounded, while a whole number written with a decimal point (e.g. 2.0) is fine. One beyond the range of a long is
+        /// given as the nearest one that's in it.
+        /// </summary>
+        private static long ResolveWholeNumberArgument(object argument, string argumentName, string methodName, EvaluationContext context)
+        {
+            var number = context.ResolveArgumentOf<double>(context.ResolveValueOf(argument, typeof(double)));
+
+            if (double.IsNaN(number) || double.IsInfinity(number) || Math.Floor(number) != number)
+            {
+                throw new ArgumentOutOfRangeException(argumentName, $"Unable to use {number.ToString(System.Globalization.CultureInfo.InvariantCulture)} as the {argumentName} for method '{methodName}', which must be a whole number");
+            }
+
+            return number >= long.MaxValue ? long.MaxValue : number <= long.MinValue ? long.MinValue : (long)number;
         }
 
         private static object? ResolveValueWithOptionalProjection(object? value, LambdaMethod? projection, EvaluationContext context)
