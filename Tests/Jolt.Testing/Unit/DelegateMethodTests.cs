@@ -57,10 +57,10 @@ namespace Jolt.Testing.Unit
         [MemberData(nameof(GetTestTypes))]
         public void Transform_WithDelegateParamsArray_ShouldAcceptAnyNumberOfArguments(TestType testType)
         {
-            var count = MethodRegistration.FromDelegate("count", new Func<object[], long>(CountArguments));
+            var count = MethodRegistration.FromDelegate("countArguments", new Func<object[], long>(CountArguments));
 
-            var none = Transform(testType, "{ \"result\": \"#count()\" }", "{}", count);
-            var several = Transform(testType, "{ \"result\": \"#count(1, 'two', #valueOf($.three))\" }", "{ \"three\": 3 }", count);
+            var none = Transform(testType, "{ \"result\": \"#countArguments()\" }", "{}", count);
+            var several = Transform(testType, "{ \"result\": \"#countArguments(1, 'two', #valueOf($.three))\" }", "{ \"three\": 3 }", count);
 
             none.AsValue().ToTypeOf<long>().Should().Be(0L, "because no arguments were provided");
             several.AsValue().ToTypeOf<long>().Should().Be(3L, "because three arguments were provided");
@@ -70,9 +70,9 @@ namespace Jolt.Testing.Unit
         [MemberData(nameof(GetTestTypes))]
         public void Transform_WithLambdaForDelegateParamsArray_ShouldAcceptLambda(TestType testType)
         {
-            var count = MethodRegistration.FromDelegate("count", new Func<object[], long>(CountArguments));
+            var count = MethodRegistration.FromDelegate("countArguments", new Func<object[], long>(CountArguments));
 
-            var result = Transform(testType, "{ \"result\": \"#count(#valueOf($.items), @x: @x)\" }", "{ \"items\": [1, 2] }", count);
+            var result = Transform(testType, "{ \"result\": \"#countArguments(#valueOf($.items), @x: @x)\" }", "{ \"items\": [1, 2] }", count);
 
             result.AsValue().ToTypeOf<long>().Should().Be(2L, "because an untyped parameter should accept a lambda as an argument");
         }
@@ -81,9 +81,9 @@ namespace Jolt.Testing.Unit
         [MemberData(nameof(GetTestTypes))]
         public void Transform_WithLambdaForDelegateFuncParameter_ShouldInvokeLambda(TestType testType)
         {
-            var sum = MethodRegistration.FromDelegate("sum", new Func<IEnumerable<long>, Func<long, long>, long>((values, selector) => values.Select(selector).Sum()));
+            var sum = MethodRegistration.FromDelegate("sumOf", new Func<IEnumerable<long>, Func<long, long>, long>((values, selector) => values.Select(selector).Sum()));
 
-            var result = Transform(testType, "{ \"result\": \"#sum(#valueOf($.numbers), @x: @x * 2)\" }", "{ \"numbers\": [1, 2, 3] }", sum);
+            var result = Transform(testType, "{ \"result\": \"#sumOf(#valueOf($.numbers), @x: @x * 2)\" }", "{ \"numbers\": [1, 2, 3] }", sum);
 
             result.AsValue().ToTypeOf<long>().Should().Be(12L, "because the lambda should be invoked for each value");
         }

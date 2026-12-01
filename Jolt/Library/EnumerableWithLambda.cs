@@ -89,6 +89,16 @@ namespace Jolt.Library
                    select token.Result;
         }
 
+        /// <summary>
+        /// Gets whether an element matches the lambda, which is a condition, as with <see cref="ProjectWhere"/>.
+        /// </summary>
+        protected bool Matches(IJsonToken item, EvaluationContext context)
+        {
+            var result = ExecuteLambdaWith(item, context, (body, ctx) => ExecuteLambdaBody(body, ctx).AsValue().ToTypeOf<bool>() ? QueryResult<IJsonToken>.Some(item) : QueryResult<IJsonToken>.None);
+
+            return result.HasResult;
+        }
+
         protected IEnumerable<IJsonToken> ProjectByUniqueKey(ICollection<IJsonToken> collection, EvaluationContext context)
         {
             var projectionItems = from item in Sequence

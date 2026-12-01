@@ -189,7 +189,7 @@ To return a value for particular arguments, give a mock `cases`, each with the `
 
 Arguments are compared as JSON, so numbers match by value (`2` matches `2.0`) and objects match in any property order, and a call must have the same number of arguments as the case. A missing value (e.g. `$.missing`) is `null`. A lambda argument matches anything, since a mock never calls it, so you can put `null` in its place. When no case matches and there's no `returns` beside the cases, the preview reports the call's arguments, ready to copy into a new case.
 
-New input files include a mock to fill in for each custom method that the transformer calls (from your `.jolt/methods.json` files, in a trusted workspace). Calling a custom method from a `methods.json` file that has no mock is reported in the preview. A mock for a standard library method is ignored, since Jolt always calls the standard library method, and the preview warns about it.
+New input files include a mock to fill in for each custom method that the transformer calls (from your `.jolt/methods.json` files, in a trusted workspace). Calling a custom method from a `methods.json` file that has no mock is reported in the preview. A mock for a standard library method is ignored, since Jolt doesn't allow a custom method with the same name as a standard library method, and the preview warns about it.
 
 The preview runs transformers with the language server, so it needs validation to be turned on. If it's off when you open a preview, you'll be asked whether to turn it on. Transformers that take longer than 10 seconds to run are reported as timed out, and Jolt test files (with a `testGroups` array) can't be previewed.
 

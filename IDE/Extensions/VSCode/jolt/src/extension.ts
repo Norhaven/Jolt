@@ -350,7 +350,7 @@ async function findMethodAt(
 		return undefined;
 	}
 
-	// Standard library methods come first, matching Jolt, which calls them in preference to custom methods.
+	// Standard library methods come first, matching Jolt, which doesn't allow a custom method with the same name.
 	const method = (await methods.getMethodsFor(document)).find(x => x.name === reference.name);
 
 	return method && { method, range: toRange(document, reference) };

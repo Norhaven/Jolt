@@ -331,11 +331,11 @@ methods:
 
   - name: indexOf
     category: strings-and-arrays
-    summary: Returns the zero-based index of the first occurrence of the provided value.
-    signature: "#indexOf(value, search)"
+    summary: Returns the zero-based index of the first occurrence of the provided value, or of the first array element that matches a lambda, or -1 when there's none.
+    signature: "#indexOf(value, search | @x: predicate)"
     parameters:
       - { name: value, type: path | string | array, description: "The string or array to search." }
-      - { name: search, type: any, description: "The value to find." }
+      - { name: search, type: any | lambda, description: "The value to find, or, for an array, a lambda that returns true for the element to find. A lambda is tested against the elements in order, stopping at the first that matches." }
     returns: { type: integer }
     validIn: [property-value]
     examples:
@@ -343,7 +343,11 @@ methods:
         source: { "text": "hello" }
         transformer: { "result": "#indexOf($.text, 'l')" }
         output: { "result": 2 }
-    related: [contains]
+      - title: Find the first element that matches
+        source: { "orders": [ { "id": "a", "total": 5 }, { "id": "b", "total": 30 }, { "id": "c", "total": 12 } ] }
+        transformer: { "firstLarge": "#indexOf($.orders, @x: @x.total > 10)", "none": "#indexOf($.orders, @x: @x.total > 100)" }
+        output: { "firstLarge": 1, "none": -1 }
+    related: [contains, first, where]
 
   - name: contains
     category: strings-and-arrays
@@ -798,7 +802,71 @@ methods:
         source: { "some": { "integerArray": [ 1, 2, 6, 10 ] } }
         transformer: { "hasValues": "#valueOf($.some.integerArray)->#any(@x: @x > 5)" }
         output: { "hasValues": true }
-    related: [isEmpty, where, contains]
+    related: [all, isEmpty, where, contains]
+
+  - name: all
+    category: sequences
+    summary: Returns true if every element of an array matches a predicate, which is also true of an empty array.
+    signature: "#all(array, @x: predicate)"
+    parameters:
+      - { name: array, type: path | array, description: "The source array." }
+      - { name: predicate, type: lambda, description: "Returns true for an element that matches. The elements are tested in order, stopping at the first that doesn't match." }
+    returns: { type: boolean }
+    validIn: [property-value]
+    examples:
+      - title: Every order is paid
+        source: { "orders": [ { "id": 1, "paid": true }, { "id": 2, "paid": false } ] }
+        transformer: { "allPaid": "#all($.orders, @x: @x.paid)" }
+        output: { "allPaid": false }
+    related: [any, count, where]
+
+  - name: count
+    category: sequences
+    summary: Returns how many elements of an array match a predicate.
+    signature: "#count(array, @x: predicate)"
+    parameters:
+      - { name: array, type: path | array, description: "The source array." }
+      - { name: predicate, type: lambda, description: "Returns true for an element to count." }
+    returns: { type: integer }
+    validIn: [property-value]
+    examples:
+      - title: Count the large orders
+        source: { "orders": [ { "total": 5 }, { "total": 30 }, { "total": 12 } ] }
+        transformer: { "largeOrders": "#count($.orders, @x: @x.total > 10)" }
+        output: { "largeOrders": 2 }
+    related: [length, where, all]
+
+  - name: first
+    category: sequences
+    summary: Returns the first element of an array, or the first that matches a predicate, or null when there's none.
+    signature: "#first(array, @x: predicate?)"
+    parameters:
+      - { name: array, type: path | array, description: "The source array." }
+      - { name: predicate, type: lambda, optional: true, description: "When given, the element must satisfy it. The elements are tested in order, stopping at the first that matches." }
+    returns: { type: any }
+    validIn: [property-value]
+    examples:
+      - title: First element, and first that matches
+        source: { "orders": [ { "id": "a", "total": 5 }, { "id": "b", "total": 30 }, { "id": "c", "total": 12 } ] }
+        transformer: { "first": "#first($.orders)", "firstLarge": "#first($.orders, @x: @x.total > 10)", "none": "#first($.orders, @x: @x.total > 100)" }
+        output: { "first": { "id": "a", "total": 5 }, "firstLarge": { "id": "b", "total": 30 }, "none": null }
+    related: [last, where, take]
+
+  - name: last
+    category: sequences
+    summary: Returns the last element of an array, or the last that matches a predicate, or null when there's none.
+    signature: "#last(array, @x: predicate?)"
+    parameters:
+      - { name: array, type: path | array, description: "The source array." }
+      - { name: predicate, type: lambda, optional: true, description: "When given, the element must satisfy it. The elements are tested from the end, stopping at the first that matches." }
+    returns: { type: any }
+    validIn: [property-value]
+    examples:
+      - title: Last element, and last that matches
+        source: { "orders": [ { "id": "a", "total": 5 }, { "id": "b", "total": 30 }, { "id": "c", "total": 12 } ] }
+        transformer: { "last": "#last($.orders)", "lastSmall": "#last($.orders, @x: @x.total < 20)" }
+        output: { "last": { "id": "c", "total": 12 }, "lastSmall": { "id": "c", "total": 12 } }
+    related: [first, where]
 
   - name: reduce
     category: sequences

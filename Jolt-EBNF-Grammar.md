@@ -714,6 +714,10 @@ json-number
 ###   isObject(path|expr)
 ###   isEmpty(path|expr)
 ###   any(path|expr [, λ?])
+###   all(path|expr, λ)
+###   count(path|expr, λ)
+###   first(path|expr [, λ?])
+###   last(path|expr [, λ?])
 #
 ### ── String Methods ────────────────────────────────────────────────
 ###   toUpperCase(path|expr)
@@ -731,7 +735,7 @@ json-number
 ###   splitOn(path|expr, delimiter)
 ###   append(path|expr, value {, value})
 ###   reverse(path|expr)
-###   indexOf(path|expr, value)
+###   indexOf(path|expr, value | λ)
 ###   length(path|expr)
 #
 ### ── Numeric / Conversion ──────────────────────────────────────────

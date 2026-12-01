@@ -47,6 +47,59 @@ namespace Jolt.Library.StandardLibrary
             return context.CreateTokenFrom(isAny);
         }
 
+        /// <summary>
+        /// Gets whether every element matches the lambda, stopping at the first that doesn't. An empty sequence gives true.
+        /// </summary>
+        public IJsonToken All(EvaluationContext context)
+        {
+            return context.CreateTokenFrom(Sequence.All(x => Matches(x, context)));
+        }
+
+        /// <summary>
+        /// Gets how many elements match the lambda.
+        /// </summary>
+        public IJsonToken Count(EvaluationContext context)
+        {
+            return context.CreateTokenFrom(Where(context).LongCount());
+        }
+
+        /// <summary>
+        /// Gets the first element, or the first that matches the lambda when there is one, stopping there. Null when there's none.
+        /// </summary>
+        public IJsonToken? First(EvaluationContext context)
+        {
+            return Lambda is null ? Sequence.FirstOrDefault() : Sequence.FirstOrDefault(x => Matches(x, context));
+        }
+
+        /// <summary>
+        /// Gets the last element, or the last that matches the lambda when there is one. The elements are tested from the
+        /// end, stopping at the first that matches. Null when there's none.
+        /// </summary>
+        public IJsonToken? Last(EvaluationContext context)
+        {
+            return Lambda is null ? Sequence.LastOrDefault() : Sequence.Reverse().FirstOrDefault(x => Matches(x, context));
+        }
+
+        /// <summary>
+        /// Gets the index of the first element that matches the lambda, stopping there, or -1 when none does.
+        /// </summary>
+        public IJsonToken IndexOf(EvaluationContext context)
+        {
+            var index = 0L;
+
+            foreach (var item in Sequence)
+            {
+                if (Matches(item, context))
+                {
+                    return context.CreateTokenFrom(index);
+                }
+
+                index++;
+            }
+
+            return context.CreateTokenFrom(-1L);
+        }
+
         public IEnumerable<IJsonToken> Zip(IJsonArray secondSequence, EvaluationContext context)
         {
             return ProjectZip(secondSequence, context);

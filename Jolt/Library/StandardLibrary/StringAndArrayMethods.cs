@@ -252,7 +252,7 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("indexOf")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IndexOf(object? value, object searchText, EvaluationContext context)
+        public static IJsonToken? IndexOf(object? value, [LambdaVariables("x")] object search, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -261,11 +261,24 @@ namespace Jolt.Library.StandardLibrary
                 return context.CreateNullToken();
             }
 
+            // A lambda finds the first element of an array that matches it, rather than an element equal to a value.
+
+            if (search is LambdaMethod condition)
+            {
+                var matchingIndex = resolved switch
+                {
+                    IJsonArray array => new QueryMethods(array, condition).IndexOf(context),
+                    _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to find the index of an element matching a lambda in unsupported object type '{resolved.GetType()}', which must be an array")
+                };
+
+                return context.CreateTokenFrom(matchingIndex);
+            }
+
             var index = resolved switch
             {
-                string text => text.IndexOf(context.ResolveArgumentOf<string>(searchText)),
-                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => jsonValue.ToTypeOf<string>().IndexOf(context.ResolveArgumentOf<string>(searchText)),
-                IJsonArray array => IndexOfElement(array, context.CreateTokenFrom(context.ResolveArgumentOf<object>(searchText))),
+                string text => text.IndexOf(context.ResolveArgumentOf<string>(search)),
+                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => jsonValue.ToTypeOf<string>().IndexOf(context.ResolveArgumentOf<string>(search)),
+                IJsonArray array => IndexOfElement(array, context.CreateTokenFrom(context.ResolveArgumentOf<object>(search))),
                 _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to get index for unsupported object type '{resolved.GetType()}'")
             };
 

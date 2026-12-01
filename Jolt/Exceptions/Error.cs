@@ -156,7 +156,8 @@ namespace Jolt.Exceptions
             [ExceptionCode.MatchCaseBlockMustBeAnObjectWithExactlyOneProperty] = "Unable to evaluate case block, it must be an object with a single property",
             [ExceptionCode.UnableToParseMatchCaseBlockValueExpression] = "Unable to parse case block value expression '{0}'",
             [ExceptionCode.UnableToDivideByZero] = "Unable to divide by zero, found zero as the right operand of the '{0}' operator",
-            [ExceptionCode.UnableToPerformNumericLibraryCallOnNonNumericValue] = "Unable to use method '{0}' with a value that isn't a number, found a value of type '{1}'"
+            [ExceptionCode.UnableToPerformNumericLibraryCallOnNonNumericValue] = "Unable to use method '{0}' with a value that isn't a number, found a value of type '{1}'",
+            [ExceptionCode.UnableToRegisterMethodWithSameNameAsStandardLibraryMethod] = "Unable to register method '{0}' with the name or alias '{1}', which is the name of a standard library method"
         };
 
         public static JoltException CreateParsingErrorFrom(ExceptionCode code, Exception? innerException, params object[] parameters)

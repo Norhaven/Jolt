@@ -73,7 +73,7 @@ namespace Jolt.LanguageServer.Preview
 
             foreach (var name in standardLibraryMocks.OrderBy(x => x, StringComparer.Ordinal))
             {
-                result.Warnings.Add($"The mock for '{name}' is ignored, since '#{name}' is a standard library method and Jolt always calls it instead.");
+                result.Warnings.Add($"The mock for '{name}' is ignored, since '#{name}' is a standard library method, and Jolt doesn't allow registering a custom method with the same name (JLT589).");
             }
 
             // A mocked method is available to the transformer even when no methods.json file lists it.

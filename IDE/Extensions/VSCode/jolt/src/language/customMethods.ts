@@ -120,7 +120,7 @@ export function parseMethodsFile(text: string, source: string, builtInNames: Rea
 		const nameNode = findNodeAtLocation(entry, ['name']);
 
 		if (builtInNames.has(method.name)) {
-			report(`"${method.name}" is a standard library method, which Jolt always calls instead of a custom method with the same name. This entry is ignored.`, nameNode);
+			report(`"${method.name}" is a standard library method, and Jolt doesn't allow registering a custom method with the same name (JLT589). This entry is ignored.`, nameNode);
 		} else if (methods.some(x => x.name === method.name)) {
 			report(`"${method.name}" is already defined earlier in this file. This entry is ignored.`, nameNode);
 		} else if (path !== undefined && nameNode) {

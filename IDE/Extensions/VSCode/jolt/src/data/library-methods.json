@@ -185,6 +185,36 @@
       ]
     },
     {
+      "name": "all",
+      "description": "Returns true if every element of an array matches the condition lambda, which is also true of an empty array",
+      "example": "#all($.some.path, @x: @x.someValue > 5)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "lambda",
+          "kind": "lambda",
+          "lambdaVariables": [
+            "x"
+          ],
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "any",
       "description": "Returns true if the value is an array or string with contents, false otherwise (lambda parameter is optional)",
       "example": "#any($.some.path, @x: @x.someValue == 5)",
@@ -312,6 +342,36 @@
         {
           "name": "value",
           "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "count",
+      "description": "Returns how many elements of an array match the condition lambda",
+      "example": "#count($.some.path, @x: @x.someValue > 5)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "lambda",
+          "kind": "lambda",
+          "lambdaVariables": [
+            "x"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -448,6 +508,36 @@
           "name": "pathOrValue",
           "kind": "value",
           "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "first",
+      "description": "Returns the first element of an array, or the first that matches the condition lambda, or null when there's none (lambda parameter is optional)",
+      "example": "#first($.some.path, @x: @x.someValue > 5)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "lambda",
+          "kind": "lambda",
+          "lambdaVariables": [
+            "x"
+          ],
+          "isOptional": true,
           "isVariadic": false,
           "isLazy": false
         }
@@ -648,7 +738,7 @@
     },
     {
       "name": "indexOf",
-      "description": "Returns the zero-based index value of the first occurrence of the provided value in a string or array, or -1 if it isn't found",
+      "description": "Returns the zero-based index value of the first occurrence of the provided value in a string or array, or of the first array element that matches the condition lambda when one is given instead, or -1 if it isn't found",
       "example": "#indexOf(#valueOf($.some.path), 'some string')",
       "validOn": [
         "propertyValue"
@@ -665,7 +755,7 @@
           "isLazy": false
         },
         {
-          "name": "searchText",
+          "name": "search",
           "kind": "value",
           "isOptional": false,
           "isVariadic": false,
@@ -944,6 +1034,36 @@
           "name": "value",
           "kind": "value",
           "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "last",
+      "description": "Returns the last element of an array, or the last that matches the condition lambda, or null when there's none (lambda parameter is optional)",
+      "example": "#last($.some.path, @x: @x.someValue > 5)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "lambda",
+          "kind": "lambda",
+          "lambdaVariables": [
+            "x"
+          ],
+          "isOptional": true,
           "isVariadic": false,
           "isLazy": false
         }

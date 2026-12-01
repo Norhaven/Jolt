@@ -23,6 +23,8 @@ public class TransformerMethods
 
 To give the method a different name inside transformers, pass an alias: `[JoltExternalMethod("differentName")]`.
 
+The name that transformers call a method by, which is its alias or else its method name, can't be the name of a [standard library method](../../reference/library/), such as `count` or `first`, since a transformer could never call it. Creating a transformer with such a method raises [`JLT589`](../../reference/errors/jlt589/). Names are case-sensitive, so `First` is allowed.
+
 Register the class when you create the transformer:
 
 ```csharp

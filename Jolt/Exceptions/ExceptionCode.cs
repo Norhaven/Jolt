@@ -291,6 +291,8 @@ namespace Jolt.Exceptions
         [Description("JLT587")]
         UnableToDivideByZero,
         [Description("JLT588")]
-        UnableToPerformNumericLibraryCallOnNonNumericValue
+        UnableToPerformNumericLibraryCallOnNonNumericValue,
+        [Description("JLT589")]
+        UnableToRegisterMethodWithSameNameAsStandardLibraryMethod
     }
 }

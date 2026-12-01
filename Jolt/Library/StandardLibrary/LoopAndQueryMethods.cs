@@ -371,6 +371,79 @@ namespace Jolt.Library.StandardLibrary
             return context.CreateTokenFrom(empty);
         }
 
+        [JoltLibraryMethod("all")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? All(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        {
+            var resolved = context.ResolveValueOf<IJsonArray>(value);
+
+            // Every element of nothing matches, as with an empty array.
+
+            if (resolved is null)
+            {
+                return context.CreateTokenFrom(true);
+            }
+
+            return resolved switch
+            {
+                IJsonArray array => new QueryMethods(array, lambda).All(context),
+                _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to check contents for #all with unsupported object type '{value?.GetType()}'")
+            };
+        }
+
+        [JoltLibraryMethod("count")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? Count(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        {
+            var resolved = context.ResolveValueOf<IJsonArray>(value);
+
+            if (resolved is null)
+            {
+                return context.CreateTokenFrom(0L);
+            }
+
+            return resolved switch
+            {
+                IJsonArray array => new QueryMethods(array, lambda).Count(context),
+                _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to count contents for #count with unsupported object type '{value?.GetType()}'")
+            };
+        }
+
+        [JoltLibraryMethod("first")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? First(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        {
+            return FindElement(value, lambda, "#first", query => query.First(context), context);
+        }
+
+        [JoltLibraryMethod("last")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? Last(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        {
+            return FindElement(value, lambda, "#last", query => query.Last(context), context);
+        }
+
+        /// <summary>
+        /// Finds an element of an array (e.g. the first one, or the first that matches a lambda), giving null when there's none.
+        /// </summary>
+        private static IJsonToken? FindElement(object? value, LambdaMethod? lambda, string methodName, Func<QueryMethods, IJsonToken?> find, EvaluationContext context)
+        {
+            var resolved = context.ResolveValueOf<IJsonArray>(value);
+
+            if (resolved is null)
+            {
+                return context.CreateNullToken();
+            }
+
+            var element = resolved switch
+            {
+                IJsonArray array => find(lambda is null ? new QueryMethods(array) : new QueryMethods(array, lambda)),
+                _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to find an element for {methodName} with unsupported object type '{value?.GetType()}'")
+            };
+
+            return element is null ? context.CreateNullToken() : context.CreateTokenFrom(element);
+        }
+
         [JoltLibraryMethod("where")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
         public static IJsonToken? Where(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)

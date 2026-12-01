@@ -21,7 +21,11 @@ namespace Jolt.Library
                    let attribute = method.GetCustomAttribute<JoltLibraryMethodAttribute>()
                    where attribute != null
                    let validity = method.GetCustomAttribute<MethodIsValidOnAttribute>()
-                   let parameters = method.GetParameters().Select(x => new MethodParameter(x.ParameterType, x.Name, x.GetCustomAttribute<LazyEvaluationAttribute>() != null, x.GetCustomAttribute<VariadicEvaluationAttribute>() != null, x.GetCustomAttribute<OptionalParameterAttribute>() != null, x.GetCustomAttribute<OptionalParameterAttribute>()?.DefaultValue, x.ParameterType.IsAllowedDelegate()))
+                   let parameters = method.GetParameters().Select(x => new MethodParameter(x.ParameterType, x.Name, x.GetCustomAttribute<LazyEvaluationAttribute>() != null, x.GetCustomAttribute<VariadicEvaluationAttribute>() != null, x.GetCustomAttribute<OptionalParameterAttribute>() != null, x.GetCustomAttribute<OptionalParameterAttribute>()?.DefaultValue, x.ParameterType.IsAllowedDelegate())
+                   {
+                       // A parameter that names lambda variables without being a lambda parameter takes a value or a lambda.
+                       AcceptsLambda = x.ParameterType == typeof(object) && x.GetCustomAttribute<LambdaVariablesAttribute>() != null
+                   })
                    select new MethodSignature(type.AssemblyQualifiedName, method.Name, attribute.Name, method.ReturnType, CallType.Static, true, attribute.IsValueGenerator, validity.Target.HasFlag(LibraryMethodTarget.PropertyName), validity.Target.HasFlag(LibraryMethodTarget.PropertyValue), validity.Target.HasFlag(LibraryMethodTarget.StatementBlock), validity.Target.HasFlag(LibraryMethodTarget.MatchBlock), attribute.IsUnsafe, parameters.ToArray());
         }
 

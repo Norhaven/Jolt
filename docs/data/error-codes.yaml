@@ -1321,3 +1321,11 @@ codes:
       transformer: { "price": "#abs($.price)" }
       fixed: { "price": "#abs(#toDecimal($.price))" }
     see: ["#abs", "#floor", "#ceiling", "#toDecimal"]
+
+  - code: JLT589
+    name: UnableToRegisterMethodWithSameNameAsStandardLibraryMethod
+    summary: A custom method was registered with the name of a standard library method.
+    details: |
+      A transformer calls a custom method by its alias, given in `[JoltExternalMethod("alias")]` or in its `MethodRegistration`, or by its method name when it has no alias. When that's the name of a standard library method, such as `count` or `first`, a transformer could never call it, so creating a transformer with it raises this error rather than quietly calling the standard library method. Names are case-sensitive, so `First` is a different name from `first`.
+    fix: 'Give the method an alias that isn''t the name of a standard library method, such as `[JoltExternalMethod("countItems")]`.'
+    see: [host/external-methods, host/manual-registration]

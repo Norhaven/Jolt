@@ -32,7 +32,7 @@ namespace Jolt.LanguageServer.Validation
 
         public MethodSignature? GetMethod(string methodName)
         {
-            // Jolt calls a standard library method in preference to an external method with the same name.
+            // Jolt doesn't allow registering an external method with a standard library method's name, so the name is the standard library method's.
             return _standardLibrary.Value.GetMethod(methodName) ?? (_externalMethods.TryGetValue(methodName, out var method) ? method : null);
         }
 

@@ -903,7 +903,7 @@ namespace Jolt.Evaluation
                         }
                     }
                 }
-                else if (value is LambdaMethod lambda && currentFormalParameter.Type != typeof(LambdaMethod) && !IsUntypedExternalParameter(call.Signature, currentFormalParameter))
+                else if (value is LambdaMethod lambda && currentFormalParameter.Type != typeof(LambdaMethod) && !currentFormalParameter.AcceptsLambda && !IsUntypedExternalParameter(call.Signature, currentFormalParameter))
                 {
                     if (!currentFormalParameter.IsDelegate)
                     {

@@ -16,6 +16,12 @@ namespace Jolt.Parsing
         public object? OptionalDefaultValue { get; }
         public bool IsDelegate { get; }
 
+        /// <summary>
+        /// Gets whether a standard library method's parameter that isn't a lambda parameter may also be given a lambda
+        /// (e.g. #indexOf's search, which is a value or a condition), which the method is then given as it is.
+        /// </summary>
+        public bool AcceptsLambda { get; internal set; }
+
         public MethodParameter(Type type, string name, bool isLazyEvaluated, bool isVariadic, bool isOptional, object? optionalDefaultValue, bool isDelegate)
         {
             Type = type;

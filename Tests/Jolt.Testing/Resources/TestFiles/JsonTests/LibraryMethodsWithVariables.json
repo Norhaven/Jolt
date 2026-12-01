@@ -9,7 +9,8 @@
     "externalMethodException": "ExternalMethodInvocationCausedAnException",
     "nullValueInLibraryCall": "UnableToPerformLibraryCallOnNullValue",
     "dereferencedMissingProperty": "AttemptedToDereferenceMissingPath",
-    "nonNumericValueInNumericMethod": "UnableToPerformNumericLibraryCallOnNonNumericValue"
+    "nonNumericValueInNumericMethod": "UnableToPerformNumericLibraryCallOnNonNumericValue",
+    "missingRequiredParameter": "MissingRequiredMethodParameter"
   },
   "testGroups": [
     {
@@ -8687,6 +8688,203 @@
           "result": {
             "result": "JLT588"
           }
+        }
+      ]
+    },
+    {
+      "name": "All, count, first and last query an array with a lambda",
+      "source": {
+        "numbers": [ 1, 2, 3, 4 ],
+        "empty": [],
+        "orders": [ { "id": "a", "total": 5 }, { "id": "b", "total": 30 }, { "id": "c", "total": 12 } ],
+        "mixedAfterMatch": [ 6, "text" ],
+        "mixedBeforeMatch": [ "text", 6 ]
+      },
+      "tests": [
+        {
+          "name": "All is true when every element matches, and for an empty array",
+          "transformer": {
+            "every": "#all($.numbers, @x: @x > 0)",
+            "notEvery": "#all($.numbers, @x: @x > 1)",
+            "empty": "#all($.empty, @x: @x > 1)",
+            "dereference": "#all($.orders, @x: @x.total >= 5)"
+          },
+          "result": {
+            "every": true,
+            "notEvery": false,
+            "empty": true,
+            "dereference": true
+          }
+        },
+        {
+          "name": "All stops at the first element that doesn't match",
+          "transformer": {
+            "result": "#all($.mixedBeforeMatch, @x: #isInteger(@x))"
+          },
+          "result": {
+            "result": false
+          }
+        },
+        {
+          "name": "Count gives how many elements match",
+          "transformer": {
+            "matching": "#count($.numbers, @x: @x > 2)",
+            "none": "#count($.numbers, @x: @x > 9)",
+            "empty": "#count($.empty, @x: @x > 2)",
+            "dereference": "#count($.orders, @x: @x.total > 10)"
+          },
+          "result": {
+            "matching": 2,
+            "none": 0,
+            "empty": 0,
+            "dereference": 2
+          }
+        },
+        {
+          "name": "First gives the first element, or the first that matches, or null when there's none",
+          "transformer": {
+            "first": "#first($.numbers)",
+            "firstMatching": "#first($.numbers, @x: @x > 2)",
+            "noMatch": "#first($.numbers, @x: @x > 9)",
+            "empty": "#first($.empty)",
+            "object": "#first($.orders, @x: @x.total > 10)"
+          },
+          "result": {
+            "first": 1,
+            "firstMatching": 3,
+            "noMatch": null,
+            "empty": null,
+            "object": { "id": "b", "total": 30 }
+          }
+        },
+        {
+          "name": "Last gives the last element, or the last that matches, or null when there's none",
+          "transformer": {
+            "last": "#last($.numbers)",
+            "lastMatching": "#last($.numbers, @x: @x < 3)",
+            "noMatch": "#last($.numbers, @x: @x > 9)",
+            "empty": "#last($.empty)",
+            "object": "#last($.orders, @x: @x.total > 10)"
+          },
+          "result": {
+            "last": 4,
+            "lastMatching": 2,
+            "noMatch": null,
+            "empty": null,
+            "object": { "id": "c", "total": 12 }
+          }
+        },
+        {
+          "name": "First and last stop at the element that matches, so later elements aren't tested",
+          "transformer": {
+            "first": "#first($.mixedAfterMatch, @x: @x > 5)",
+            "last": "#last($.mixedBeforeMatch, @x: @x > 5)"
+          },
+          "result": {
+            "first": 6,
+            "last": 6
+          }
+        },
+        {
+          "name": "All, count, first and last work with variables, pipes and dereferences of their results",
+          "transformer": {
+            "@numbers": "#valueOf($.numbers)",
+            "@limit": 2,
+            "all": "#all(@numbers, @x: @x <= 4)",
+            "count": "@numbers->#count(@x: @x > @limit)",
+            "first": "#valueOf($.numbers)->#where(@x: @x > 1)->#first()",
+            "last": "#valueOf($.orders)->#last()",
+            "@cheapest": "#first($.orders, @x: @x.total < 10)",
+            "cheapestId": "@cheapest.id"
+          },
+          "result": {
+            "all": true,
+            "count": 2,
+            "first": 2,
+            "last": { "id": "c", "total": 12 },
+            "cheapestId": "a"
+          }
+        },
+        {
+          "name": "Count requires a lambda",
+          "transformer": {
+            "result": "#count($.numbers)"
+          },
+          "exceptionCode": "missingRequiredParameter"
+        }
+      ]
+    },
+    {
+      "name": "IndexOf finds the index of the first element that matches a lambda",
+      "source": {
+        "numbers": [ 5, 8, 13, 8 ],
+        "empty": [],
+        "orders": [ { "id": "a", "total": 5 }, { "id": "b", "total": 30 }, { "id": "c", "total": 12 } ],
+        "mixedAfterMatch": [ 6, "text" ],
+        "text": "hello"
+      },
+      "tests": [
+        {
+          "name": "IndexOf with a lambda gives the index of the first matching element, or -1 when there's none",
+          "transformer": {
+            "first": "#indexOf($.numbers, @x: @x > 6)",
+            "none": "#indexOf($.numbers, @x: @x > 99)",
+            "empty": "#indexOf($.empty, @x: @x > 1)",
+            "dereference": "#indexOf($.orders, @x: @x.id == 'c')"
+          },
+          "result": {
+            "first": 1,
+            "none": -1,
+            "empty": -1,
+            "dereference": 2
+          }
+        },
+        {
+          "name": "IndexOf with a lambda stops at the first matching element, so later elements aren't tested",
+          "transformer": {
+            "result": "#indexOf($.mixedAfterMatch, @x: @x > 5)"
+          },
+          "result": {
+            "result": 0
+          }
+        },
+        {
+          "name": "IndexOf with a lambda works with variables and pipes",
+          "transformer": {
+            "@orders": "#valueOf($.orders)",
+            "@limit": 10,
+            "variable": "#indexOf(@orders, @x: @x.total > @limit)",
+            "piped": "#valueOf($.numbers)->#indexOf(@x: @x == 13)"
+          },
+          "result": {
+            "variable": 1,
+            "piped": 2
+          }
+        },
+        {
+          "name": "IndexOf still finds a value in an array and text in a string",
+          "transformer": {
+            "value": "#indexOf($.numbers, 8)",
+            "text": "#indexOf($.text, 'l')"
+          },
+          "result": {
+            "value": 1,
+            "text": 2
+          }
+        },
+        {
+          "name": "IndexOf with a lambda in a string is an error",
+          "transformer": {
+            "result": "#indexOf($.text, @x: @x == 'l')"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "A lambda is still an error for a parameter of another library method that takes a value",
+          "transformer": {
+            "result": "#contains($.numbers, @x: @x > 6)"
+          },
+          "exceptionCode": "lambdaUsedForNonDelegate"
         }
       ]
     }

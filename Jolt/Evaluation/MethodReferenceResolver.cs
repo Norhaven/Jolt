@@ -37,6 +37,17 @@ namespace Jolt.Evaluation
 
             var methods = Registrar.GetExternalMethodRegistrations(methodRegistrations?.ToArray() ?? Array.Empty<MethodRegistration>(), _messageProvider, methodContext).ToArray();
 
+            // A transformer calls a method by its alias (which is its name when it has none), and one that's also the
+            // alias of a standard library method could never be called, so it's reported rather than quietly ignored.
+
+            foreach (var method in methods)
+            {
+                if (_standardMethods.Any(x => string.Equals(x.Alias, method.Alias, StringComparison.Ordinal)))
+                {
+                    throw _messageProvider.CreateErrorFor<MethodReferenceResolver>(MessageCategory.Execution, ExceptionCode.UnableToRegisterMethodWithSameNameAsStandardLibraryMethod, method.Name, method.Alias);
+                }
+            }
+
             _thirdPartyMethods.AddRange(methods);
             _availableMethods = _standardMethods.Concat(_thirdPartyMethods).ToLookup(x => x.Alias);
         }
