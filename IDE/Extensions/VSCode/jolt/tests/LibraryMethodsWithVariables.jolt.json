@@ -5541,6 +5541,33 @@
           }
         },
         {
+          "name": "Sum, max, min and average work with whole and decimal numbers mixed in an array made by the transformer",
+          "transformer": {
+            "@numbers": "[2, 3.5, 1.25]",
+            "@objects": "[{ 'p': 2 }, { 'p': 3.5 }, { 'p': 1.25 }]",
+            "sum": "#sum(@numbers)",
+            "max": "#max(@numbers)",
+            "min": "#min(@numbers)",
+            "average": "#average(@numbers)",
+            "sumOfLiteral": "#sum([1.5, 3])",
+            "sumOfProjection": "#sum(@objects, @x: @x.p)",
+            "maxOfProjection": "#max(@objects, @x: @x.p)",
+            "minOfProjection": "#min(@objects, @x: @x.p)",
+            "averageOfProjection": "#average(@objects, @x: @x.p)"
+          },
+          "result": {
+            "sum": 6.75,
+            "max": 3.5,
+            "min": 1.25,
+            "average": 2.25,
+            "sumOfLiteral": 4.5,
+            "sumOfProjection": 6.75,
+            "maxOfProjection": 3.5,
+            "minOfProjection": 1.25,
+            "averageOfProjection": 2.25
+          }
+        },
+        {
           "name": "JoinWith works with a range variable containing a string array",
           "transformer": {
             "@x": "#valueOf($.stringArray)",
@@ -8885,6 +8912,280 @@
             "result": "#contains($.numbers, @x: @x > 6)"
           },
           "exceptionCode": "lambdaUsedForNonDelegate"
+        }
+      ]
+    },
+    {
+      "name": "Chunk splits an array into arrays of at most the given size",
+      "source": {
+        "numbers": [ 1, 2, 3, 4, 5 ],
+        "empty": [],
+        "orders": [ { "id": "a" }, { "id": "b" }, { "id": "c" } ],
+        "size": 2,
+        "text": "hello"
+      },
+      "tests": [
+        {
+          "name": "Chunk gives arrays of the given size in order, with the elements left over in the last one",
+          "transformer": {
+            "pairs": "#chunk($.numbers, 2)",
+            "exact": "#chunk($.numbers, 5)",
+            "larger": "#chunk($.numbers, 10)",
+            "single": "#chunk($.numbers, 1)",
+            "objects": "#chunk($.orders, 2)",
+            "empty": "#chunk($.empty, 3)"
+          },
+          "result": {
+            "pairs": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "exact": [ [ 1, 2, 3, 4, 5 ] ],
+            "larger": [ [ 1, 2, 3, 4, 5 ] ],
+            "single": [ [ 1 ], [ 2 ], [ 3 ], [ 4 ], [ 5 ] ],
+            "objects": [ [ { "id": "a" }, { "id": "b" } ], [ { "id": "c" } ] ],
+            "empty": []
+          }
+        },
+        {
+          "name": "Chunk takes its size from a literal, a variable, a path or an expression",
+          "transformer": {
+            "@numbers": "#valueOf($.numbers)",
+            "@size": "#valueOf($.size)",
+            "fromVariable": "#chunk(@numbers, @size)",
+            "fromPath": "#chunk($.numbers, $.size)",
+            "fromOperator": "#chunk($.numbers, $.size + 1)",
+            "fromMethod": "#chunk($.numbers, #length($.orders))",
+            "piped": "#valueOf($.numbers)->#chunk(4)",
+            "fromLiteral": "#chunk([ 'a', 'b', 'c' ], 2)"
+          },
+          "result": {
+            "fromVariable": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "fromPath": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "fromOperator": [ [ 1, 2, 3 ], [ 4, 5 ] ],
+            "fromMethod": [ [ 1, 2, 3 ], [ 4, 5 ] ],
+            "piped": [ [ 1, 2, 3, 4 ], [ 5 ] ],
+            "fromLiteral": [ [ "a", "b" ], [ "c" ] ]
+          }
+        },
+        {
+          "name": "Chunk with a size of zero throws an exception",
+          "transformer": {
+            "result": "#chunk($.numbers, 0)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Chunk with a size that isn't a whole number throws an exception",
+          "transformer": {
+            "result": "#chunk($.numbers, 1.5)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Chunk, take and skip accept a whole number written with a decimal point or given by an expression",
+          "transformer": {
+            "chunk": "#chunk($.numbers, 2.0)",
+            "take": "#take($.numbers, 2.0)",
+            "skip": "#skip($.numbers, 3.0)",
+            "takeFromExpression": "#take($.numbers, $.size * 1.5)",
+            "takeMoreThanAnArrayHolds": "#take($.numbers, 10000000000)"
+          },
+          "result": {
+            "chunk": [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ],
+            "take": [ 1, 2 ],
+            "skip": [ 4, 5 ],
+            "takeFromExpression": [ 1, 2, 3 ],
+            "takeMoreThanAnArrayHolds": [ 1, 2, 3, 4, 5 ]
+          }
+        },
+        {
+          "name": "Take with a count that isn't a whole number throws an exception",
+          "transformer": {
+            "result": "#take($.numbers, 1.5)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Skip with a count that isn't a whole number throws an exception",
+          "transformer": {
+            "result": "#skip($.numbers, 2.5)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Chunk of a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#chunk($.text, 2)"
+          },
+          "exceptionCode": "externalMethodException"
+        }
+      ]
+    },
+    {
+      "name": "Union, intersect and except combine two arrays as sets",
+      "source": {
+        "first": [ 1, 2, 2, 3, null ],
+        "second": [ 3, 4, 4, 1.0, null ],
+        "tags": [ "a", "b", "A" ],
+        "otherTags": [ "b", "c" ],
+        "people": [ { "id": 1, "name": "Ada" }, { "id": 2 } ],
+        "otherPeople": [ { "name": "Ada", "id": 1 }, { "id": 3 } ],
+        "pairs": [ [ 1, 2 ], [ 3 ] ],
+        "otherPairs": [ [ 3 ], [ 2, 1 ] ],
+        "mixed": [ 1, "1", true ],
+        "otherMixed": [ "1", 1 ],
+        "empty": [],
+        "text": "hello"
+      },
+      "tests": [
+        {
+          "name": "Each gives its elements without duplicates, in the order they're first found, with numbers equal by value",
+          "transformer": {
+            "union": "#union($.first, $.second)",
+            "intersect": "#intersect($.first, $.second)",
+            "except": "#except($.first, $.second)",
+            "exceptTheOtherWay": "#except($.second, $.first)"
+          },
+          "result": {
+            "union": [ 1, 2, 3, null, 4 ],
+            "intersect": [ 1, 3, null ],
+            "except": [ 2 ],
+            "exceptTheOtherWay": [ 4 ]
+          }
+        },
+        {
+          "name": "Strings are compared with their case, and values of different types are never equal",
+          "transformer": {
+            "union": "#union($.tags, $.otherTags)",
+            "intersect": "#intersect($.tags, $.otherTags)",
+            "mixed": "#intersect($.mixed, $.otherMixed)"
+          },
+          "result": {
+            "union": [ "a", "b", "A", "c" ],
+            "intersect": [ "b" ],
+            "mixed": [ 1, "1" ]
+          }
+        },
+        {
+          "name": "Objects are equal when their properties are, in any order, and arrays when their elements are, in the same order",
+          "transformer": {
+            "unionOfObjects": "#union($.people, $.otherPeople)",
+            "intersectOfObjects": "#intersect($.people, $.otherPeople)",
+            "exceptOfObjects": "#except($.people, $.otherPeople)",
+            "unionOfArrays": "#union($.pairs, $.otherPairs)",
+            "intersectOfArrays": "#intersect($.pairs, $.otherPairs)"
+          },
+          "result": {
+            "unionOfObjects": [ { "id": 1, "name": "Ada" }, { "id": 2 }, { "id": 3 } ],
+            "intersectOfObjects": [ { "id": 1, "name": "Ada" } ],
+            "exceptOfObjects": [ { "id": 2 } ],
+            "unionOfArrays": [ [ 1, 2 ], [ 3 ], [ 2, 1 ] ],
+            "intersectOfArrays": [ [ 3 ] ]
+          }
+        },
+        {
+          "name": "Numbers within objects and arrays are equal by value too, at any depth",
+          "transformer": {
+            "objects": "#intersect([{ 'a': 1, 'b': [1, 2.5] }, { 'a': 2 }], [{ 'b': [1.0, 2.5], 'a': 1.0 }])",
+            "arrays": "#intersect([[1, [2]], [3]], [[1.0, [2.0]], [3, 4]])",
+            "deep": "#intersect([{ 'x': { 'y': { 'z': 1 } } }], [{ 'x': { 'y': { 'z': 1.0 } } }])",
+            "duplicates": "#union([{ 'a': 1 }, { 'a': 1.0 }], [{ 'a': 1 }])",
+            "differentNames": "#intersect([{ 'a': null }], [{ 'b': null }])",
+            "extraProperty": "#intersect([{ 'a': 1 }], [{ 'a': 1, 'c': 2 }])",
+            "differentTypes": "#intersect([{ 'a': '1' }], [{ 'a': 1 }])"
+          },
+          "result": {
+            "objects": [ { "a": 1, "b": [ 1, 2.5 ] } ],
+            "arrays": [ [ 1, [ 2 ] ] ],
+            "deep": [ { "x": { "y": { "z": 1 } } } ],
+            "duplicates": [ { "a": 1 } ],
+            "differentNames": [],
+            "extraProperty": [],
+            "differentTypes": []
+          }
+        },
+        {
+          "name": "Contains, indexOf and distinct compare values as the set methods do",
+          "transformer": {
+            "containsNumber": "#contains([1, 2], 2.0)",
+            "containsObject": "#contains([{ 'a': 1, 'b': 2 }], { 'b': 2.0, 'a': 1 })",
+            "containsDifferentType": "#contains([1, 2], '2')",
+            "indexOfNumber": "#indexOf([1, 2], 2.0)",
+            "indexOfObject": "#indexOf([{ 'a': 2 }, { 'a': 1 }], { 'a': 1.0 })",
+            "distinctNumbers": "#distinct([1, 1.0, 2, 1], @x: @x)",
+            "distinctObjects": "#distinct([{ 'k': 1 }, { 'k': 1 }, { 'k': 1.0 }, { 'k': 2 }], @x: @x)",
+            "distinctByKey": "#distinct(#union($.people, [{ 'id': 1.0 }]), @x: @x.id)"
+          },
+          "result": {
+            "containsNumber": true,
+            "containsObject": true,
+            "containsDifferentType": false,
+            "indexOfNumber": 1,
+            "indexOfObject": 1,
+            "distinctNumbers": [ 1, 2 ],
+            "distinctObjects": [ { "k": 1 }, { "k": 2 } ],
+            "distinctByKey": [ { "id": 1, "name": "Ada" }, { "id": 2 } ]
+          }
+        },
+        {
+          "name": "An empty array, an array literal, a variable or a piped value can be combined",
+          "transformer": {
+            "@first": "#valueOf($.first)",
+            "unionWithEmpty": "#union($.empty, $.first)",
+            "intersectWithEmpty": "#intersect($.first, $.empty)",
+            "exceptOfEmpty": "#except($.first, $.empty)",
+            "literals": "#union([1, 2], [2, 3])",
+            "variable": "#except(@first, [2, null])",
+            "piped": "#valueOf($.first)->#intersect([3, 2])"
+          },
+          "result": {
+            "unionWithEmpty": [ 1, 2, 3, null ],
+            "intersectWithEmpty": [],
+            "exceptOfEmpty": [ 1, 2, 3, null ],
+            "literals": [ 1, 2, 3 ],
+            "variable": [ 1, 3 ],
+            "piped": [ 2, 3 ]
+          }
+        },
+        {
+          "name": "Neither array is changed",
+          "transformer": {
+            "@first": "#valueOf($.first)",
+            "@second": "#valueOf($.second)",
+            "union": "#union(@first, @second)",
+            "intersect": "#intersect(@first, @second)",
+            "except": "#except(@first, @second)",
+            "firstAfter": "@first",
+            "secondAfter": "@second",
+            "sourceAfter": "#valueOf($.first)"
+          },
+          "result": {
+            "union": [ 1, 2, 3, null, 4 ],
+            "intersect": [ 1, 3, null ],
+            "except": [ 2 ],
+            "firstAfter": [ 1, 2, 2, 3, null ],
+            "secondAfter": [ 3, 4, 4, 1.0, null ],
+            "sourceAfter": [ 1, 2, 2, 3, null ]
+          }
+        },
+        {
+          "name": "Union with a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#union($.first, $.text)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Intersect with a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#intersect($.text, $.first)"
+          },
+          "exceptionCode": "externalMethodException"
+        },
+        {
+          "name": "Except with a value that isn't an array throws an exception",
+          "transformer": {
+            "result": "#except($.first, $.text)"
+          },
+          "exceptionCode": "externalMethodException"
         }
       ]
     }

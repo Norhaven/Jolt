@@ -165,6 +165,52 @@ namespace Jolt.Testing.Unit
             new object[] { "[{ 'a': _ }]" },
             new object[] { "[[1, _ in ..], { 'b': [_ in ..] } in ..]" });
 
+        public static IEnumerable<object[]> GetPatternsWithCapturesRepeatedBySegments() => ForEachTestType(
+            new object[] { "[{ 'name': @name } in ..]", "@name" },
+            new object[] { "[_, { 'name': @name } in 1..]", "@name" },
+            new object[] { "[{ 'name': @name } in ..^1, _]", "@name" },
+            new object[] { "[{ 'name': @name } in 0..2]", "@name" },
+            new object[] { "[{ 'name': @name } in 0..^1, _]", "@name" },
+            new object[] { "[_, { 'name': @name } in ..3, _ in ..]", "@name" },
+            new object[] { "[{ 'name': _, 'tags': [@firstTag, _ in ..] } in ..]", "@firstTag" },
+            new object[] { "[{ 'tags': [@tags in ..] } in ..]", "@tags" },
+            new object[] { "[{ 'inner': { 'value': @value } } in ..]", "@value" },
+            new object[] { "[[@first, _ in ..] in ..]", "@first" },
+            new object[] { "{ 'people': [{ 'name': @name } in ..] }", "@name" },
+            new object[] { "[{ 'a': [{ 'b': @b } in 0..1] } in ..]", "@b" });
+
+        public static IEnumerable<object[]> GetPatternsWithCapturesOfOneElementWithinSegments() => ForEachTestType(
+            new object[] { "[{ 'name': @name } in 0..1]", "@name" },
+            new object[] { "[{ 'name': @name } in ^1..^0]", "@name" },
+            new object[] { "[_, { 'name': @name } in ..2, _ in ..]", "@name" },
+            new object[] { "[_ in .., { 'name': @name } in ^2.., _]", "@name" },
+            new object[] { "[_, _, { 'name': @name } in 2..3, _ in ..]", "@name" },
+            new object[] { "[{ 'name': @name }, _ in ..]", "@name" },
+            new object[] { "[@people in ..]", "@people" },
+            new object[] { "[{ 'tags': [@tags in ..] } in 0..1]", "@tags" },
+            new object[] { "[{ 'name': 'Ann' } in ..]", "'matched'" },
+            new object[] { "[{ 'name': @x } in ..]", "@x" });
+
+        [Theory]
+        [MemberData(nameof(GetPatternsWithCapturesRepeatedBySegments))]
+        public void ValidateTransformer_WithCaptureWithinSegmentOfMoreThanOneElement_ShouldReportIt(TestType testType, string pattern, string variableName)
+        {
+            var issue = ValidateMatchCase(testType, pattern, variableName).Single();
+            var span = issue.Span ?? throw new InvalidOperationException("The issue should have a span.");
+            var caseExpression = $"#is({pattern})";
+
+            issue.Code.Should().Be(ExceptionCode.VariableCapturedForEachElementOfArrayPatternSegment, "because the variable would be captured once for each element the segment matches");
+            caseExpression.Substring(span.Start, span.Length).Should().Be(variableName, "because that is the variable that would be captured more than once");
+            issue.Message.Contains("only the last element's value would be kept").Should().Be(true, "because the message should say which capture is kept");
+        }
+
+        [Theory]
+        [MemberData(nameof(GetPatternsWithCapturesOfOneElementWithinSegments))]
+        public void ValidateTransformer_WithCaptureWithinSegmentOfOneElement_ShouldHaveNoIssues(TestType testType, string pattern, string caseValue)
+        {
+            ValidateMatchCase(testType, pattern, caseValue).Length.Should().Be(0, "because the variable is captured once, or is already declared");
+        }
+
         private ValidationIssue[] ValidateMatchCase(TestType testType, string pattern, string caseValue = "'matched'")
         {
             var context = CreateContext(testType);

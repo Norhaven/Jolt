@@ -309,6 +309,8 @@ namespace Jolt.Exceptions
         [Description("JLT596")]
         ExpectedRangeAfterInKeywordInArrayPattern,
         [Description("JLT597")]
-        UnableToUseRangeAfterInKeywordOutsideOfArrayPattern
+        UnableToUseRangeAfterInKeywordOutsideOfArrayPattern,
+        [Description("JLT598")]
+        VariableCapturedForEachElementOfArrayPatternSegment
     }
 }

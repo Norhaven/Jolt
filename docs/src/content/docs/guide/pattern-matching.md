@@ -81,6 +81,8 @@ A segment can only be used in an array pattern in `#is`, including an array nest
 
 A segment's element can be a nested pattern too, which each element of the run must match. `[{ 'a': _ } in ..]` matches a non-empty array of objects that all have an `a` property.
 
+A variable within a segment's nested pattern, such as the `@name` of `[{ 'name': @name } in ..]`, would be captured again for each element of the run, keeping only the last element's value, so validation reports it ([`JLT598`](../../reference/errors/jlt598/)). Capture the run itself instead (`[@people in ..]`), match the element on its own (`[{ 'name': @name }, _ in ..]`), or give the segment a range of exactly one element, such as `{ 'name': @name } in 0..1`.
+
 :::note
 In earlier versions of Jolt, a discard at the end of an array pattern matched one or more elements, so `[_]` matched any array with elements, and an object or array within an array pattern was compared as a whole, so `[{ 'a': 1 }]` didn't match `[{ "a": 1, "b": 2 }]`. A discard now always matches one element, and a nested object or array is a pattern, so `[{ 'a': 1 }]` matches that array. Patterns that relied on the old meaning of a discard are written with a segment instead:
 

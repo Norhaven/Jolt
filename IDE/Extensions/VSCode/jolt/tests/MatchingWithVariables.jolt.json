@@ -1,7 +1,10 @@
 ﻿{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "possibleExceptionCodes": {
-    
+    "segmentOutsideOfPattern": "UnableToUseArrayPatternSegmentOutsideOfArrayPattern",
+    "segmentWithoutRange": "ExpectedRangeAfterInKeywordInArrayPattern",
+    "rangeAfterInOutsideOfPattern": "UnableToUseRangeAfterInKeywordOutsideOfArrayPattern",
+    "externalMethodException": "ExternalMethodInvocationCausedAnException"
   },
   "testGroups": [
     {
@@ -280,7 +283,7 @@
           "name": "Match returns true for an object with nested properties against a single nested property array pattern check with a value pattern that matches",
           "transformer": {
             "#match($.nestedPropertyObject as @x) into 'resultValue'": [
-              { "#is({ 'second': ['this', _] })": true }
+              { "#is({ 'second': ['this', _ in ..] })": true }
             ]
           },
           "result": {
@@ -343,10 +346,10 @@
           }
         },
         {
-          "name": "Match returns false for a multi element array against a single element discard pattern check",
+          "name": "Match returns true for a multi element array against a segment of discards that matches one or more elements",
           "transformer": {
             "#match($.doubleElementArray as @x) into 'resultValue'": [
-              { "#is([_])": true }
+              { "#is([_ in ..])": true }
             ]
           },
           "result": {
@@ -412,7 +415,7 @@
           "name": "Match returns true for a triple element array against a double element explicit/discard pattern check",
           "transformer": {
             "#match($.tripleElementArray as @x) into 'resultValue'": [
-              { "#is(['test', _])": true }
+              { "#is(['test', _ in ..])": true }
             ]
           },
           "result": {
@@ -515,6 +518,271 @@
           "result": {
             "resultValue": "this is an array this test"
           }
+        }
+      ]
+    },
+    {
+      "name": "Match patterns compare numbers by value",
+      "source": {
+        "decimalArray": [ 1.0, 2 ],
+        "nestedArray": [ [ 1.0 ], 3 ],
+        "objectsInArray": [ { "a": 1.0 } ],
+        "decimalProperty": { "a": 1.0 },
+        "fractionProperty": { "a": 2.5 },
+        "nestedDecimals": { "a": [ 1.0, 2 ], "b": { "c": 3.0, "d": 4 } }
+      },
+      "tests": [
+        {
+          "name": "A whole number in an array pattern matches the same number written with a decimal point, and the other way around",
+          "transformer": {
+            "#match($.decimalArray as @x) into 'wholePattern'": [
+              { "#is([1, _])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.decimalArray as @x) into 'exactPattern'": [
+              { "#is([1, 2.0])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.nestedArray as @x) into 'nestedPattern'": [
+              { "#is([[1], _])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.objectsInArray as @x) into 'objectPattern'": [
+              { "#is([{ 'a': 1 }])": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.decimalArray as @x) into 'captured'": [
+              { "#is([1, @n])": "@n" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "wholePattern": "matched",
+            "exactPattern": "matched",
+            "nestedPattern": "matched",
+            "objectPattern": "matched",
+            "captured": 2
+          }
+        },
+        {
+          "name": "A number in an object pattern matches the same value, at any depth, and not a different one",
+          "transformer": {
+            "#match($.decimalProperty as @x) into 'sameValue'": [
+              { "#is({ 'a': 1 })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.fractionProperty as @x) into 'differentValue'": [
+              { "#is({ 'a': 2 })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.fractionProperty as @x) into 'fraction'": [
+              { "#is({ 'a': 2.5 })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.nestedDecimals as @x) into 'nested'": [
+              { "#is({ 'a': [1, 2], 'b': { 'c': 3 } })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.decimalProperty as @x) into 'differentType'": [
+              { "#is({ 'a': '1' })": "'matched'" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "sameValue": "matched",
+            "differentValue": "not matched",
+            "fraction": "matched",
+            "nested": "matched",
+            "differentType": "not matched"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Array patterns match a discard with one element and a segment with a run of elements",
+      "source": {
+        "empty": [],
+        "one": [ 1 ],
+        "two": [ 1, 2 ],
+        "four": [ 1, 2, 3, 4 ],
+        "runOfTwos": [ 1, 2, 2, 2, 2, 9, 5, 6 ],
+        "brokenRun": [ 1, 2, 3, 2, 2, 9, 5, 6 ],
+        "bounded": [ 1, 9, 8, 2, 2, 2, 6, 7 ],
+        "withThree": [ 1, 3, 2, 4 ],
+        "threeFirst": [ 3, 1, 2 ],
+        "tagged": { "tags": [ "a", "b", "c" ] },
+        "oneObject": [ { "a": 1, "b": 2 } ],
+        "oneObjectWithoutA": [ { "b": 2 } ],
+        "twoObjects": [ { "a": 1 }, { "a": null } ],
+        "objectAndValue": [ { "a": 1 }, 5 ],
+        "nested": [ [ 1, 2, 3 ], [ 4 ] ],
+        "people": [ { "name": "Ann", "tags": [ "x", "y" ] }, { "name": "Bo", "tags": [ "z" ] } ]
+      },
+      "tests": [
+        {
+          "name": "A discard matches exactly one element, wherever it is",
+          "transformer": {
+            "#match($.one as @x) into 'oneAgainstOne'": [ { "#is([_])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.two as @x) into 'twoAgainstOne'": [ { "#is([_])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.two as @x) into 'twoAgainstTwo'": [ { "#is([_, _])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'fourAgainstTwo'": [ { "#is([1, _])": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "oneAgainstOne": "matched",
+            "twoAgainstOne": "not matched",
+            "twoAgainstTwo": "matched",
+            "fourAgainstTwo": "not matched"
+          }
+        },
+        {
+          "name": "A segment with an open range matches one or more elements",
+          "transformer": {
+            "#match($.empty as @x) into 'anyAgainstEmpty'": [ { "#is([_ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.one as @x) into 'anyAgainstOne'": [ { "#is([_ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'anyAgainstFour'": [ { "#is([_ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.one as @x) into 'atLeastTwoAgainstOne'": [ { "#is([_, _ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.two as @x) into 'atLeastTwoAgainstTwo'": [ { "#is([_, _ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'startsWithOne'": [ { "#is([1, _ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'endsWithFour'": [ { "#is([_ in .., 4])": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "anyAgainstEmpty": "not matched",
+            "anyAgainstOne": "matched",
+            "anyAgainstFour": "matched",
+            "atLeastTwoAgainstOne": "not matched",
+            "atLeastTwoAgainstTwo": "matched",
+            "startsWithOne": "matched",
+            "endsWithFour": "matched"
+          }
+        },
+        {
+          "name": "A segment's range bounds its run, counting from the end with a caret, and each element of the run must match",
+          "transformer": {
+            "#match($.runOfTwos as @x) into 'runOfTwos'": [ { "#is([1, 2 in ..^3, _, 5, 6])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.brokenRun as @x) into 'brokenRun'": [ { "#is([1, 2 in ..^3, _, 5, 6])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'emptyRun'": [ { "#is([1, 2 in ..^3, _, _, _])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.bounded as @x) into 'explicitStart'": [ { "#is([1, _ in .., 2 in 3..5, _ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'fromTheEnd'": [ { "#is([_, _ in ^3..^1, 4])": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "runOfTwos": "matched",
+            "brokenRun": "not matched",
+            "emptyRun": "not matched",
+            "explicitStart": "matched",
+            "fromTheEnd": "matched"
+          }
+        },
+        {
+          "name": "Several open segments are tried in turn, so a pattern can find an element anywhere",
+          "transformer": {
+            "#match($.withThree as @x) into 'containsThree'": [ { "#is([_ in .., 3, _ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.threeFirst as @x) into 'threeAtTheStart'": [ { "#is([_ in .., 3, _ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'runsOfValues'": [ { "#is([1 in .., _ in .., 4 in ..])": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "containsThree": "matched",
+            "threeAtTheStart": "not matched",
+            "runsOfValues": "matched"
+          }
+        },
+        {
+          "name": "A variable captures a single element, or the run of a segment as an array",
+          "transformer": {
+            "#match($.four as @x) into 'rest'": [ { "#is([1, @rest in ..])": "@rest" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'last'": [ { "#is([_ in .., @last])": "@last" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'headAndTail'": [ { "#is([@head in ..2, @tail in ..])": "[@head, @tail]" }, { "#default()": "'not matched'" } ],
+            "#match($.withThree as @x) into 'aroundThree'": [ { "#is([@before in .., 3, @after in ..])": "{ 'before': @before, 'after': @after }" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'notMatched'": [ { "#is([@all in .., 9])": "@all" }, { "#default()": "'not matched'" } ],
+            "#match($.four as @x) into 'withGiven'": [ { "#is([@first, @rest in ..]) && #given(#length(@rest) == 3)": "@first" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "rest": [ 2, 3, 4 ],
+            "last": 4,
+            "headAndTail": [ [ 1, 2 ], [ 3, 4 ] ],
+            "aroundThree": { "before": [ 1 ], "after": [ 2, 4 ] },
+            "notMatched": "not matched",
+            "withGiven": 1
+          }
+        },
+        {
+          "name": "Segments work in an array pattern within an object pattern",
+          "transformer": {
+            "#match($.tagged as @x) into 'startsWithA'": [ { "#is({ 'tags': ['a', _ in ..] })": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.tagged as @x) into 'exactlyTwo'": [ { "#is({ 'tags': [_, _] })": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.tagged as @x) into 'otherTags'": [ { "#is({ 'tags': ['a', @others in ..] })": "@others" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "startsWithA": "matched",
+            "exactlyTwo": "not matched",
+            "otherTags": [ "b", "c" ]
+          }
+        },
+        {
+          "name": "An object or array within an array pattern is a pattern of its own for one element",
+          "transformer": {
+            "#match($.oneObject as @x) into 'objectWithA'": [ { "#is([{ 'a': _ }])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.oneObjectWithoutA as @x) into 'objectWithoutA'": [ { "#is([{ 'a': _ }])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.twoObjects as @x) into 'twoObjectsAgainstOne'": [ { "#is([{ 'a': _ }])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.twoObjects as @x) into 'everyObjectHasA'": [ { "#is([{ 'a': _ } in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.objectAndValue as @x) into 'valueIsNotAnObject'": [ { "#is([{ 'a': _ } in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.oneObject as @x) into 'propertyValue'": [ { "#is([{ 'a': 1 }])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.nested as @x) into 'nestedArrays'": [ { "#is([[1, _ in ..], [_]])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.nested as @x) into 'nestedExactLength'": [ { "#is([[_], _ in ..])": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "objectWithA": "matched",
+            "objectWithoutA": "not matched",
+            "twoObjectsAgainstOne": "not matched",
+            "everyObjectHasA": "matched",
+            "valueIsNotAnObject": "not matched",
+            "propertyValue": "matched",
+            "nestedArrays": "matched",
+            "nestedExactLength": "not matched"
+          }
+        },
+        {
+          "name": "A variable within a nested pattern captures, and a nested pattern that fails captures nothing",
+          "transformer": {
+            "#match($.oneObject as @x) into 'capturedProperty'": [ { "#is([{ 'b': @b }])": "@b" }, { "#default()": "'not matched'" } ],
+            "#match($.people as @x) into 'firstTags'": [ { "#is([{ 'name': 'Ann', 'tags': [@firstTag, _ in ..] }, _ in ..])": "@firstTag" }, { "#default()": "'not matched'" } ],
+            "#match($.nested as @x) into 'innerRest'": [ { "#is([[1, @innerRest in ..], _])": "@innerRest" }, { "#default()": "'not matched'" } ],
+            "#match($.people as @x) into 'afterFailedBranch'": [ { "#is([_ in .., { 'name': @name, 'tags': [_] }])": "@name" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "capturedProperty": 2,
+            "firstTags": "x",
+            "innerRest": [ 2, 3 ],
+            "afterFailedBranch": "Bo"
+          }
+        },
+        {
+          "name": "A segment outside an array pattern throws an exception",
+          "transformer": {
+            "value": "[1 in ..]"
+          },
+          "exceptionCode": "segmentOutsideOfPattern"
+        },
+        {
+          "name": "A segment without a range after its in throws an exception",
+          "transformer": {
+            "#match($.four as @x) into 'value'": [ { "#is([1, _ in 2])": "'matched'" } ]
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "segmentWithoutRange"
+        },
+        {
+          "name": "A range after in for a loop variable throws an exception",
+          "transformer": {
+            "#foreach(@x in 1..3)": { "value": "@x" }
+          },
+          "exceptionCode": "rangeAfterInOutsideOfPattern"
+        },
+        {
+          "name": "A range starting with its operator after in for a loop variable throws an exception",
+          "transformer": {
+            "#foreach(@x in ..3)": { "value": "@x" }
+          },
+          "exceptionCode": "rangeAfterInOutsideOfPattern"
         }
       ]
     }

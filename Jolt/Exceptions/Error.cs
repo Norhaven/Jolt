@@ -71,6 +71,7 @@ namespace Jolt.Exceptions
             [ExceptionCode.ExpectedRangeAfterInKeywordInArrayPattern] = "Expected a range with '..' after 'in' in an array pattern (e.g. '_ in ..' or '2 in ..^3'), but found '{0}' instead",
             [ExceptionCode.UnableToUseRangeAfterInKeywordOutsideOfArrayPattern] = "Unable to use a range after 'in' for variable '{0}' outside of an array pattern, since only a segment of an array pattern can have a range after 'in' (e.g. '[{0} in ..]')",
             [ExceptionCode.ArrayPatternSegmentBoundsCanNeverMatch] = "The array pattern segment '{0}' can never match an array, since {1}",
+            [ExceptionCode.VariableCapturedForEachElementOfArrayPatternSegment] = "The variable '{0}' would be captured once for each element that the array pattern segment '{1}' matches, so only the last element's value would be kept, since the segment can match more than one element",
             [ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern] = "Unable to use the array pattern segment '{0}' outside of an array pattern in #is, since it only describes elements to match"
         };
 

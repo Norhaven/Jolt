@@ -229,6 +229,9 @@ namespace Jolt
                     foreach (var parameter in methodCall.ParameterValues)
                         CollectPatternVariables(parameter, caseScope.Scope, captured, isWithinLiteral: false);
 
+                    foreach (var issue in ValidateCapturesWithinSegments(methodCall, caseScope.Scope, path))
+                        yield return issue;
+
                     caseScope.Scope = caseScope.Scope.With(captured);
 
                     foreach (var issue in ValidateArrayPatterns(methodCall, path))
@@ -671,6 +674,75 @@ namespace Jolt
                         true,
                         segment.Span);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Reports the variables in an #is pattern that would be captured once for each element of an array pattern segment,
+        /// keeping only the last element's value: those within an object or array that's the element of a segment that can
+        /// match more than one element (e.g. the "@name" of "[{ 'name': @name } in ..]"), at any depth. A variable that's
+        /// the segment's own element captures the whole run instead, and a segment that can be shown to match exactly one
+        /// element (e.g. "{ 'name': @name } in 1..2") captures its variables once.
+        /// </summary>
+        private static IEnumerable<ValidationIssue> ValidateCapturesWithinSegments(MethodCallExpression isCall, ValidationScope scope, string path)
+        {
+            foreach (var parameter in isCall.ParameterValues.Where(x => x is ArrayLiteralExpression || x is ObjectLiteralExpression))
+            {
+                foreach (var (variable, segment) in FindCapturesRepeatedBySegments(parameter!, scope, repeatingSegment: null))
+                {
+                    var description = ArrayPatternSegments.Describe(segment);
+
+                    yield return new ValidationIssue(
+                        ValidationIssueType.InvalidPattern,
+                        ExceptionCode.VariableCapturedForEachElementOfArrayPatternSegment,
+                        $"The variable '{variable.Name}' would be captured once for each element that the array pattern segment '{description}' matches, so only the last element's value would be kept, since the segment can match more than one element.",
+                        path,
+                        variable.Name,
+                        true,
+                        variable.Span);
+                }
+            }
+        }
+
+        // Mirrors CollectPatternVariables in what counts as a capture, with the nearest segment around it that can match
+        // more than one element, if any.
+
+        private static IEnumerable<(RangeVariableExpression Variable, ArrayPatternSegmentExpression Segment)> FindCapturesRepeatedBySegments(Expression pattern, ValidationScope scope, ArrayPatternSegmentExpression? repeatingSegment)
+        {
+            switch (pattern)
+            {
+                case ArrayLiteralExpression array:
+                    var segmentsOfOneElement = ArrayPatternSegments.FindSegmentsOfOneElement(array);
+
+                    foreach (var element in array.Elements)
+                    {
+                        if (element is ArrayPatternSegmentExpression segment)
+                        {
+                            // A variable as the segment's element captures the run once, so only a segment around this one
+                            // repeats it.
+
+                            var repeating = segment.Element is RangeVariableExpression || segmentsOfOneElement.Contains(segment) ? repeatingSegment : segment;
+
+                            foreach (var found in FindCapturesRepeatedBySegments(segment.Element, scope, repeating))
+                                yield return found;
+                        }
+                        else
+                        {
+                            foreach (var found in FindCapturesRepeatedBySegments(element, scope, repeatingSegment))
+                                yield return found;
+                        }
+                    }
+                    break;
+
+                case ObjectLiteralExpression obj:
+                    foreach (var property in obj.Properties)
+                        foreach (var found in FindCapturesRepeatedBySegments(property.PropertyValue, scope, repeatingSegment))
+                            yield return found;
+                    break;
+
+                case RangeVariableExpression variable when repeatingSegment != null && variable.GetType() == typeof(RangeVariableExpression) && !scope.IsVariableDeclared(variable.Name):
+                    yield return (variable, repeatingSegment);
+                    break;
             }
         }
 

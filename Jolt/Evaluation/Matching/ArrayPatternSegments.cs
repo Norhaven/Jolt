@@ -146,6 +146,66 @@ namespace Jolt.Evaluation.Matching
             return found;
         }
 
+        /// <summary>
+        /// Finds the segments of an array pattern that can be shown to match exactly one element, whatever the array: those
+        /// whose start and end are written as numbers anchored the same way and one apart (e.g. "_ in 1..2" or "_ in ^2..^1"),
+        /// and those with a bound left out where the parts of the pattern on that side have fixed widths, so that it's one
+        /// apart from the other bound too (e.g. the "_ in ..2" of "[_, _ in ..2, _ in ..]", which starts at index 1).
+        /// </summary>
+        public static ISet<ArrayPatternSegmentExpression> FindSegmentsOfOneElement(ArrayLiteralExpression pattern)
+        {
+            var items = pattern.Elements.Select(x => new Item(x)).ToArray();
+            var found = new HashSet<ArrayPatternSegmentExpression>();
+
+            // From the start: an omitted start is where the parts before it end, when they have fixed widths.
+
+            long? exactPosition = 0;
+
+            foreach (var item in items)
+            {
+                var start = item.Start is long explicitStart && !item.IsStartFromEnd ? explicitStart : item.IsStartOmitted ? exactPosition : null;
+
+                if (item.Segment != null && start is long first && item.End is long end && !item.IsEndFromEnd && end - first == 1)
+                {
+                    found.Add(item.Segment);
+                }
+
+                if (item.Start is long startFromStart && !item.IsStartFromEnd)
+                {
+                    exactPosition = startFromStart;
+                }
+
+                exactPosition = item.End is long endFromStart && !item.IsEndFromEnd
+                    ? endFromStart
+                    : item.IsFixedWidth ? exactPosition + item.MinimumWidth : null;
+            }
+
+            // From the end, with "^": an omitted end is where the parts after it begin, when they have fixed widths.
+
+            long? exactAfter = 0;
+
+            foreach (var item in items.Reverse())
+            {
+                var end = item.End is long explicitEnd && item.IsEndFromEnd ? explicitEnd : item.IsEndOmitted ? exactAfter : null;
+
+                if (item.Segment != null && end is long last && item.Start is long start && item.IsStartFromEnd && start - last == 1)
+                {
+                    found.Add(item.Segment);
+                }
+
+                if (item.End is long endFromEnd && item.IsEndFromEnd)
+                {
+                    exactAfter = endFromEnd;
+                }
+
+                exactAfter = item.Start is long startFromEnd && item.IsStartFromEnd
+                    ? startFromEnd
+                    : item.IsFixedWidth ? exactAfter + item.MinimumWidth : null;
+            }
+
+            return found;
+        }
+
         public static string Describe(ArrayPatternSegmentExpression segment)
         {
             return $"{DescribeElement(segment.Element)} in {DescribeRange(segment.Range)}";
@@ -194,6 +254,8 @@ namespace Jolt.Evaluation.Matching
             public bool IsStartFromEnd { get; }
             public long? End { get; }
             public bool IsEndFromEnd { get; }
+            public bool IsStartOmitted { get; }
+            public bool IsEndOmitted { get; }
 
             /// <summary>
             /// Gets the fewest elements the part matches: one for a single element, and for a segment, at least one, or
@@ -218,6 +280,8 @@ namespace Jolt.Evaluation.Matching
 
                 Segment = segment;
                 IsFixedWidth = false;
+                IsStartOmitted = segment.Range.IsStartOmitted;
+                IsEndOmitted = segment.Range.IsEndOmitted;
 
                 if (!segment.Range.IsStartOmitted && NumberOf(segment.Range.StartIndex) is long start)
                 {
