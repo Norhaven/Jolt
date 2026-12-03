@@ -54,7 +54,7 @@ namespace Jolt.Json.DotNet
                 }
                 else if (token is IJsonProperty property)
                 {
-                    obj[property.PropertyName] = Nodes.JsonNode.Parse(property.Value.ToString());
+                    obj[property.PropertyName] = CopyOf(property.Value);
                 }
                 else
                 {
@@ -63,6 +63,21 @@ namespace Jolt.Json.DotNet
             }
 
             return JsonToken.FromObject(obj);
+        }
+
+        /// <summary>
+        /// Copies a property's value to be put into a new object. A System.Text.Json token is cloned as it is, and any
+        /// other is parsed from its JSON. Parsing the value's ToString() would fail for a string, which gives its text
+        /// without quotes (e.g. 2024-01-15 rather than "2024-01-15"), which isn't JSON.
+        /// </summary>
+        private static Nodes.JsonNode? CopyOf(IJsonToken? token)
+        {
+            if (token is JsonToken dotNetToken)
+            {
+                return dotNetToken.UnderlyingNode?.DeepClone();
+            }
+
+            return token is IJsonValue value ? Nodes.JsonValue.Create(value.ToTypeOf<object>()) : Nodes.JsonNode.Parse(token?.ToString() ?? "null");
         }
 
         public IJsonToken? CreateTokenFrom(object? value)

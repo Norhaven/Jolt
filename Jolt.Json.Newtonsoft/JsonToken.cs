@@ -14,6 +14,14 @@ namespace Jolt.Json.Newtonsoft
     {
         public static IJsonToken? Parse(string json)
         {
+            return FromObject(ParseWithoutDates(json));
+        }
+
+        /// <summary>
+        /// Parses JSON as Newtonsoft's own token, leaving date strings as strings rather than parsing them as dates.
+        /// </summary>
+        internal static JToken ParseWithoutDates(string json)
+        {
             // We're jumping through a few hoops here because we want to ensure that date strings are not
             // automatically parsed as Date types by Newtonsoft, since we don't have a Date type and if they're
             // parsed as such then we lose the original string value and any specific formatting it may contain
@@ -28,9 +36,7 @@ namespace Jolt.Json.Newtonsoft
 
             // Comments are ignored (including any before the root value) so that transformers can be written as
             // JSONC (e.g. in .jolt.jsonc files).
-            var token = JToken.Load(jsonReader, new JsonLoadSettings { CommentHandling = CommentHandling.Ignore });
-
-            return FromObject(token);
+            return JToken.Load(jsonReader, new JsonLoadSettings { CommentHandling = CommentHandling.Ignore });
         }
 
         public static IJsonToken? FromObject(JToken? token)

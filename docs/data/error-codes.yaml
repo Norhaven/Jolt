@@ -508,8 +508,8 @@ codes:
     name: UnableToEvaluateExpressionWithOperatorAndArguments
     summary: A comparison operator can't compare these two values.
     details: |
-      `==` and `!=` can compare any two values. `<`, `>`, `<=` and `>=` only compare numbers, so they can't be used with null, or with strings, booleans, objects or arrays.
-    fix: Make sure that both sides are numbers. Give a default for values that may be null with `??`, and convert strings that hold numbers with `#toInteger` or `#toDecimal`.
+      `==` and `!=` can compare any two values. `<`, `>`, `<=` and `>=` only compare two numbers, or two strings that are both ISO 8601 dates and times (e.g. `2024-01-15` or `2024-01-15T10:30:00+02:00`), so they can't be used with null, booleans, objects, arrays, or strings that aren't both dates and times (including a date that doesn't exist, such as `2024-13-45`, or a time without a date).
+    fix: Make sure that both sides are numbers, or both are ISO 8601 dates and times. Give a default for values that may be null with `??`, convert strings that hold numbers with `#toInteger` or `#toDecimal`, and convert dates in other formats with `#parseDateTime`.
     example:
       source: { "score": null }
       transformer: { "passed": "#valueOf($.score) > 50" }

@@ -14,7 +14,8 @@
     "unexpectedTrailingContent": "UnexpectedContentAfterExpression",
     "missingOperand": "ExpectedExpressionAfterOperator",
     "mathOnStrings": "UnableToEvaluateExpressionWithOnlyStrings",
-    "divideByZero": "UnableToDivideByZero"
+    "divideByZero": "UnableToDivideByZero",
+    "invalidComparison": "UnableToEvaluateExpressionWithOperatorAndArguments"
   },
   "possibleExternalMethodSources": {
     "ExternalMixedMethods": "Jolt.Testing.Resources.TestMethods.ExternalMixedMethods, Jolt.Testing.Resources, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
@@ -812,6 +813,175 @@
             "greaterThanOrEquals1": true,
             "greaterThanOrEquals2": true
           }
+        }
+      ]
+    },
+    {
+      "name": "Comparison expressions with date and time strings",
+      "source": {
+        "created": "2024-01-15T10:30:00Z",
+        "updated": "2024-01-15T12:30:00+02:00",
+        "local": "2024-01-15T10:30:00",
+        "later": "2024-01-16T09:00:00-05:00",
+        "day": "2024-01-15",
+        "orders": [
+          { "id": 1, "placed": "2024-01-10T08:00:00Z" },
+          { "id": 2, "placed": "2024-01-20T08:00:00+01:00" },
+          { "id": 3, "placed": "2024-02-01" }
+        ],
+        "guideOrders": [
+          { "id": 1, "placed": "2023-12-30T23:00:00-05:00" },
+          { "id": 2, "placed": "2023-12-31T23:30:00-05:00" }
+        ]
+      },
+      "tests": [
+        {
+          "name": "Ordering operators compare date and time strings as moments in time",
+          "transformer": {
+            "lessThan": "#valueOf($.created) < #valueOf($.later)",
+            "greaterThan": "#valueOf($.later) > #valueOf($.created)",
+            "notGreaterThan": "#valueOf($.created) > #valueOf($.later)",
+            "lessThanOrEqualsSameMoment": "#valueOf($.created) <= #valueOf($.updated)",
+            "greaterThanOrEqualsSameMoment": "#valueOf($.created) >= #valueOf($.updated)",
+            "strictlyLessThanSameMoment": "#valueOf($.created) < #valueOf($.updated)",
+            "dateOnlyIsMidnight": "#valueOf($.day) < #valueOf($.created)",
+            "withLiteral": "#valueOf($.created) >= '2024-01-01'",
+            "withSpaceSeparator": "#valueOf($.created) < '2024-01-15 10:30:01Z'",
+            "withFractionalSeconds": "#valueOf($.created) < '2024-01-15T10:30:00.0000001Z'"
+          },
+          "result": {
+            "lessThan": true,
+            "greaterThan": true,
+            "notGreaterThan": false,
+            "lessThanOrEqualsSameMoment": true,
+            "greaterThanOrEqualsSameMoment": true,
+            "strictlyLessThanSameMoment": false,
+            "dateOnlyIsMidnight": true,
+            "withLiteral": true,
+            "withSpaceSeparator": true,
+            "withFractionalSeconds": true
+          }
+        },
+        {
+          "name": "Offsets are taken into account rather than comparing the text",
+          "transformer": {
+            "@tenUtc": "2024-01-15T10:00:00Z",
+            "textWouldSayEarlier": "@tenUtc < '2024-01-15T09:00:00-05:00'",
+            "textWouldSayLater": "@tenUtc > '2024-01-15T11:00:00+02:00'"
+          },
+          "result": {
+            "textWouldSayEarlier": true,
+            "textWouldSayLater": true
+          }
+        },
+        {
+          "name": "Equality compares date and time strings as moments in time when their text differs",
+          "transformer": {
+            "sameText": "#valueOf($.created) == '2024-01-15T10:30:00Z'",
+            "sameMomentWithOffset": "#valueOf($.created) == #valueOf($.updated)",
+            "withoutOffsetIsUtc": "#valueOf($.local) == #valueOf($.created)",
+            "dateOnlyIsMidnightUtc": "#valueOf($.day) == '2024-01-15T00:00:00Z'",
+            "differentMoments": "#valueOf($.created) == #valueOf($.later)",
+            "notEqualsSameMoment": "#valueOf($.created) != #valueOf($.updated)",
+            "notEqualsDifferentMoments": "#valueOf($.created) != #valueOf($.later)"
+          },
+          "result": {
+            "sameText": true,
+            "sameMomentWithOffset": true,
+            "withoutOffsetIsUtc": true,
+            "dateOnlyIsMidnightUtc": true,
+            "differentMoments": false,
+            "notEqualsSameMoment": false,
+            "notEqualsDifferentMoments": true
+          }
+        },
+        {
+          "name": "Date and time comparisons work with variables, lambdas and method results",
+          "transformer": {
+            "@cutoff": "2024-01-15T00:00:00Z",
+            "afterCutoff": "#where($.orders, @o: @o.placed > @cutoff)",
+            "sameMomentAfterAddingHours": "#addHours($.local, 2) == '2024-01-15T14:30:00+02:00'",
+            "computed": "#parseDateTime('01/15/2024', 'MM/dd/yyyy') == #valueOf($.day)"
+          },
+          "result": {
+            "afterCutoff": [
+              { "id": 2, "placed": "2024-01-20T08:00:00+01:00" },
+              { "id": 3, "placed": "2024-02-01" }
+            ],
+            "sameMomentAfterAddingHours": true,
+            "computed": true
+          }
+        },
+        {
+          "name": "The operators guide example for comparing dates and times gives its documented output",
+          "transformer": {
+            "isOverdue": "#valueOf($.created) > '2024-01-16'",
+            "sameMoment": "#valueOf($.created) == #valueOf($.updated)",
+            "recentIds": "#select(#where($.guideOrders, @o: @o.placed >= '2024-01-01'), @o: @o.id)"
+          },
+          "result": {
+            "isOverdue": false,
+            "sameMoment": true,
+            "recentIds": [ 2 ]
+          }
+        },
+        {
+          "name": "Strings that aren't ISO 8601 dates and times are still compared as text for equality",
+          "transformer": {
+            "@abc": "abc",
+            "@shortDate": "3/4",
+            "@time": "10:30",
+            "@invalidDate": "2024-13-45",
+            "@year": "2024",
+            "same": "@abc == 'abc'",
+            "caseMatters": "@abc == 'ABC'",
+            "shortDatesAreText": "@shortDate == '03/04'",
+            "timesAreText": "@time == '10:30:00'",
+            "invalidDateIsText": "@invalidDate == '2024-13-45'",
+            "invalidDateIsNotADate": "@invalidDate == '2024-01-15'",
+            "dateAndTextAreNotEqual": "#valueOf($.created) != 'soon'",
+            "numberLikeText": "@year == '2024.0'"
+          },
+          "result": {
+            "same": true,
+            "caseMatters": false,
+            "shortDatesAreText": false,
+            "timesAreText": false,
+            "invalidDateIsText": true,
+            "invalidDateIsNotADate": false,
+            "dateAndTextAreNotEqual": true,
+            "numberLikeText": false
+          }
+        },
+        {
+          "name": "Ordering strings that aren't both dates and times is an error",
+          "transformer": {
+            "@abc": "abc",
+            "result": "@abc < 'abd'"
+          },
+          "exceptionCode": "invalidComparison"
+        },
+        {
+          "name": "Ordering a date and time with a string that isn't one is an error",
+          "transformer": {
+            "result": "#valueOf($.created) > 'soon'"
+          },
+          "exceptionCode": "invalidComparison"
+        },
+        {
+          "name": "Ordering a date and time with an invalid one is an error",
+          "transformer": {
+            "result": "#valueOf($.created) > '2024-13-45'"
+          },
+          "exceptionCode": "invalidComparison"
+        },
+        {
+          "name": "Ordering a time without a date is an error",
+          "transformer": {
+            "@time": "10:30",
+            "result": "@time < '11:00'"
+          },
+          "exceptionCode": "invalidComparison"
         }
       ]
     },

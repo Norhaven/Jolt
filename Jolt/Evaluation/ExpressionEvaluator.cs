@@ -449,10 +449,40 @@ namespace Jolt.Evaluation
                         _ => throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToEvaluateExpressionWithOperatorAndArguments, left, binary.Operator, right)
                     };
                 }
+                else if (leftResult is string leftText && rightResult is string rightText)
+                {
+                    // Strings are equal when their text is, or when both are dates and times of the same moment (e.g.
+                    // "2024-01-15T10:30:00Z" and "2024-01-15T12:30:00+02:00"), and can only be ordered when both are
+                    // dates and times. Text is compared first, so most strings are never parsed.
+
+                    if (binary.Operator == Operator.Equals)
+                    {
+                        return DateTimeText.AreEqual(leftText, rightText);
+                    }
+
+                    if (binary.Operator == Operator.NotEquals)
+                    {
+                        return !DateTimeText.AreEqual(leftText, rightText);
+                    }
+
+                    if (!DateTimeText.TryCompare(leftText, rightText, out var comparison))
+                    {
+                        throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToEvaluateExpressionWithOperatorAndArguments, leftResult, binary.Operator, rightResult);
+                    }
+
+                    return binary.Operator switch
+                    {
+                        Operator.GreaterThan => comparison > 0,
+                        Operator.LessThan => comparison < 0,
+                        Operator.GreaterThanOrEquals => comparison >= 0,
+                        Operator.LessThanOrEquals => comparison <= 0,
+                        _ => throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToEvaluateExpressionWithOperatorAndArguments, leftResult, binary.Operator, rightResult)
+                    };
+                }
                 else
                 {
                     return binary.Operator switch
-                    { 
+                    {
                         Operator.Equals => leftResult.Equals(rightResult),
                         Operator.NotEquals => !leftResult.Equals(rightResult),
                         _ => throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToEvaluateExpressionWithOperatorAndArguments, leftResult, binary.Operator, rightResult)

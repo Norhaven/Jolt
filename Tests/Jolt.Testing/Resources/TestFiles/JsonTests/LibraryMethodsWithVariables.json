@@ -9237,6 +9237,84 @@
           "exceptionCode": "externalMethodException"
         }
       ]
+    },
+    {
+      "name": "Date and time strings within arrays and objects that methods create are kept as they were written",
+      "source": {
+        "events": [
+          { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+          { "id": 2, "at": "2024-02-01", "kind": "b" },
+          { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+        ],
+        "base": { "created": "2024-01-15T10:30:00Z", "name": "launch" },
+        "extra": { "due": "2024-03-01T09:00:00+05:30" }
+      },
+      "tests": [
+        {
+          "name": "Where keeps the date and time strings of the objects it gives",
+          "transformer": {
+            "resultValue": "#where($.events, @e: @e.id > 0)"
+          },
+          "result": {
+            "resultValue": [
+              { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+              { "id": 2, "at": "2024-02-01", "kind": "b" },
+              { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+            ]
+          }
+        },
+        {
+          "name": "Chunk keeps the date and time strings of the objects in each chunk",
+          "transformer": {
+            "resultValue": "#chunk($.events, 2)"
+          },
+          "result": {
+            "resultValue": [
+              [
+                { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+                { "id": 2, "at": "2024-02-01", "kind": "b" }
+              ],
+              [
+                { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+              ]
+            ]
+          }
+        },
+        {
+          "name": "Append keeps the strings, including date and time strings, of the objects it combines",
+          "transformer": {
+            "resultValue": "#append($.base, $.extra)"
+          },
+          "result": {
+            "resultValue": { "created": "2024-01-15T10:30:00Z", "name": "launch", "due": "2024-03-01T09:00:00+05:30" }
+          }
+        },
+        {
+          "name": "GroupBy keeps the date and time strings of the objects in each group, and of its keys",
+          "transformer": {
+            "byKind": "#groupBy($.events, @e: @e.kind)",
+            "byDate": "#groupBy($.events, @e: @e.at)->#select(@g: @g.key)"
+          },
+          "result": {
+            "byKind": [
+              {
+                "key": "a",
+                "results": [
+                  { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+                  { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+                ]
+              },
+              {
+                "key": "b",
+                "results": [
+                  { "id": 2, "at": "2024-02-01", "kind": "b" }
+                ]
+              }
+            ],
+            "byDate": [ "2024-01-20T08:00:00+01:00", "2024-02-01", "2024-01-15T10:30:00" ]
+          }
+        }
+      ]
     }
   ]
 }

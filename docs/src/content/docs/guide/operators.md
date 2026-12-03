@@ -31,6 +31,44 @@ Jolt implements addition, subtraction, multiplication, division, and modulo (`+`
 }
 ```
 
+## Comparing dates and times
+
+`<`, `>`, `<=` and `>=` compare two strings that are ISO 8601 dates and times as the moments in time they represent, and `==` and `!=` treat two such strings as equal when they're the same moment, even if their text differs. A date and time without an offset (`Z` or e.g. `+02:00`) is taken to be in UTC, as the [date methods](../../reference/library/toepoch/) take it, and a date on its own is midnight on that day.
+
+```json title="source.json"
+{
+    "created": "2024-01-15T10:30:00Z",
+    "updated": "2024-01-15T12:30:00+02:00",
+    "due": "2024-01-16",
+    "orders": [
+        { "id": 1, "placed": "2023-12-30T23:00:00-05:00" },
+        { "id": 2, "placed": "2023-12-31T23:30:00-05:00" }
+    ]
+}
+```
+
+```jolt title="transformer.json"
+{
+    "isOverdue": "#valueOf($.created) > #valueOf($.due)",
+    "sameMoment": "#valueOf($.created) == #valueOf($.updated)",
+    "recentIds": "#select(#where($.orders, @o: @o.placed >= '2024-01-01'), @o: @o.id)"
+}
+```
+
+```json title="output.json"
+{
+    "isOverdue": false,
+    "sameMoment": true,
+    "recentIds": [ 2 ]
+}
+```
+
+Only strings in the ISO 8601 shape are dates and times here: a date (`yyyy-MM-dd`), optionally followed by `T` (or a space) and a time of at least hours and minutes. Any other strings, such as `3/4` or `10:30`, are compared for equality by their text alone, as before, and can't be ordered (see [JLT504](../../reference/errors/jlt504/)). Use [`#parseDateTime`](../../reference/library/parsedatetime/) to convert dates in other formats first.
+
+:::note
+`==` and `!=` compare the text of two strings first, so strings that are the same, or that aren't both dates and times, are never parsed.
+:::
+
 ## Modulo
 
 `%` gives the remainder after dividing its left operand by its right, as it does in C#. It has the same [precedence](../../reference/operator-precedence/) as `*` and `/`, and like them is evaluated from left to right, so `#valueOf($.a) % 4 * 2` is `(#valueOf($.a) % 4) * 2`, and `+`, `-` and comparisons apply after it. The remainder has the sign of the left operand (so `-7 % 3` is `-1`), and works with non-whole numbers too.

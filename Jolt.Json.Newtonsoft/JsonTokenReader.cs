@@ -31,7 +31,7 @@ namespace Jolt.Json.Newtonsoft
                 }
                 else
                 {
-                    array.Add(JToken.Parse(token.ToString()));
+                    array.Add(CopyOf(token));
                 }
             }
 
@@ -48,12 +48,12 @@ namespace Jolt.Json.Newtonsoft
                 {
                     foreach (var property in json)
                     {
-                        obj[property.PropertyName] = JToken.Parse(property.Value.ToString());
+                        obj[property.PropertyName] = CopyOf(property.Value);
                     }
                 }
                 else if (token is IJsonProperty property)
                 {
-                    obj[property.PropertyName] = JToken.Parse(property.Value.ToString());
+                    obj[property.PropertyName] = CopyOf(property.Value);
                 }
                 else
                 {
@@ -84,7 +84,7 @@ namespace Jolt.Json.Newtonsoft
                     }
                     else
                     {
-                        return JToken.Parse(token.ToTypeOf<string>());
+                        return CopyOf(token);
                     }
                 }
 
@@ -138,6 +138,22 @@ namespace Jolt.Json.Newtonsoft
             var serializer = new JsonSerializer { ContractResolver = new CamelCasePropertyNamesContractResolver() };
 
             return JsonToken.FromObject(JToken.FromObject(value, serializer));
+        }
+
+        /// <summary>
+        /// Copies a token to be put into a new array or object. A Newtonsoft token is cloned as it is, and any other is
+        /// parsed from its JSON, without parsing date strings as dates. JToken.Parse() would parse them as dates, and
+        /// writing them out again would give them in the machine's time zone (e.g. "2024-01-20T08:00:00+01:00" would
+        /// become "2024-01-20T00:00:00-07:00"), and a date without an offset would gain one.
+        /// </summary>
+        private static JToken CopyOf(IJsonToken token)
+        {
+            if (token is JsonToken newtonsoftToken && newtonsoftToken.UnderlyingNode is JToken node)
+            {
+                return node.DeepClone();
+            }
+
+            return JsonToken.ParseWithoutDates(token.ToString());
         }
 
         public IJsonToken? Read(string json)
