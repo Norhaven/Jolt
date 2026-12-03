@@ -1383,7 +1383,31 @@ methods:
         source: { "created": "2024-01-15T10:30:00Z", "updated": "2024-01-15T12:30:00+02:00", "local": "2024-01-15T10:30:00" }
         transformer: { "created": "#toEpoch($.created)", "updated": "#toEpoch($.updated)", "local": "#toEpoch($.local)" }
         output: { "created": 1705314600, "updated": 1705314600, "local": 1705314600 }
-    related: [parseDateTime, addSeconds]
+    related: [parseDateTime, addSeconds, ticksBetween]
+
+  - name: ticksBetween
+    category: dates
+    summary: Returns the number of ticks (100 nanosecond intervals) between two dates and times.
+    signature: "#ticksBetween(start, end)"
+    parameters:
+      - { name: start, type: path | string, description: "A date, or a date and time with or without an offset (such as `Z` or `+02:00`), from a literal, a variable, a path or an expression. One without an offset is taken to be in UTC." }
+      - { name: end, type: path | string, description: "The other date or date and time, in any of the same forms as `start`." }
+    returns: { type: integer }
+    validIn: [property-value]
+    notes:
+      - "The result is never negative, so it's the same whichever of the two comes first. There are 10,000,000 ticks in a second."
+      - "Dates and times with different offsets are compared as the same moment in time, so `2024-01-15T12:30:00+02:00` is 0 ticks from `2024-01-15T10:30:00Z`."
+      - "A value that isn't a valid date and time, isn't a string, or is null is an error."
+    examples:
+      - title: One day apart, either way around
+        source: { "start": "2024-01-15T10:30:00Z", "end": "2024-01-16T10:30:00Z" }
+        transformer: { "forward": "#ticksBetween($.start, $.end)", "backward": "#ticksBetween($.end, $.start)" }
+        output: { "forward": 864000000000, "backward": 864000000000 }
+      - title: Dates, offsets and expressions
+        source: { "ordered": "2024-01-15", "shipped": "2024-01-15T12:30:00+02:00" }
+        transformer: { "sameMoment": "#ticksBetween('2024-01-15T10:30:00', $.shipped)", "untilDue": "#ticksBetween($.ordered, #addDays($.ordered, 2))" }
+        output: { "sameMoment": 0, "untilDue": 1728000000000 }
+    related: [toEpoch, addSeconds]
 
   # ── Types and conversion ─────────────────────────────────────────────
 

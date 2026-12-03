@@ -99,6 +99,65 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithTextThatIsNotADateForTicksBetween_ShouldBeAnErrorNamingTheArgument(TestType testType)
+        {
+            foreach (var (transformer, argument) in new[]
+            {
+                ("#ticksBetween('not a date', '2024-01-15T10:30:00Z')", "start"),
+                ("#ticksBetween('2024-01-15T10:30:00Z', 'not a date')", "end")
+            })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"{transformer}\" }}");
+
+                error.Message.Should().Be("Call to method 'ticksBetween' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to get ticks between date times, the {argument} 'not a date' is not a valid date time", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithValueThatIsNotAStringForTicksBetween_ShouldBeAnErrorNamingItsType(TestType testType)
+        {
+            foreach (var (transformer, description) in new[]
+            {
+                ("#ticksBetween($.items, '2024-01-15T10:30:00Z')", "an array"),
+                ("#ticksBetween(42, '2024-01-15T10:30:00Z')", "a number"),
+                ("#ticksBetween(true, '2024-01-15T10:30:00Z')", "a boolean")
+            })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"{transformer}\" }}");
+
+                error.Message.Should().Be("Call to method 'ticksBetween' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to get ticks between date times, the start must be a date time string but was {description}", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithDateOutsideOfRangeOnceItsOffsetIsAppliedForTicksBetween_ShouldBeAnError(TestType testType)
+        {
+            var error = TransformWithError(testType, "{ \"result\": \"#ticksBetween('2024-01-15T10:30:00Z', '0001-01-01T00:00:00+01:00')\" }");
+
+            error.Message.Should().Be("Call to method 'ticksBetween' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+            Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+            Assert.Contains("Unable to get ticks between date times, the end '0001-01-01T00:00:00+01:00'", error.InnerException.Message);
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithNullForTicksBetween_ShouldBeAnError(TestType testType)
+        {
+            var error = TransformWithError(testType, "{ \"result\": \"#ticksBetween(null, '2024-01-15T10:30:00Z')\" }");
+
+            error.Message.Should().Be("Call to method 'ticksBetween' caused an exception, check inner exception for details", "because a null value can't be used as a date time");
+            var inner = Assert.IsAssignableFrom<JoltException>(error.InnerException);
+            inner.Code.Should().Be(ExceptionCode.UnableToPerformLibraryCallOnNullValue, "because there's no date time to get the ticks from");
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void Transform_WithChunkSizeLessThanOne_ShouldBeAnError(TestType testType)
         {
             foreach (var size in new[] { "0", "-2" })

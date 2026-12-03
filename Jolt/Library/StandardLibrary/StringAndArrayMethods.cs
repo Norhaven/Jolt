@@ -647,6 +647,75 @@ namespace Jolt.Library.StandardLibrary
         }
 
         /// <summary>
+        /// Gets the number of ticks (100 nanosecond intervals) between two dates and times given as strings, with or without
+        /// an offset, as a non-negative whole number, so the order of the two doesn't matter. Each one without an offset is
+        /// taken to be in UTC, as with toEpoch, so that the result is the same on each machine.
+        /// </summary>
+        [JoltLibraryMethod("ticksBetween")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? TicksBetween(object? start, object? end, EvaluationContext context)
+        {
+            var startDateTime = ResolveDateTimeOffset(start, nameof(start), context);
+            var endDateTime = ResolveDateTimeOffset(end, nameof(end), context);
+
+            // The difference between any two DateTimeOffset values fits within a long, so this can't overflow.
+
+            return context.CreateTokenFrom(Math.Abs((endDateTime - startDateTime).Ticks));
+        }
+
+        /// <summary>
+        /// Resolves an argument to a date and time from a string, taking one without an offset to be in UTC.
+        /// </summary>
+        private static DateTimeOffset ResolveDateTimeOffset(object? value, string parameterName, EvaluationContext context)
+        {
+            var resolved = context.ResolveValueOf<string>(value);
+
+            var text = resolved switch
+            {
+                string literal => literal,
+                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => jsonValue.ToTypeOf<string>(),
+                _ => throw new ArgumentOutOfRangeException(parameterName, $"Unable to get ticks between date times, the {parameterName} must be a date time string but was {DescribeValueType(resolved)}")
+            };
+
+            try
+            {
+                return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+            }
+            catch (FormatException ex)
+            {
+                throw new ArgumentOutOfRangeException(parameterName, $"Unable to get ticks between date times, the {parameterName} '{text}' is not a valid date time: {ex.Message}");
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                // A date and time near the ends of the supported range can fall outside of it once its offset is applied.
+
+                throw new ArgumentOutOfRangeException(parameterName, $"Unable to get ticks between date times, the {parameterName} '{text}' is outside of the supported range of date times: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Describes the type of a value that isn't a string (e.g. "a number"), for an error message.
+        /// </summary>
+        private static string DescribeValueType(object? value)
+        {
+            return value switch
+            {
+                IJsonToken token when token.Type == JsonTokenType.Array => "an array",
+                IJsonToken token when token.Type == JsonTokenType.Object => "an object",
+                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.Number => "a number",
+                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.Boolean => "a boolean",
+                bool _ => "a boolean",
+                IConvertible convertible when IsNumeric(convertible.GetTypeCode()) => "a number",
+                _ => $"an unsupported object type '{value?.GetType()}'"
+            };
+        }
+
+        private static bool IsNumeric(TypeCode typeCode)
+        {
+            return typeCode >= TypeCode.SByte && typeCode <= TypeCode.Decimal;
+        }
+
+        /// <summary>
         /// Adds an amount of a unit (e.g. days) to a date and time given as a string, which may be negative to subtract
         /// it, and gives the result as an ISO 8601 string. A null date and time gives null.
         /// </summary>

@@ -1898,6 +1898,33 @@
       ]
     },
     {
+      "name": "ticksBetween",
+      "description": "Returns the number of ticks (100 nanosecond intervals) between two date and time strings as a non-negative whole number, whichever comes first, with each taken to be in UTC when it has no offset",
+      "example": "#ticksBetween($.some.path, $.other.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "start",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "end",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "toBoolean",
       "description": "Returns a value converted to a boolean",
       "example": "#toBoolean($.some.path)",

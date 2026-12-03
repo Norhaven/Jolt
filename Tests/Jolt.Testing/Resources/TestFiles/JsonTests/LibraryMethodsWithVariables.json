@@ -6855,6 +6855,53 @@
           }
         },
         {
+          "name": "TicksBetween gives the ticks between two date times as a non-negative number, whichever comes first",
+          "transformer": {
+            "forward": "#ticksBetween('2024-01-15T10:30:00Z', '2024-01-16T10:30:00Z')",
+            "backward": "#ticksBetween('2024-01-16T10:30:00Z', '2024-01-15T10:30:00Z')",
+            "same": "#ticksBetween('2024-01-15T10:30:00Z', '2024-01-15T10:30:00Z')",
+            "oneTick": "#ticksBetween('2024-01-15T10:30:00Z', '2024-01-15T10:30:00.0000001Z')"
+          },
+          "result": {
+            "forward": 864000000000,
+            "backward": 864000000000,
+            "same": 0,
+            "oneTick": 1
+          }
+        },
+        {
+          "name": "TicksBetween works with date strings and date time offset strings, taking one without an offset to be in UTC",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "dateOnly": "#ticksBetween('2024-01-14', '2024-01-15')",
+            "withoutOffsetAndUtc": "#ticksBetween(@x, $.isoDateWithZ)",
+            "withoutOffsetAndOffset": "#ticksBetween(@x, '2024-01-15T12:30:00+02:00')",
+            "differentOffsets": "#ticksBetween('2024-01-15T10:30:00-05:00', '2024-01-15T10:30:00+01:00')",
+            "fullRange": "#ticksBetween('0001-01-01T00:00:00Z', '9999-12-31T23:59:59.9999999Z')"
+          },
+          "result": {
+            "dateOnly": 864000000000,
+            "withoutOffsetAndUtc": 0,
+            "withoutOffsetAndOffset": 0,
+            "differentOffsets": 216000000000,
+            "fullRange": 3155378975999999999
+          }
+        },
+        {
+          "name": "TicksBetween works with date times from any expression",
+          "transformer": {
+            "@later": "#addHours($.isoDateString, 2)",
+            "piped": "#valueOf($.isoDateString)->#addDays(1)->#ticksBetween($.isoDateString)",
+            "fromVariable": "#ticksBetween($.isoDateString, @later)",
+            "fromMethods": "#ticksBetween(#addMinutes($.isoDateWithZ, 1), #parseDateTime($.customFormattedDate, 'MM/dd/yyyy'))"
+          },
+          "result": {
+            "piped": 864000000000,
+            "fromVariable": 72000000000,
+            "fromMethods": 378600000000
+          }
+        },
+        {
           "name": "Date arithmetic chain: parseDateTime then format",
           "transformer": {
             "@parsed": "#parseDateTime($.customFormattedDate, 'MM/dd/yyyy')",
@@ -8115,7 +8162,8 @@
             "addSeconds": "#addSeconds(@v.date, @v.count)",
             "addMonths": "#addMonths(@v.date, @v.count)",
             "addYears": "#addYears(@v.date, @v.count)",
-            "toEpoch": "#toEpoch(@v.date)"
+            "toEpoch": "#toEpoch(@v.date)",
+            "ticksBetween": "#ticksBetween(@v.date, #addSeconds(@v.date, @v.count))"
           },
           "result": {
             "parseDateTime": "2024-01-15T10:30:00.0000000",
@@ -8126,7 +8174,8 @@
             "addSeconds": "2024-01-15T10:30:02.0000000",
             "addMonths": "2024-03-15T10:30:00.0000000",
             "addYears": "2026-01-15T10:30:00.0000000",
-            "toEpoch": 1705314600
+            "toEpoch": 1705314600,
+            "ticksBetween": 20000000
           }
         },
         {

@@ -810,6 +810,7 @@ json-number
 ###   addMinutes(path|expr, n)
 ###   addSeconds(path|expr, n)
 ###   toEpoch(path|expr)
+###   ticksBetween(path|expr, path|expr)
 #
 ### ── Array / Sequence ──────────────────────────────────────────────
 ###   slice(path|expr, R)
