@@ -119,6 +119,356 @@ namespace Jolt.Library.StandardLibrary
             return context.CreateTokenFrom(trimmed);
         }
 
+        /// <summary>
+        /// Pads the start of a string (or a number's text) with the padding, a space unless given, repeated as many times
+        /// as it takes to reach the length and cut off to fit (e.g. 'abc' padded to 10 with '123' is '1231231abc'). A
+        /// string that's already at least the length is unchanged.
+        /// </summary>
+        [JoltLibraryMethod("padStart")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? PadStart(object? value, object length, [OptionalParameter(default)] object? padding, EvaluationContext context)
+        {
+            return Pad(value, length, padding, "padStart", isAtStart: true, context);
+        }
+
+        /// <summary>
+        /// Pads the end of a string (or a number's text) with the padding, a space unless given, repeated as many times as
+        /// it takes to reach the length and cut off to fit (e.g. 'abc' padded to 10 with '123' is 'abc1231231'). A string
+        /// that's already at least the length is unchanged.
+        /// </summary>
+        [JoltLibraryMethod("padEnd")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? PadEnd(object? value, object length, [OptionalParameter(default)] object? padding, EvaluationContext context)
+        {
+            return Pad(value, length, padding, "padEnd", isAtStart: false, context);
+        }
+
+        /// <summary>
+        /// Encodes a string (or a number's text) as Base64, from its UTF-8 bytes.
+        /// </summary>
+        [JoltLibraryMethod("encodeAsBase64")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? EncodeAsBase64(object? value, EvaluationContext context)
+        {
+            var bytes = ToUtf8Bytes(ResolveTextOf(value, "encodeAsBase64", context));
+
+            return context.CreateTokenFrom(Convert.ToBase64String(bytes));
+        }
+
+        /// <summary>
+        /// Encodes a string (or a number's text) as URL-safe Base64, from its UTF-8 bytes, which uses '-' and '_' in place
+        /// of the '+' and '/' of standard Base64 and leaves out the '=' padding, as JSON web tokens do, so that it can be
+        /// used in a URL or a file name as it is.
+        /// </summary>
+        [JoltLibraryMethod("encodeAsUrlSafeBase64")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? EncodeAsUrlSafeBase64(object? value, EvaluationContext context)
+        {
+            var bytes = ToUtf8Bytes(ResolveTextOf(value, "encodeAsUrlSafeBase64", context));
+            var encoded = new StringBuilder(Convert.ToBase64String(bytes));
+
+            var length = encoded.Length;
+
+            while (length > 0 && encoded[length - 1] == '=')
+            {
+                length--;
+            }
+
+            encoded.Length = length;
+            encoded.Replace('+', '-').Replace('/', '_');
+
+            return context.CreateTokenFrom(encoded.ToString());
+        }
+
+        /// <summary>
+        /// Encodes a string (or a number's text) for use in a URL, as RFC 3986 percent-encodes it: each UTF-8 byte of any
+        /// character other than a letter, a digit, '-', '.', '_' or '~' is written as '%' and two uppercase hexadecimal
+        /// digits (e.g. a space is '%20'), so it's safe within a path segment or a query string's name or value.
+        /// </summary>
+        /// <remarks>
+        /// This is written out rather than left to Uri.EscapeDataString, which has escaped different characters in
+        /// different versions of .NET, so that the result is the same on each of them.
+        /// </remarks>
+        [JoltLibraryMethod("encodeAsUrl")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? EncodeAsUrl(object? value, EvaluationContext context)
+        {
+            const string HexDigits = "0123456789ABCDEF";
+
+            var bytes = ToUtf8Bytes(ResolveTextOf(value, "encodeAsUrl", context));
+            var encoded = new StringBuilder(bytes.Length);
+
+            foreach (var b in bytes)
+            {
+                var isUnreserved =
+                    (b >= 'A' && b <= 'Z') ||
+                    (b >= 'a' && b <= 'z') ||
+                    (b >= '0' && b <= '9') ||
+                    b == '-' || b == '.' || b == '_' || b == '~';
+
+                if (isUnreserved)
+                {
+                    encoded.Append((char)b);
+                }
+                else
+                {
+                    encoded.Append('%').Append(HexDigits[b >> 4]).Append(HexDigits[b & 0xF]);
+                }
+            }
+
+            return context.CreateTokenFrom(encoded.ToString());
+        }
+
+        /// <summary>
+        /// Decodes a string from Base64 (as #encodeAsBase64 encodes it), or from URL-safe Base64 (which uses '-' and '_'
+        /// in place of '+' and '/', as JSON web tokens do), giving the text of its UTF-8 bytes. The '=' padding at the
+        /// end can be left out, and whitespace is ignored. Base64 that isn't valid, that mixes the characters of the two
+        /// alphabets, or whose bytes aren't UTF-8 text (e.g. an image), is an error.
+        /// </summary>
+        [JoltLibraryMethod("decodeFromBase64")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? DecodeFromBase64(object? value, EvaluationContext context)
+        {
+            var text = ResolveTextOf(value, "decodeFromBase64", context);
+            var bytes = FromBase64Text(text);
+
+            return context.CreateTokenFrom(FromUtf8Bytes(bytes, text, "decodeFromBase64"));
+        }
+
+        /// <summary>
+        /// Gets the bytes of standard or URL-safe Base64, with or without its padding, by rewriting it as standard,
+        /// padded Base64 for Convert.FromBase64String.
+        /// </summary>
+        private static byte[] FromBase64Text(string text)
+        {
+            var standard = new StringBuilder(text.Length + 2);
+            var isStandard = false;
+            var isUrlSafe = false;
+            var hasPadding = false;
+
+            foreach (var character in text)
+            {
+                switch (character)
+                {
+                    case ' ':
+                    case '\t':
+                    case '\r':
+                    case '\n':
+                        continue;
+                    case '+':
+                    case '/':
+                        isStandard = true;
+                        standard.Append(character);
+                        break;
+                    case '-':
+                        isUrlSafe = true;
+                        standard.Append('+');
+                        break;
+                    case '_':
+                        isUrlSafe = true;
+                        standard.Append('/');
+                        break;
+                    case '=':
+                        hasPadding = true;
+                        standard.Append(character);
+                        break;
+                    default:
+                        standard.Append(character);
+                        break;
+                }
+            }
+
+            if (isStandard && isUrlSafe)
+            {
+                throw new ArgumentOutOfRangeException("value", $"Unable to decode '{Abbreviate(text)}' from Base64 with method 'decodeFromBase64', it mixes the '+' and '/' of standard Base64 with the '-' and '_' of URL-safe Base64");
+            }
+
+            // Padding that's left out is added back, though a length one more than a multiple of four can't be Base64
+            // with or without it, and is left for Convert to reject. Padding that's given has to be complete.
+
+            if (!hasPadding)
+            {
+                switch (standard.Length % 4)
+                {
+                    case 2: standard.Append("=="); break;
+                    case 3: standard.Append('='); break;
+                }
+            }
+
+            try
+            {
+                return Convert.FromBase64String(standard.ToString());
+            }
+            catch (FormatException)
+            {
+                throw new ArgumentOutOfRangeException("value", $"Unable to decode '{Abbreviate(text)}' from Base64 with method 'decodeFromBase64', it isn't valid Base64");
+            }
+        }
+
+        /// <summary>
+        /// Decodes a string that's percent-encoded for use in a URL (as #encodeAsUrl encodes it), giving the text of the
+        /// UTF-8 bytes that each '%' and two hexadecimal digits stand for, along with any other characters as they are.
+        /// A '+' is kept as it is rather than read as a space, which only HTML form data uses it for.
+        /// </summary>
+        /// <remarks>
+        /// A '%' without two hexadecimal digits after it, or bytes that aren't UTF-8 text, is an error, where
+        /// Uri.UnescapeDataString would quietly leave it as it is.
+        /// </remarks>
+        [JoltLibraryMethod("decodeFromUrl")]
+        [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        public static IJsonToken? DecodeFromUrl(object? value, EvaluationContext context)
+        {
+            var text = ResolveTextOf(value, "decodeFromUrl", context);
+
+            if (text.IndexOf('%') < 0)
+            {
+                return context.CreateTokenFrom(text);
+            }
+
+            var bytes = new List<byte>(text.Length);
+            var runStart = 0;
+
+            void AddRunUpTo(int end)
+            {
+                // The characters between escapes are kept as their own UTF-8 bytes, which is taken in runs so that a
+                // surrogate pair is never split.
+
+                if (end > runStart)
+                {
+                    bytes.AddRange(Encoding.UTF8.GetBytes(text.Substring(runStart, end - runStart)));
+                }
+            }
+
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] != '%')
+                {
+                    continue;
+                }
+
+                AddRunUpTo(i);
+
+                if (i + 2 >= text.Length || !IsHexDigit(text[i + 1]) || !IsHexDigit(text[i + 2]))
+                {
+                    var escape = text.Substring(i, Math.Min(3, text.Length - i));
+
+                    throw new ArgumentOutOfRangeException(nameof(value), $"Unable to decode '{Abbreviate(text)}' from a URL with method 'decodeFromUrl', the '%' at position {i} must be followed by two hexadecimal digits but was '{escape}'");
+                }
+
+                bytes.Add((byte)((HexValueOf(text[i + 1]) << 4) | HexValueOf(text[i + 2])));
+
+                i += 2;
+                runStart = i + 1;
+            }
+
+            AddRunUpTo(text.Length);
+
+            return context.CreateTokenFrom(FromUtf8Bytes(bytes.ToArray(), text, "decodeFromUrl"));
+        }
+
+        /// <summary>
+        /// Shortens text quoted in an error message, since encoded text (e.g. Base64) can be long.
+        /// </summary>
+        private static string Abbreviate(string text)
+        {
+            const int MaximumLength = 50;
+
+            return text.Length <= MaximumLength ? text : text.Substring(0, MaximumLength) + "...";
+        }
+
+        private static bool IsHexDigit(char c) => (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f');
+
+        private static int HexValueOf(char c) => c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10;
+
+        private static string FromUtf8Bytes(byte[] bytes, string encodedText, string methodName)
+        {
+            // Bytes that aren't UTF-8 text are an error, rather than being quietly given as replacement characters,
+            // since the text could then never be encoded back to what it was.
+
+            try
+            {
+                return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(bytes);
+            }
+            catch (DecoderFallbackException)
+            {
+                throw new ArgumentOutOfRangeException("value", $"Unable to decode '{Abbreviate(encodedText)}' with method '{methodName}', it doesn't decode to UTF-8 text");
+            }
+        }
+
+        private static IJsonToken? Pad(object? value, object length, object? padding, string methodName, bool isAtStart, EvaluationContext context)
+        {
+            var text = ResolveTextOf(value, methodName, context);
+            var requestedLength = context.ResolveWholeNumberArgument(length, nameof(length), methodName);
+
+            if (requestedLength > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(length), $"Unable to pad to a length of {requestedLength} with method '{methodName}', the length can be at most {int.MaxValue}");
+            }
+
+            // Padding that isn't given (or is null) is a space. It's resolved as a string, so a number's digits can pad
+            // as well (e.g. #padStart($.id, 5, 0)).
+
+            var paddingText = padding is null ? " " : context.ResolveArgumentOf<string>(padding) ?? " ";
+
+            if (paddingText.Length == 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(padding), $"Unable to pad with an empty string with method '{methodName}', the padding must have at least one character");
+            }
+
+            var paddingLength = (int)requestedLength - text.Length;
+
+            if (paddingLength <= 0)
+            {
+                return context.CreateTokenFrom(text);
+            }
+
+            var padded = new StringBuilder((int)requestedLength);
+
+            if (!isAtStart)
+            {
+                padded.Append(text);
+            }
+
+            for (var i = 0; i < paddingLength; i++)
+            {
+                padded.Append(paddingText[i % paddingText.Length]);
+            }
+
+            if (isAtStart)
+            {
+                padded.Append(text);
+            }
+
+            return context.CreateTokenFrom(padded.ToString());
+        }
+
+        /// <summary>
+        /// Resolves a value to text for the string methods that also accept numbers, giving a number as its digits in
+        /// the invariant culture (e.g. 1.5 rather than 1,5), so that a result is the same on each machine.
+        /// </summary>
+        private static string ResolveTextOf(object? value, string methodName, EvaluationContext context)
+        {
+            var resolved = context.ResolveValueOf<string>(value);
+
+            return resolved switch
+            {
+                string text => text,
+                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => jsonValue.ToTypeOf<string>(),
+                IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.Number => Convert.ToString(jsonValue.ToTypeOf<object>(), CultureInfo.InvariantCulture),
+                IConvertible convertible when IsNumeric(convertible.GetTypeCode()) => Convert.ToString(convertible, CultureInfo.InvariantCulture),
+                _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to use {DescribeValueType(resolved)} with method '{methodName}', the value must be a string or a number")
+            };
+        }
+
+        private static byte[] ToUtf8Bytes(string text)
+        {
+            // Half of a surrogate pair (e.g. from taking the first character of an emoji) has no UTF-8 bytes, so it's
+            // encoded as the replacement character (U+FFFD), as .NET encodes it. The System.Text.Json context already
+            // gives it as that character, so this gives the same result in each context rather than an error in one.
+
+            return Encoding.UTF8.GetBytes(text);
+        }
+
         [JoltLibraryMethod("replace")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
         public static IJsonToken? Replace(object? value, object searchText, object replacementText, EvaluationContext context)

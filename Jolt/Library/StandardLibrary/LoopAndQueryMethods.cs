@@ -497,7 +497,7 @@ namespace Jolt.Library.StandardLibrary
 
             // A count beyond what an array can hold takes all of it.
 
-            var resolvedAmount = (int)Math.Min(ResolveWholeNumberArgument(count, nameof(count), "take", context), int.MaxValue);
+            var resolvedAmount = (int)Math.Min(context.ResolveWholeNumberArgument(count, nameof(count), "take"), int.MaxValue);
 
             var takenItems = resolved switch
             {
@@ -524,7 +524,7 @@ namespace Jolt.Library.StandardLibrary
                 return context.CreateEmptyArray();
             }
 
-            var requestedSize = ResolveWholeNumberArgument(size, nameof(size), "chunk", context);
+            var requestedSize = context.ResolveWholeNumberArgument(size, nameof(size), "chunk");
 
             if (requestedSize < 1)
             {
@@ -589,7 +589,7 @@ namespace Jolt.Library.StandardLibrary
                 return context.CreateEmptyArray();
             }
 
-            var resolvedAmount = ResolveWholeNumberArgument(count, nameof(count), "skip", context);
+            var resolvedAmount = context.ResolveWholeNumberArgument(count, nameof(count), "skip");
 
             var takenItems = resolved switch
             {
@@ -736,24 +736,6 @@ namespace Jolt.Library.StandardLibrary
             };
 
             return resultToken;
-        }
-
-        /// <summary>
-        /// Resolves an argument that's a count of elements (e.g. #take's count), from a literal, a variable, a path or an
-        /// expression. It's read as a number first, so that part of a whole number (e.g. 1.5) is an error rather than being
-        /// rounded, while a whole number written with a decimal point (e.g. 2.0) is fine. One beyond the range of a long is
-        /// given as the nearest one that's in it.
-        /// </summary>
-        private static long ResolveWholeNumberArgument(object argument, string argumentName, string methodName, EvaluationContext context)
-        {
-            var number = context.ResolveArgumentOf<double>(context.ResolveValueOf(argument, typeof(double)));
-
-            if (double.IsNaN(number) || double.IsInfinity(number) || Math.Floor(number) != number)
-            {
-                throw new ArgumentOutOfRangeException(argumentName, $"Unable to use {number.ToString(System.Globalization.CultureInfo.InvariantCulture)} as the {argumentName} for method '{methodName}', which must be a whole number");
-            }
-
-            return number >= long.MaxValue ? long.MaxValue : number <= long.MinValue ? long.MinValue : (long)number;
         }
 
         private static object? ResolveValueWithOptionalProjection(object? value, LambdaMethod? projection, EvaluationContext context)

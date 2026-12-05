@@ -467,7 +467,7 @@
 							"name": "punctuation.definition.function.jolt"
 						}
 					},
-					"match": "(#)?\\b(?:valueOf|exists|isNull|isMissing|isInteger|isString|isDecimal|isBoolean|isArray|isObject|isEmpty|any|all|count|first|last|toUpperCase|toLowerCase|trim|trimStart|trimEnd|replace|startsWith|endsWith|substring|isRegexMatch|regexReplace|joinWith|splitOn|append|reverse|indexOf|length|toInteger|toDecimal|toBoolean|toString|roundTo|abs|floor|ceiling|max|min|sum|average|currentDateTime|currentDateTimeUtc|parseDateTime|formatDateTime|addYears|addMonths|addDays|addHours|addMinutes|addSeconds|toEpoch|ticksBetween|slice|flatten|contains|distinct|where|select|orderBy|orderByDesc|take|skip|chunk|union|intersect|except|takeWhile|skipWhile|reduce|zip|keysFrom|valuesFrom|groupBy|summarizeWith|merge|transformWith)\\b"
+					"match": "(#)?\\b(?:valueOf|exists|isNull|isMissing|isInteger|isString|isDecimal|isBoolean|isArray|isObject|isEmpty|any|all|count|first|last|toUpperCase|toLowerCase|trim|trimStart|trimEnd|padStart|padEnd|encodeAsBase64|encodeAsUrlSafeBase64|encodeAsUrl|decodeFromBase64|decodeFromUrl|replace|startsWith|endsWith|substring|isRegexMatch|regexReplace|joinWith|splitOn|append|reverse|indexOf|length|toInteger|toDecimal|toBoolean|toString|roundTo|abs|floor|ceiling|max|min|sum|average|currentDateTime|currentDateTimeUtc|parseDateTime|formatDateTime|addYears|addMonths|addDays|addHours|addMinutes|addSeconds|toEpoch|ticksBetween|slice|flatten|contains|distinct|where|select|orderBy|orderByDesc|take|skip|chunk|union|intersect|except|takeWhile|skipWhile|reduce|zip|keysFrom|valuesFrom|groupBy|summarizeWith|merge|transformWith)\\b"
 				},
 				{
 					"name": "entity.name.function.jolt",

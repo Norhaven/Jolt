@@ -75,6 +75,24 @@ namespace Jolt.Extensions
             };
         }
 
+        /// <summary>
+        /// Resolves a library method argument that's a whole number (e.g. #take's count or #padStart's length), from a
+        /// literal, a variable, a path or an expression. It's read as a number first, so that part of a whole number (e.g.
+        /// 1.5) is an error rather than being rounded, while a whole number written with a decimal point (e.g. 2.0) is fine.
+        /// One beyond the range of a long is given as the nearest one that's in it.
+        /// </summary>
+        public static long ResolveWholeNumberArgument(this EvaluationContext context, object argument, string argumentName, string methodName)
+        {
+            var number = context.ResolveArgumentOf<double>(context.ResolveValueOf(argument, typeof(double)));
+
+            if (double.IsNaN(number) || double.IsInfinity(number) || Math.Floor(number) != number)
+            {
+                throw new ArgumentOutOfRangeException(argumentName, $"Unable to use {number.ToString(CultureInfo.InvariantCulture)} as the {argumentName} for method '{methodName}', which must be a whole number");
+            }
+
+            return number >= long.MaxValue ? long.MaxValue : number <= long.MinValue ? long.MinValue : (long)number;
+        }
+
         private static object? Resolve(EvaluationContext context, object? value, Type type, bool throwOnNullOrMissing)
         {
             object? NullValue() => throwOnNullOrMissing ? throw context.CreateExecutionErrorFor<LoopAndQueryMethods>(ExceptionCode.UnableToPerformLibraryCallOnNullValue) : default(object);

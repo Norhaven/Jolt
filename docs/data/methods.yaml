@@ -494,6 +494,144 @@ methods:
         output: { "result": "  padded" }
     related: [trim, trimStart]
 
+  - name: padStart
+    category: strings
+    summary: Pads the start of a string to a length.
+    signature: "#padStart(value, length, padding?)"
+    parameters:
+      - { name: value, type: path | string | number, description: "The string to pad. A number is padded as its digits." }
+      - { name: length, type: integer, description: "The length to pad to: a whole number, from a literal, a variable, a path or an expression." }
+      - { name: padding, type: string, optional: true, description: "What to pad with, a space unless given. It's repeated as many times as it takes, and cut off to fit." }
+    returns: { type: string }
+    validIn: [property-value]
+    notes:
+      - "A string that's already at least `length` long is unchanged, rather than cut down."
+      - "The length counts UTF-16 characters, as `#length` does, so an emoji counts as two."
+      - "Empty padding, or a length that isn't a whole number, is an error."
+    examples:
+      - title: Zero-padded numbers
+        source: { "id": 42 }
+        transformer: { "code": "#padStart($.id, 5, '0')" }
+        output: { "code": "00042" }
+      - title: Padding that's repeated and cut off to fit
+        source: { "text": "abc" }
+        transformer: { "spaces": "#padStart($.text, 5)", "pattern": "#padStart($.text, 10, '123')" }
+        output: { "spaces": "  abc", "pattern": "1231231abc" }
+    related: [padEnd, trimStart, length]
+
+  - name: padEnd
+    category: strings
+    summary: Pads the end of a string to a length.
+    signature: "#padEnd(value, length, padding?)"
+    parameters:
+      - { name: value, type: path | string | number, description: "The string to pad. A number is padded as its digits." }
+      - { name: length, type: integer, description: "The length to pad to: a whole number, from a literal, a variable, a path or an expression." }
+      - { name: padding, type: string, optional: true, description: "What to pad with, a space unless given. It's repeated as many times as it takes, and cut off to fit." }
+    returns: { type: string }
+    validIn: [property-value]
+    notes:
+      - "A string that's already at least `length` long is unchanged, rather than cut down."
+      - "The length counts UTF-16 characters, as `#length` does, so an emoji counts as two."
+      - "Empty padding, or a length that isn't a whole number, is an error."
+    examples:
+      - title: Fixed-width columns
+        source: { "name": "Ada", "role": "Engineer" }
+        transformer: { "line": "#padEnd($.name, 6, '.') + #valueOf($.role)" }
+        output: { "line": "Ada...Engineer" }
+    related: [padStart, trimEnd, length]
+
+  - name: encodeAsBase64
+    category: strings
+    summary: Encodes a string as Base64.
+    signature: "#encodeAsBase64(value)"
+    parameters:
+      - { name: value, type: path | string | number, description: "The string to encode. A number is encoded as its digits." }
+    returns: { type: string }
+    validIn: [property-value]
+    notes:
+      - "The string is encoded from its UTF-8 bytes, with the standard Base64 alphabet and `=` padding."
+    examples:
+      - title: A basic authentication header
+        source: { "user": "ada", "password": "s3cret" }
+        transformer: { "authorization": "#encodeAsBase64(#valueOf($.user) + ':' + #valueOf($.password))" }
+        output: { "authorization": "YWRhOnMzY3JldA==" }
+    related: [encodeAsUrlSafeBase64, decodeFromBase64, encodeAsUrl]
+
+  - name: encodeAsUrlSafeBase64
+    category: strings
+    summary: Encodes a string as URL-safe Base64.
+    signature: "#encodeAsUrlSafeBase64(value)"
+    parameters:
+      - { name: value, type: path | string | number, description: "The string to encode. A number is encoded as its digits." }
+    returns: { type: string }
+    validIn: [property-value]
+    notes:
+      - "The string is encoded from its UTF-8 bytes, as `#encodeAsBase64` encodes it, but with `-` and `_` in place of `+` and `/` and without the `=` padding, as JSON web tokens use it, so that it can go in a URL or a file name as it is."
+      - "`#decodeFromBase64` decodes it."
+    examples:
+      - title: Encode the payload of a JSON web token
+        source: { "claims": "{\"sub\":\"1234567890\"}" }
+        transformer: { "payload": "#encodeAsUrlSafeBase64($.claims)" }
+        output: { "payload": "eyJzdWIiOiIxMjM0NTY3ODkwIn0" }
+    related: [decodeFromBase64, encodeAsBase64, encodeAsUrl]
+
+  - name: encodeAsUrl
+    category: strings
+    summary: Percent-encodes a string for use in a URL.
+    signature: "#encodeAsUrl(value)"
+    parameters:
+      - { name: value, type: path | string | number, description: "The string to encode. A number is encoded as its digits." }
+    returns: { type: string }
+    validIn: [property-value]
+    notes:
+      - "Every character other than a letter, a digit, `-`, `.`, `_` or `~` is written as the `%` and two hexadecimal digits of each of its UTF-8 bytes, as RFC 3986 specifies, so a space is `%20` (never `+`) and `/`, `?`, `&` and `=` are encoded too. The result is safe within a path segment or a query string's name or value, but encoding a whole URL would encode its `:` and `/` as well."
+    examples:
+      - title: A search link
+        source: { "query": "fish & chips" }
+        transformer: { "@base": "https://example.com/search?q=", "link": "@base + #encodeAsUrl($.query)" }
+        output: { "link": "https://example.com/search?q=fish%20%26%20chips" }
+    related: [decodeFromUrl, encodeAsBase64]
+
+  - name: decodeFromBase64
+    category: strings
+    summary: Decodes a Base64 string to text.
+    signature: "#decodeFromBase64(value)"
+    parameters:
+      - { name: value, type: path | string, description: "The Base64 to decode, either standard Base64, as `#encodeAsBase64` gives it, or URL-safe Base64, which uses `-` and `_` in place of `+` and `/` (as JSON web tokens do). The `=` padding at the end can be left out, and whitespace within it is ignored." }
+    returns: { type: string }
+    validIn: [property-value]
+    notes:
+      - "The decoded bytes are read as UTF-8 text. Base64 that isn't valid, that mixes `+` or `/` with `-` or `_`, or whose bytes aren't UTF-8 text (such as an image), is an error."
+    examples:
+      - title: Decode a value
+        source: { "token": "aMOpbGxvIOKckw==" }
+        transformer: { "text": "#decodeFromBase64($.token)" }
+        output: { "text": "héllo ✓" }
+      - title: Decode the payload of a JSON web token
+        source: { "jwt": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2ln" }
+        transformer: { "payload": "#splitOn($.jwt, '.')->#skip(1)->#first()->#decodeFromBase64()" }
+        output: { "payload": "{\"sub\":\"1234567890\"}" }
+    related: [encodeAsBase64, encodeAsUrlSafeBase64, decodeFromUrl]
+
+  - name: decodeFromUrl
+    category: strings
+    summary: Decodes a percent-encoded string from a URL.
+    signature: "#decodeFromUrl(value)"
+    parameters:
+      - { name: value, type: path | string, description: "The text to decode, as `#encodeAsUrl` gives it. Characters that aren't percent-encoded are kept as they are." }
+    returns: { type: string }
+    validIn: [property-value]
+    notes:
+      - "Each `%` and two hexadecimal digits (in either case) stands for a byte, and the bytes are read as UTF-8 text, as RFC 3986 specifies."
+      - "A `+` is kept as it is rather than read as a space, which only HTML form data uses it for. Use `#replace` first for text from a form (e.g. `#replace($.value, '+', ' ')->#decodeFromUrl()`)."
+      - "A `%` without two hexadecimal digits after it, or bytes that aren't UTF-8 text (such as `%FF`), is an error."
+    examples:
+      - title: Decode a query value
+        source: { "q": "fish%20%26%20chips" }
+        transformer: { "query": "#decodeFromUrl($.q)" }
+        output: { "query": "fish & chips" }
+    related: [encodeAsUrl, decodeFromBase64]
+
   - name: replace
     category: strings
     summary: Returns the string with all occurrences of a substring replaced with another value.

@@ -244,6 +244,62 @@
           },
           "exceptionCode": "externalMethodException",
           "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "PadStart throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#padStart($.nonExistentValue, 5, '0')"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "PadEnd throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#padEnd($.nonExistentValue, 5, '0')"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "EncodeAsBase64 throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#encodeAsBase64($.nonExistentValue)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "EncodeAsUrlSafeBase64 throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#encodeAsUrlSafeBase64($.nonExistentValue)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "EncodeAsUrl throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#encodeAsUrl($.nonExistentValue)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "DecodeFromBase64 throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#decodeFromBase64($.nonExistentValue)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
+        },
+        {
+          "name": "DecodeFromUrl throws a missing path exception for a JSON path that does not exist",
+          "transformer": {
+            "resultValue": "#decodeFromUrl($.nonExistentValue)"
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "missingPathInLibraryCall"
         }
       ]
     },

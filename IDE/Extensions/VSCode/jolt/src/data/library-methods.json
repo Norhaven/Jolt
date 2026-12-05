@@ -430,6 +430,46 @@
       "parameters": []
     },
     {
+      "name": "decodeFromBase64",
+      "description": "Returns the text of the UTF-8 bytes that a standard or URL-safe Base64 string encodes",
+      "example": "#decodeFromBase64($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "decodeFromUrl",
+      "description": "Returns a string with its percent-encoded UTF-8 bytes decoded, as RFC 3986 specifies, keeping a '+' as it is",
+      "example": "#decodeFromUrl($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
       "name": "default",
       "description": "Acts as a catch-all in a match expression, always evaluating to true",
       "example": "{ \"#default()\": \"'some result'\" }",
@@ -466,6 +506,66 @@
           "lambdaVariables": [
             "x"
           ],
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "encodeAsBase64",
+      "description": "Returns the Base64 encoding of a string's UTF-8 bytes",
+      "example": "#encodeAsBase64($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "encodeAsUrl",
+      "description": "Returns a string percent-encoded for use in a URL, as RFC 3986 specifies, leaving only letters, digits and '-', '.', '_' and '~' as they are",
+      "example": "#encodeAsUrl($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "encodeAsUrlSafeBase64",
+      "description": "Returns the URL-safe Base64 encoding of a string's UTF-8 bytes, without padding",
+      "example": "#encodeAsUrlSafeBase64($.some.path)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1351,6 +1451,74 @@
           "lambdaVariables": [
             "x"
           ],
+          "isOptional": true,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "padEnd",
+      "description": "Returns a string padded at its end to the specified length with the padding (a space unless specified), repeated and cut off to fit, or the string itself when it's already that long",
+      "example": "#padEnd($.some.path, 10)",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "length",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "padding",
+          "kind": "value",
+          "isOptional": true,
+          "isVariadic": false,
+          "isLazy": false
+        }
+      ]
+    },
+    {
+      "name": "padStart",
+      "description": "Returns a string padded at its start to the specified length with the padding (a space unless specified), repeated and cut off to fit, or the string itself when it's already that long",
+      "example": "#padStart($.some.path, 5, '0')",
+      "validOn": [
+        "propertyValue"
+      ],
+      "isValueGenerator": false,
+      "isUnsafe": false,
+      "returnType": "IJsonToken?",
+      "parameters": [
+        {
+          "name": "value",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "length",
+          "kind": "value",
+          "isOptional": false,
+          "isVariadic": false,
+          "isLazy": false
+        },
+        {
+          "name": "padding",
+          "kind": "value",
           "isOptional": true,
           "isVariadic": false,
           "isLazy": false

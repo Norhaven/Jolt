@@ -158,6 +158,148 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithPaddingThatIsEmpty_ShouldBeAnError(TestType testType)
+        {
+            foreach (var method in new[] { "padStart", "padEnd" })
+            {
+                var error = TransformWithError(testType, $"{{ \"@empty\": \"\", \"result\": \"#{method}('abc', 5, @empty)\" }}");
+
+                error.Message.Should().Be($"Call to method '{method}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to pad with an empty string with method '{method}', the padding must have at least one character", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithPaddingLengthThatIsNotAWholeNumber_ShouldBeAnError(TestType testType)
+        {
+            foreach (var method in new[] { "padStart", "padEnd" })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}('abc', 4.5, '0')\" }}");
+
+                error.Message.Should().Be($"Call to method '{method}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to use 4.5 as the length for method '{method}', which must be a whole number", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithPaddingLengthBeyondTheLongestString_ShouldBeAnError(TestType testType)
+        {
+            var error = TransformWithError(testType, "{ \"result\": \"#padStart('abc', 3000000000, '0')\" }");
+
+            error.Message.Should().Be("Call to method 'padStart' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+            Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+            Assert.Contains($"Unable to pad to a length of 3000000000 with method 'padStart', the length can be at most {int.MaxValue}", error.InnerException.Message);
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithValueThatIsNotAStringOrNumberForStringMethods_ShouldBeAnErrorNamingItsType(TestType testType)
+        {
+            foreach (var method in new[] { "padStart($.items, 5)", "padEnd(true, 5)", "encodeAsBase64($.items)", "encodeAsUrlSafeBase64(true)", "encodeAsUrl(true)" })
+            {
+                var name = method.Substring(0, method.IndexOf('('));
+                var description = method.Contains("$.items") ? "an array" : "a boolean";
+
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}\" }}");
+
+                error.Message.Should().Be($"Call to method '{name}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to use {description} with method '{name}', the value must be a string or a number", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithTextThatIsNotBase64ForDecodeFromBase64_ShouldBeAnError(TestType testType)
+        {
+            // A length one more than a multiple of four can't be Base64 with or without padding, and padding that's
+            // given has to be complete.
+
+            foreach (var text in new[] { "not base64!", "aGVsbG8gd", "aGVsbA=", "aGVsbG8=x" })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#decodeFromBase64('{text}')\" }}");
+
+                error.Message.Should().Be("Call to method 'decodeFromBase64' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to decode '{text}' from Base64 with method 'decodeFromBase64', it isn't valid Base64", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithStandardAndUrlSafeBase64MixedForDecodeFromBase64_ShouldBeAnError(TestType testType)
+        {
+            foreach (var text in new[] { "w7w/w78-", "w7w_w78+" })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#decodeFromBase64('{text}')\" }}");
+
+                error.Message.Should().Be("Call to method 'decodeFromBase64' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to decode '{text}' from Base64 with method 'decodeFromBase64', it mixes the '+' and '/' of standard Base64 with the '-' and '_' of URL-safe Base64", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithMalformedEscapeForDecodeFromUrl_ShouldBeAnErrorNamingIt(TestType testType)
+        {
+            foreach (var (text, position, escape) in new[] { ("a%G1", 1, "%G1"), ("ab%4", 2, "%4"), ("abc%", 3, "%") })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#decodeFromUrl('{text}')\" }}");
+
+                error.Message.Should().Be("Call to method 'decodeFromUrl' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to decode '{text}' from a URL with method 'decodeFromUrl', the '%' at position {position} must be followed by two hexadecimal digits but was '{escape}'", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithBytesThatAreNotUtf8ForDecodingMethods_ShouldBeAnError(TestType testType)
+        {
+            // Both decode to the single byte 0xFF, which is never found in UTF-8 text.
+
+            foreach (var (method, text) in new[] { ("decodeFromBase64", "/w=="), ("decodeFromUrl", "%FF") })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}('{text}')\" }}");
+
+                error.Message.Should().Be($"Call to method '{method}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to decode '{text}' with method '{method}', it doesn't decode to UTF-8 text", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithLongTextThatFailsToDecode_ShouldShortenItInTheError(TestType testType)
+        {
+            var text = new string('a', 60) + "!";
+
+            var error = TransformWithError(testType, $"{{ \"result\": \"#decodeFromBase64('{text}')\" }}");
+
+            Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+            Assert.Contains($"Unable to decode '{new string('a', 50)}...' from Base64", error.InnerException.Message);
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithValueThatIsNotAStringOrNumberForDecodingMethods_ShouldBeAnError(TestType testType)
+        {
+            foreach (var method in new[] { "decodeFromBase64", "decodeFromUrl" })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}($.items)\" }}");
+
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains($"Unable to use an array with method '{method}', the value must be a string or a number", error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void Transform_WithChunkSizeLessThanOne_ShouldBeAnError(TestType testType)
         {
             foreach (var size in new[] { "0", "-2" })
