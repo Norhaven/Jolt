@@ -83,7 +83,7 @@ const methodOptions = methods.map((method) => ({
 	label: `#${method.name}`,
 	type: 'function',
 	detail: method.signature.length <= 60 ? method.signature : undefined,
-	info: method.summary,
+	info: method.accepts ? `${method.summary}\nAccepts ${method.accepts}` : method.summary,
 	boost: method.common ? 1 : 0,
 	apply(view, completion, from, to) {
 		// Insert "#name()" with the cursor between the parentheses.

@@ -12,7 +12,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("merge")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Merge(object? first, object? second, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Object)]
+        public static IJsonToken? Merge([JoltSupportedTypes(JoltTypes.Object)] object? first, [JoltSupportedTypes(JoltTypes.Object)] object? second, EvaluationContext context)
         {
             // A side of the merge reached through a null-safe dereference is treated as an empty object,
             // so the other side is returned as-is.
@@ -32,7 +33,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isMissing")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsMissing(object? pathOrValue, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsMissing([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? pathOrValue, EvaluationContext context)
         {
             var valueExists = pathOrValue != null;
 
@@ -56,7 +58,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isNull")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsNull(object? pathOrValue, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsNull([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? pathOrValue, EvaluationContext context)
         {
             // A missing path or property isn't null, since there's no value at all, but a chain skipped by a null-safe dereference gives null.
 
@@ -75,7 +78,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("exists")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Exists(object? pathOrValue, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? Exists([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? pathOrValue, EvaluationContext context)
         {
             var valueExists = pathOrValue != null;
 
@@ -118,7 +122,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("roundTo")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? RoundTo(object? value, object? decimalPlaces, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Number)]
+        public static IJsonToken? RoundTo([JoltSupportedTypes(JoltTypes.Number)] object? value, [JoltSupportedTypes(JoltTypes.Integer)] object? decimalPlaces, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -141,7 +146,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isInteger")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsInteger(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsInteger([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? value, EvaluationContext context)
         {
             var resolved = ResolveForTypeCheck(value, context);
 
@@ -150,7 +156,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isString")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsString(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsString([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? value, EvaluationContext context)
         {
             var resolved = ResolveForTypeCheck(value, context);
 
@@ -159,7 +166,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isDecimal")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsDecimal(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsDecimal([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? value, EvaluationContext context)
         {
             var resolved = ResolveForTypeCheck(value, context);
 
@@ -168,7 +176,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isBoolean")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsBoolean(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsBoolean([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? value, EvaluationContext context)
         {
             var resolved = ResolveForTypeCheck(value, context);
 
@@ -177,7 +186,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isArray")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsArray(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsArray([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? value, EvaluationContext context)
         {
             var resolved = ResolveForTypeCheck(value, context);
 
@@ -186,7 +196,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isObject")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsObject(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsObject([JoltSupportedTypes(JoltTypes.AnyOrNull)] object? value, EvaluationContext context)
         {
             var resolved = ResolveForTypeCheck(value, context);
 
@@ -206,7 +217,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("isEmpty")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsEmpty(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsEmpty([JoltSupportedTypes(JoltTypes.String | JoltTypes.Array)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -228,7 +240,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("toInteger")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ToInteger(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? ToInteger([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number | JoltTypes.Boolean)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -237,7 +250,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("toString")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ToString(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? ToString([JoltSupportedTypes(JoltTypes.Any)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -248,7 +262,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("toDecimal")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ToDecimal(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Decimal)]
+        public static IJsonToken? ToDecimal([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number | JoltTypes.Boolean)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -257,7 +272,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("toBoolean")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ToBool(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? ToBool([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number | JoltTypes.Boolean)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 

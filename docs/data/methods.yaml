@@ -38,7 +38,7 @@ methods:
     signature: "#valueOf(path)"
     parameters:
       - { name: path, type: path, description: "A JSON Path into the source document." }
-    returns: { type: any, description: "The value at the path." }
+    returns: { description: "The value at the path." }
     validIn: [property-value]
     examples:
       - title: Read a nested value
@@ -53,7 +53,6 @@ methods:
     signature: "#exists(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Null and non-null values
@@ -68,7 +67,6 @@ methods:
     signature: "#isNull(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Test for null
@@ -83,7 +81,6 @@ methods:
     signature: "#isMissing(path)"
     parameters:
       - { name: path, type: path, description: "A JSON Path into the source document." }
-    returns: { type: boolean }
     validIn: [property-value]
     notes:
       - A property that exists with a `null` value is **not** missing; use `#isNull` for that.
@@ -104,7 +101,6 @@ methods:
       - { name: condition, type: boolean, description: "Any property value expression that does not contain a statement." }
       - { name: whenTrue, type: any, description: "Evaluated and returned when the condition is true." }
       - { name: whenFalse, type: any, description: "Evaluated and returned when the condition is false." }
-    returns: { type: any }
     validIn: [property-value]
     examples:
       - title: Choose a message
@@ -119,7 +115,7 @@ methods:
     signature: "\"#includeIf(condition) into 'name'\": { ... }"
     parameters:
       - { name: condition, type: path | boolean, description: "A path or boolean condition." }
-    returns: { type: object, description: "The evaluated object, or null." }
+    returns: { description: "The evaluated object, or null." }
     validIn: [property-name]
     examples:
       - title: Include an object conditionally
@@ -134,7 +130,6 @@ methods:
     signature: "#eval(expression)"
     parameters:
       - { name: expression, type: path | string, description: "Jolt expression text to evaluate." }
-    returns: { type: any }
     validIn: [property-name, property-value]
     unsafe: true
     notes:
@@ -150,7 +145,6 @@ methods:
     parameters:
       - { name: expression, type: any, description: "The expression to attempt." }
       - { name: fallback, type: lambda, description: "Receives the error as `@e` (with `message`, `exceptionType` and, for errors raised by Jolt, a `code` such as `JLT563`) and returns the replacement value." }
-    returns: { type: any }
     validIn: [property-value]
     examples:
       - title: Fall back to a default
@@ -173,7 +167,7 @@ methods:
       - { name: "@item", type: variable, description: "Bound to each element or property value." }
       - { name: "@index", type: variable, optional: true, description: "Bound to the zero-based index." }
       - { name: source, type: path | value, description: "The array or object to iterate." }
-    returns: { type: array, description: "One transformed template per element." }
+    returns: { description: "One transformed template per element." }
     validIn: [property-name]
     notes:
       - Variables declared inside the template exist only for one iteration.
@@ -193,7 +187,6 @@ methods:
     signature: "#nameOf(@loopVariable)"
     parameters:
       - { name: "@loopVariable", type: variable, description: "A `#foreach` variable iterating an object." }
-    returns: { type: string }
     validIn: [property-name]
     examples:
       - title: Keep original property names
@@ -207,7 +200,7 @@ methods:
     parameters:
       - { name: source, type: path | value, description: "The node to copy and modify." }
       - { name: "@variable", type: variable, description: "The name statements operate on." }
-    returns: { type: any, description: "The modified copy." }
+    returns: { description: "The modified copy." }
     validIn: [property-name]
     examples:
       - title: Remove, add and change properties
@@ -266,7 +259,6 @@ methods:
     parameters:
       - { name: source, type: path | value, description: "The value to match." }
       - { name: "@variable", type: variable, description: "Bound to the value for use in cases." }
-    returns: { type: any }
     validIn: [property-name]
     examples:
       - title: Match an array shape
@@ -278,18 +270,24 @@ methods:
 
   - name: is
     category: matching
-    summary: Matches the value against a type, array pattern, object pattern, or scalar literal.
+    summary: Matches the value against a type, array pattern, object pattern, or string, number or boolean literal.
     signature: "#is(pattern)"
     parameters:
-      - { name: pattern, type: pattern, description: "A type (`object`, `array`, `string`, `integer`, `decimal`, `boolean`, `null`), an array or object pattern, or a literal." }
+      - { name: pattern, type: pattern, description: "A type (`object`, `array`, `string`, `integer`, `decimal`, `boolean`, `null`), an array or object pattern, or a string, number or boolean literal." }
     validIn: [match-case]
     notes:
       - "An array pattern matches the elements of an array in order, and must account for every one of them. A discard (`_`), a literal or a variable matches exactly one element, so `[_, _]` matches only an array of two elements."
       - "A segment, written as an element followed by `in` and a range (such as `_ in ..` or `2 in ..^3`), matches a run of one or more elements that each match its element. The range gives the run's bounds as indexes into the array (the end isn't included, and `^` counts from the end), where a start that's left out is where the previous part of the pattern ended, and an end that's left out is as far as the rest of the pattern allows. A variable as its element, such as `@rest in ..`, is set to the run as a new array. See [pattern matching](../../../guide/pattern-matching/#segment-ranges)."
       - "Variables in a pattern are set only when the whole pattern matches."
+      - "A string, number or boolean literal on its own (such as `#is('active')` or `#is(2)`) matches a value equal to it, as it does within a pattern: strings by their exact text, numbers by value (so `2` matches `2.0`), and never a value of another type (so `2` doesn't match `'2'`)."
     examples:
       - title: Type pattern
         expression: "{ \"#is(object)\": \"'Found an object'\" }"
+      - title: Literal values
+        source: { "status": "pending" }
+        transformer:
+          "#match($.status as @s) into 'label'": [ { "#is('active')": "'Active'" }, { "#is('pending')": "'Waiting'" }, { "#default()": "'Unknown'" } ]
+        output: { "label": "Waiting" }
       - title: Object pattern with bindings
         expression: "{ \"#is({ 'name': @name, 'values': [@firstValue, _ in ..] })\": \"#append('Name is ', @name)\" }"
       - title: Array pattern with a run of elements
@@ -334,7 +332,6 @@ methods:
     signature: "#length(value)"
     parameters:
       - { name: value, type: path | string | array, description: "The string or array to measure." }
-    returns: { type: integer }
     validIn: [property-value]
     examples:
       - title: String and array lengths
@@ -350,7 +347,6 @@ methods:
     parameters:
       - { name: value, type: path | string | array, description: "The string or array to search." }
       - { name: search, type: any | lambda, description: "The value to find, or, for an array, a lambda that returns true for the element to find. A lambda is tested against the elements in order, stopping at the first that matches." }
-    returns: { type: integer }
     validIn: [property-value]
     notes:
       - "Array elements are compared by their JSON values, as `#contains` compares them: numbers by value (so `2` and `2.0` are the same), strings with their case, and objects when they have the same properties with equal values in any order, at any depth."
@@ -372,7 +368,6 @@ methods:
     parameters:
       - { name: value, type: path | string | array, description: "The string or array to search." }
       - { name: search, type: any, description: "The value to find." }
-    returns: { type: boolean }
     validIn: [property-value]
     notes:
       - "Array elements are compared by their JSON values, as `#union` and `#intersect` compare them: numbers by value (so `2` and `2.0` are the same), strings with their case, and objects when they have the same properties with equal values in any order, at any depth. A string is searched for as text."
@@ -389,7 +384,6 @@ methods:
     signature: "#reverse(value)"
     parameters:
       - { name: value, type: path | string | array, description: "The string or array to reverse." }
-    returns: { type: string | array }
     validIn: [property-value]
     examples:
       - title: Reverse a string and an array
@@ -404,7 +398,6 @@ methods:
     parameters:
       - { name: value, type: path | string | array, description: "The starting string or array." }
       - { name: values, type: any, description: "One or more values to append. Only strings can be appended to a string." }
-    returns: { type: string | array }
     validIn: [property-value]
     examples:
       - title: Build a sentence
@@ -425,7 +418,6 @@ methods:
     signature: "#toUpperCase(value)"
     parameters:
       - { name: value, type: path | string, description: "The string to convert." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Uppercase a name
@@ -440,7 +432,6 @@ methods:
     signature: "#toLowerCase(value)"
     parameters:
       - { name: value, type: path | string, description: "The string to convert." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Lowercase a code
@@ -455,7 +446,6 @@ methods:
     signature: "#trim(value)"
     parameters:
       - { name: value, type: path | string, description: "The string to trim." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Trim both ends
@@ -470,7 +460,6 @@ methods:
     signature: "#trimStart(value)"
     parameters:
       - { name: value, type: path | string, description: "The string to trim." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Trim the start
@@ -485,7 +474,6 @@ methods:
     signature: "#trimEnd(value)"
     parameters:
       - { name: value, type: path | string, description: "The string to trim." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Trim the end
@@ -502,7 +490,6 @@ methods:
       - { name: value, type: path | string | number, description: "The string to pad. A number is padded as its digits." }
       - { name: length, type: integer, description: "The length to pad to: a whole number, from a literal, a variable, a path or an expression." }
       - { name: padding, type: string, optional: true, description: "What to pad with, a space unless given. It's repeated as many times as it takes, and cut off to fit." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "A string that's already at least `length` long is unchanged, rather than cut down."
@@ -527,7 +514,6 @@ methods:
       - { name: value, type: path | string | number, description: "The string to pad. A number is padded as its digits." }
       - { name: length, type: integer, description: "The length to pad to: a whole number, from a literal, a variable, a path or an expression." }
       - { name: padding, type: string, optional: true, description: "What to pad with, a space unless given. It's repeated as many times as it takes, and cut off to fit." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "A string that's already at least `length` long is unchanged, rather than cut down."
@@ -546,7 +532,6 @@ methods:
     signature: "#encodeAsBase64(value)"
     parameters:
       - { name: value, type: path | string | number, description: "The string to encode. A number is encoded as its digits." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "The string is encoded from its UTF-8 bytes, with the standard Base64 alphabet and `=` padding."
@@ -563,7 +548,6 @@ methods:
     signature: "#encodeAsUrlSafeBase64(value)"
     parameters:
       - { name: value, type: path | string | number, description: "The string to encode. A number is encoded as its digits." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "The string is encoded from its UTF-8 bytes, as `#encodeAsBase64` encodes it, but with `-` and `_` in place of `+` and `/` and without the `=` padding, as JSON web tokens use it, so that it can go in a URL or a file name as it is."
@@ -581,7 +565,6 @@ methods:
     signature: "#encodeAsUrl(value)"
     parameters:
       - { name: value, type: path | string | number, description: "The string to encode. A number is encoded as its digits." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "Every character other than a letter, a digit, `-`, `.`, `_` or `~` is written as the `%` and two hexadecimal digits of each of its UTF-8 bytes, as RFC 3986 specifies, so a space is `%20` (never `+`) and `/`, `?`, `&` and `=` are encoded too. The result is safe within a path segment or a query string's name or value, but encoding a whole URL would encode its `:` and `/` as well."
@@ -598,7 +581,6 @@ methods:
     signature: "#decodeFromBase64(value)"
     parameters:
       - { name: value, type: path | string, description: "The Base64 to decode, either standard Base64, as `#encodeAsBase64` gives it, or URL-safe Base64, which uses `-` and `_` in place of `+` and `/` (as JSON web tokens do). The `=` padding at the end can be left out, and whitespace within it is ignored." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "The decoded bytes are read as UTF-8 text. Base64 that isn't valid, that mixes `+` or `/` with `-` or `_`, or whose bytes aren't UTF-8 text (such as an image), is an error."
@@ -619,7 +601,6 @@ methods:
     signature: "#decodeFromUrl(value)"
     parameters:
       - { name: value, type: path | string, description: "The text to decode, as `#encodeAsUrl` gives it. Characters that aren't percent-encoded are kept as they are." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "Each `%` and two hexadecimal digits (in either case) stands for a byte, and the bytes are read as UTF-8 text, as RFC 3986 specifies."
@@ -640,7 +621,6 @@ methods:
       - { name: value, type: path | string, description: "The string to search." }
       - { name: oldValue, type: string, description: "The substring to replace." }
       - { name: newValue, type: string, description: "The replacement." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Replace every occurrence
@@ -656,7 +636,6 @@ methods:
     parameters:
       - { name: value, type: path | string, description: "The string to test." }
       - { name: prefix, type: string, description: "The expected prefix." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Check a prefix
@@ -672,7 +651,6 @@ methods:
     parameters:
       - { name: value, type: path | string, description: "The string to test." }
       - { name: suffix, type: string, description: "The expected suffix." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Check a suffix
@@ -688,7 +666,6 @@ methods:
     parameters:
       - { name: value, type: path | string, description: "The source string." }
       - { name: range, type: range, description: "A range such as `1..3`, `..2` or `^2..`." }
-    returns: { type: string }
     validIn: [property-value]
     notes:
       - "`@text[range]` is shorthand for `#substring(@text, range)`. See [indexing and slicing](../../../guide/indexing-and-slicing/)."
@@ -706,7 +683,6 @@ methods:
     parameters:
       - { name: value, type: path | string, description: "The string to test." }
       - { name: pattern, type: string, description: "A .NET regular expression." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Letters then digits
@@ -723,7 +699,6 @@ methods:
       - { name: value, type: path | string, description: "The string to search." }
       - { name: pattern, type: string, description: "A .NET regular expression." }
       - { name: replacement, type: string, description: "The replacement text." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Mask digits
@@ -739,7 +714,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The elements to join." }
       - { name: delimiter, type: string, description: "Placed between elements." }
-    returns: { type: string }
     validIn: [property-name, property-value]
     examples:
       - title: Comma-separated list
@@ -755,7 +729,6 @@ methods:
     parameters:
       - { name: value, type: path | string, description: "The string to split." }
       - { name: delimiter, type: string, description: "Where to split." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Split a list
@@ -773,7 +746,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: range, type: range, description: "A range such as `2..4`, `..3` or `^3..`." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "`@array[range]` is shorthand for `#slice(@array, range)`. See [indexing and slicing](../../../guide/indexing-and-slicing/)."
@@ -790,7 +762,6 @@ methods:
     signature: "#flatten(array)"
     parameters:
       - { name: array, type: path | array, description: "The nested array." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Flatten nested arrays
@@ -805,7 +776,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: count, type: integer, description: "How many elements to take: a whole number, from a literal, a variable, a path or an expression." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "A count that isn't a whole number, such as `1.5`, is an error rather than being rounded. One written with a decimal point, such as `2.0`, is fine, and a count of zero or less gives an empty array."
@@ -823,7 +793,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: count, type: integer, description: "How many elements to skip: a whole number, from a literal, a variable, a path or an expression." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "A count that isn't a whole number, such as `1.5`, is an error rather than being rounded. One written with a decimal point, such as `2.0`, is fine, and a count of zero or less gives the whole array."
@@ -841,7 +810,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: size, type: integer, description: "The most elements in each chunk: a whole number of at least 1, from a literal, a variable, a path or an expression." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "The chunks keep the order of the array, and each one has `size` elements except the last, which has whatever elements are left. An empty array gives an empty array."
@@ -864,7 +832,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The first array, whose elements come first." }
       - { name: other, type: path | array, description: "The second array." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "Elements are equal when their JSON values are: numbers by value (so `1` and `1.0` are the same, as with `==`), strings with their case, objects when they have the same properties with equal values in any order, and arrays when they have equal elements in the same order. The same rules apply within objects and arrays at any depth, so `{ 'a': 1 }` and `{ 'a': 1.0 }` are equal. Values of different types, such as `1` and `\"1\"`, are never equal."
@@ -884,7 +851,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The array whose elements are kept." }
       - { name: other, type: path | array, description: "The array they must also be in." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "Elements are equal when their JSON values are: numbers by value (so `1` and `1.0` are the same, as with `==`), strings with their case, objects when they have the same properties with equal values in any order, and arrays when they have equal elements in the same order. The same rules apply within objects and arrays at any depth, so `{ 'a': 1 }` and `{ 'a': 1.0 }` are equal. Values of different types, such as `1` and `\"1\"`, are never equal."
@@ -904,7 +870,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The array whose elements are kept." }
       - { name: other, type: path | array, description: "The elements to leave out." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "Elements are equal when their JSON values are: numbers by value (so `1` and `1.0` are the same, as with `==`), strings with their case, objects when they have the same properties with equal values in any order, and arrays when they have equal elements in the same order. The same rules apply within objects and arrays at any depth, so `{ 'a': 1 }` and `{ 'a': 1.0 }` are equal. Values of different types, such as `1` and `\"1\"`, are never equal."
@@ -924,7 +889,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: predicate, type: lambda, description: "Returns true to keep taking." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Take until a large value
@@ -940,7 +904,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: predicate, type: lambda, description: "Returns true to keep skipping." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Skip until a large value
@@ -956,7 +919,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: key, type: lambda, optional: true, description: "Selects the value that determines uniqueness." }
-    returns: { type: array }
     validIn: [property-value]
     notes:
       - "Keys are compared by their JSON values, as `#contains` and `#union` compare them: numbers by value (so `1` and `1.0` are the same key), strings with their case, and objects when they have the same properties with equal values in any order, at any depth. The first element with each key is kept."
@@ -972,7 +934,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: key, type: lambda, optional: true, description: "Selects the value to sort by." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Sort by a property
@@ -992,7 +953,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: key, type: lambda, optional: true, description: "Selects the value to sort by." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Sort by a property, descending
@@ -1008,7 +968,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: predicate, type: lambda, description: "Returns true to keep an element." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Filter objects
@@ -1024,7 +983,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: projection, type: lambda, description: "Computes each output element." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Project a property
@@ -1040,7 +998,6 @@ methods:
     parameters:
       - { name: value, type: path | array | string, description: "The array or string to test." }
       - { name: predicate, type: lambda, optional: true, description: "When given, an element must satisfy it." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Any element greater than five
@@ -1056,7 +1013,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: predicate, type: lambda, description: "Returns true for an element that matches. The elements are tested in order, stopping at the first that doesn't match." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Every order is paid
@@ -1072,7 +1028,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: predicate, type: lambda, description: "Returns true for an element to count." }
-    returns: { type: integer }
     validIn: [property-value]
     examples:
       - title: Count the large orders
@@ -1088,7 +1043,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: predicate, type: lambda, optional: true, description: "When given, the element must satisfy it. The elements are tested in order, stopping at the first that matches." }
-    returns: { type: any }
     validIn: [property-value]
     examples:
       - title: First element, and first that matches
@@ -1104,7 +1058,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: predicate, type: lambda, optional: true, description: "When given, the element must satisfy it. The elements are tested from the end, stopping at the first that matches." }
-    returns: { type: any }
     validIn: [property-value]
     examples:
       - title: Last element, and last that matches
@@ -1121,7 +1074,7 @@ methods:
       - { name: array, type: path | array, description: "The source array." }
       - { name: accumulator, type: lambda, description: "Receives the accumulated value and the current element; returns the new accumulated value." }
       - { name: seed, type: any, optional: true, description: "The starting value." }
-    returns: { type: any, description: "The final accumulated value, or the seed when the array is empty." }
+    returns: { description: "The final accumulated value, or the seed when the array is empty." }
     validIn: [property-value]
     examples:
       - title: Sum with a seed
@@ -1138,7 +1091,6 @@ methods:
       - { name: first, type: path | array, description: "The first array." }
       - { name: second, type: path | array, description: "The second array." }
       - { name: combine, type: lambda, description: "Receives one element from each array and returns the combined value." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Pair numbers with letters
@@ -1156,7 +1108,7 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The source array." }
       - { name: key, type: lambda, description: "Selects the grouping value." }
-    returns: { type: array, description: "An array of `{ key, results }` objects." }
+    returns: { description: "An array of `{ key, results }` objects." }
     validIn: [property-value]
     examples:
       - title: Group by a property
@@ -1172,7 +1124,7 @@ methods:
     parameters:
       - { name: groups, type: path | array, description: "Groups shaped like `#groupBy` output: `{ key, results }`." }
       - { name: summary, type: lambda, description: "Receives each group as `@group` with `@group.key` and `@group.results`." }
-    returns: { type: array, description: "An array of `{ key, value }` objects." }
+    returns: { description: "An array of `{ key, value }` objects." }
     validIn: [property-value]
     examples:
       - title: Total per group
@@ -1188,7 +1140,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The numbers, or elements to project." }
       - { name: projection, type: lambda, optional: true, description: "Selects the number from each element." }
-    returns: { type: number }
     validIn: [property-value]
     examples:
       - title: Sum numbers
@@ -1208,7 +1159,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The numbers, or elements to project." }
       - { name: projection, type: lambda, optional: true, description: "Selects the number from each element." }
-    returns: { type: number }
     validIn: [property-value]
     examples:
       - title: Average numbers
@@ -1224,7 +1174,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The numbers, or elements to project." }
       - { name: projection, type: lambda, optional: true, description: "Selects the number from each element." }
-    returns: { type: number }
     validIn: [property-value]
     examples:
       - title: Smallest number
@@ -1240,7 +1189,6 @@ methods:
     parameters:
       - { name: array, type: path | array, description: "The numbers, or elements to project." }
       - { name: projection, type: lambda, optional: true, description: "Selects the number from each element." }
-    returns: { type: number }
     validIn: [property-value]
     examples:
       - title: Largest property value
@@ -1257,7 +1205,6 @@ methods:
     signature: "#keysFrom(object)"
     parameters:
       - { name: object, type: path | object, description: "The object to read." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Property names
@@ -1272,7 +1219,6 @@ methods:
     signature: "#valuesFrom(object)"
     parameters:
       - { name: object, type: path | object, description: "The object to read." }
-    returns: { type: array }
     validIn: [property-value]
     examples:
       - title: Property values
@@ -1288,7 +1234,6 @@ methods:
     parameters:
       - { name: object, type: path | object, description: "The base object." }
       - { name: objects, type: path | object, description: "One or more objects merged on top." }
-    returns: { type: object }
     validIn: [property-value]
     examples:
       - title: Later values win
@@ -1306,7 +1251,6 @@ methods:
     parameters:
       - { name: value, type: path | number, description: "The number to round." }
       - { name: decimals, type: integer, description: "Decimal places to keep." }
-    returns: { type: number }
     validIn: [property-value]
     examples:
       - title: Two decimal places
@@ -1321,7 +1265,6 @@ methods:
     signature: "#abs(value)"
     parameters:
       - { name: value, type: path | number, description: "The number." }
-    returns: { type: number }
     validIn: [property-value]
     examples:
       - title: Distance from zero
@@ -1336,7 +1279,6 @@ methods:
     signature: "#floor(value)"
     parameters:
       - { name: value, type: path | number, description: "The number to round down." }
-    returns: { type: integer }
     validIn: [property-value]
     examples:
       - title: Round down
@@ -1351,7 +1293,6 @@ methods:
     signature: "#ceiling(value)"
     parameters:
       - { name: value, type: path | number, description: "The number to round up." }
-    returns: { type: integer }
     validIn: [property-value]
     examples:
       - title: Round up
@@ -1370,7 +1311,6 @@ methods:
     category: dates
     summary: Returns the current local date and time as an ISO 8601 string.
     signature: "#currentDateTime()"
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Timestamp
@@ -1381,7 +1321,6 @@ methods:
     category: dates
     summary: Returns the current UTC date and time as an ISO 8601 string.
     signature: "#currentDateTimeUtc()"
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: UTC timestamp
@@ -1395,7 +1334,7 @@ methods:
     parameters:
       - { name: value, type: path | string, description: "The date and time text." }
       - { name: format, type: string, optional: true, description: "A .NET date format string, such as `yyyy-MM-dd`." }
-    returns: { type: string, description: "An ISO 8601 date and time." }
+    returns: { description: "An ISO 8601 date and time." }
     validIn: [property-value]
     examples:
       - title: Parse a fixed format
@@ -1407,15 +1346,20 @@ methods:
     summary: Formats a date and time string using the provided format string.
     signature: "#formatDateTime(value, format)"
     parameters:
-      - { name: value, type: path | string, description: "A date and time." }
+      - { name: value, type: path | string, description: "A date and time. It's formatted at the offset it was written with, or in UTC without one (as `#toEpoch` takes it)." }
       - { name: format, type: string, description: "A .NET date format string, such as `yyyy-MM-dd`." }
-    returns: { type: string }
     validIn: [property-value]
+    notes:
+      - "Names, such as of months and days, are in English (the invariant culture) whatever the culture of the machine."
     examples:
       - title: Date only
         source: { "when": "2026-01-15T10:30:00" }
         transformer: { "result": "#formatDateTime($.when, 'yyyy-MM-dd')" }
         output: { "result": "2026-01-15" }
+      - title: At the offset it was written with
+        source: { "when": "2026-01-15T22:30:00+05:00" }
+        transformer: { "result": "#formatDateTime($.when, 'MMMM d, yyyy HH:mm zzz')" }
+        output: { "result": "January 15, 2026 22:30 +05:00" }
     related: [parseDateTime]
 
   - name: addYears
@@ -1423,9 +1367,8 @@ methods:
     summary: Returns an ISO 8601 date and time with the specified number of years added.
     signature: "#addYears(value, years)"
     parameters:
-      - { name: value, type: path | string, description: "A date and time." }
+      - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC, as `#toEpoch` takes it, and the result keeps the offset as it was written, or is without one too." }
       - { name: years, type: integer, description: "Whole years to add; negative values subtract." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: A year later
@@ -1439,9 +1382,8 @@ methods:
     summary: Returns an ISO 8601 date and time with the specified number of months added.
     signature: "#addMonths(value, months)"
     parameters:
-      - { name: value, type: path | string, description: "A date and time." }
+      - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC, as `#toEpoch` takes it, and the result keeps the offset as it was written, or is without one too." }
       - { name: months, type: integer, description: "Whole months to add; negative values subtract." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: End of a shorter month
@@ -1455,13 +1397,14 @@ methods:
     summary: Returns an ISO 8601 date and time with the specified number of days added.
     signature: "#addDays(value, days)"
     parameters:
-      - { name: value, type: path | string, description: "A date and time." }
+      - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC, as `#toEpoch` takes it, and the result keeps the offset as it was written, or is without one too." }
       - { name: days, type: number, description: "Days to add; negative values subtract." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
-      - title: One week later
-        expression: "#addDays($.some.path, 7)"
+      - title: One week later, with and without an offset
+        source: { "utc": "2024-01-15T10:30:00Z", "offset": "2024-01-15T22:30:00+05:00", "plain": "2024-01-15T10:30:00" }
+        transformer: { "utc": "#addDays($.utc, 7)", "offset": "#addDays($.offset, 7)", "plain": "#addDays($.plain, 7)" }
+        output: { "utc": "2024-01-22T10:30:00.0000000Z", "offset": "2024-01-22T22:30:00.0000000+05:00", "plain": "2024-01-22T10:30:00.0000000" }
     related: [addMonths, addHours, addMinutes]
 
   - name: addHours
@@ -1469,9 +1412,8 @@ methods:
     summary: Returns an ISO 8601 date and time with the specified number of hours added.
     signature: "#addHours(value, hours)"
     parameters:
-      - { name: value, type: path | string, description: "A date and time." }
+      - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC, as `#toEpoch` takes it, and the result keeps the offset as it was written, or is without one too." }
       - { name: hours, type: number, description: "Hours to add; negative values subtract." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Five hours later
@@ -1483,9 +1425,8 @@ methods:
     summary: Returns an ISO 8601 date and time with the specified number of minutes added.
     signature: "#addMinutes(value, minutes)"
     parameters:
-      - { name: value, type: path | string, description: "A date and time." }
+      - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC, as `#toEpoch` takes it, and the result keeps the offset as it was written, or is without one too." }
       - { name: minutes, type: number, description: "Minutes to add; negative values subtract." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Half an hour later
@@ -1497,9 +1438,8 @@ methods:
     summary: Returns an ISO 8601 date and time with the specified number of seconds added.
     signature: "#addSeconds(value, seconds)"
     parameters:
-      - { name: value, type: path | string, description: "A date and time." }
+      - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC, as `#toEpoch` takes it, and the result keeps the offset as it was written, or is without one too." }
       - { name: seconds, type: number, description: "Seconds to add, which may have a fractional part; negative values subtract." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: A minute and a half later
@@ -1514,7 +1454,6 @@ methods:
     signature: "#toEpoch(value)"
     parameters:
       - { name: value, type: path | string, description: "A date and time. One without an offset (such as `Z` or `+02:00`) is taken to be in UTC." }
-    returns: { type: integer }
     validIn: [property-value]
     examples:
       - title: With and without an offset
@@ -1530,7 +1469,6 @@ methods:
     parameters:
       - { name: start, type: path | string, description: "A date, or a date and time with or without an offset (such as `Z` or `+02:00`), from a literal, a variable, a path or an expression. One without an offset is taken to be in UTC." }
       - { name: end, type: path | string, description: "The other date or date and time, in any of the same forms as `start`." }
-    returns: { type: integer }
     validIn: [property-value]
     notes:
       - "The result is never negative, so it's the same whichever of the two comes first. There are 10,000,000 ticks in a second."
@@ -1555,7 +1493,6 @@ methods:
     signature: "#isInteger(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Integer or not
@@ -1570,7 +1507,6 @@ methods:
     signature: "#isDecimal(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Decimal or not
@@ -1585,7 +1521,6 @@ methods:
     signature: "#isString(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: String or not
@@ -1600,7 +1535,6 @@ methods:
     signature: "#isBoolean(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Boolean or not
@@ -1615,7 +1549,6 @@ methods:
     signature: "#isArray(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Array or not
@@ -1630,7 +1563,6 @@ methods:
     signature: "#isObject(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Object or not
@@ -1645,7 +1577,6 @@ methods:
     signature: "#isEmpty(value)"
     parameters:
       - { name: value, type: path | array | string, description: "The array or string to test." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Empty array and string
@@ -1660,7 +1591,6 @@ methods:
     signature: "#toInteger(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to convert." }
-    returns: { type: integer }
     validIn: [property-value]
     notes:
       - Throws when the value can't be converted. Wrap it in `#try` to supply a fallback.
@@ -1677,7 +1607,6 @@ methods:
     signature: "#toDecimal(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to convert." }
-    returns: { type: number }
     validIn: [property-value]
     examples:
       - title: Parse a decimal string
@@ -1692,7 +1621,6 @@ methods:
     signature: "#toString(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to convert." }
-    returns: { type: string }
     validIn: [property-value]
     examples:
       - title: Number to string
@@ -1707,7 +1635,6 @@ methods:
     signature: "#toBoolean(value)"
     parameters:
       - { name: value, type: path | value, description: "The value to convert." }
-    returns: { type: boolean }
     validIn: [property-value]
     examples:
       - title: Parse a boolean string
@@ -1726,7 +1653,7 @@ methods:
       - { name: source, type: path | value, description: "The sub-document to transform." }
       - { name: transformerName, type: string, description: "The name the transformer was registered under." }
       - { name: parameters, type: object, optional: true, description: "Available to the called transformer as `@params`." }
-    returns: { type: any, description: "The called transformer's output." }
+    returns: { description: "The called transformer's output." }
     validIn: [property-value]
     notes:
       - Variables from the calling transformer aren't visible in the called one; pass what it needs through `parameters`.

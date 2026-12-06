@@ -599,6 +599,176 @@
       ]
     },
     {
+      "name": "Match expressions with top-level scalar literals",
+      "source": {
+        "status": "active",
+        "count": 2,
+        "decimalCount": 2.0,
+        "fraction": 2.5,
+        "negative": -3,
+        "flag": true,
+        "off": false,
+        "numericText": "2",
+        "nothing": null,
+        "list": [ "active" ],
+        "record": { "status": "active" },
+        "firstCode": "a",
+        "secondCode": "b",
+        "thirdCode": "c"
+      },
+      "tests": [
+        {
+          "name": "A string literal matches an equal string, and not a different one or one that differs in case",
+          "transformer": {
+            "#match($.status as @x) into 'equal'": [
+              { "#is('inactive')": "'inactive'" },
+              { "#is('active')": "'active'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.status as @x) into 'differentCase'": [
+              { "#is('ACTIVE')": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.status as @x) into 'withCapture'": [
+              { "#is('active')": "@x" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "equal": "active",
+            "differentCase": "not matched",
+            "withCapture": "active"
+          }
+        },
+        {
+          "name": "A number literal matches an equal number by value, whether or not it's written with a decimal point",
+          "transformer": {
+            "#match($.count as @x) into 'whole'": [
+              { "#is(1)": "'one'" },
+              { "#is(2)": "'two'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.decimalCount as @x) into 'decimalValue'": [
+              { "#is(2)": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.count as @x) into 'decimalLiteral'": [
+              { "#is(2.0)": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.fraction as @x) into 'fraction'": [
+              { "#is(2)": "'two'" },
+              { "#is(2.5)": "'two and a half'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.negative as @x) into 'negative'": [
+              { "#is(-3)": "'matched'" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "whole": "two",
+            "decimalValue": "matched",
+            "decimalLiteral": "matched",
+            "fraction": "two and a half",
+            "negative": "matched"
+          }
+        },
+        {
+          "name": "A boolean literal matches the same boolean",
+          "transformer": {
+            "#match($.flag as @x) into 'trueValue'": [
+              { "#is(false)": "'off'" },
+              { "#is(true)": "'on'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.off as @x) into 'falseValue'": [
+              { "#is(true)": "'on'" },
+              { "#is(false)": "'off'" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "trueValue": "on",
+            "falseValue": "off"
+          }
+        },
+        {
+          "name": "A scalar literal doesn't match a value of another type, an array or an object, or null",
+          "transformer": {
+            "#match($.numericText as @x) into 'textAgainstNumber'": [
+              { "#is(2)": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.count as @x) into 'numberAgainstText'": [
+              { "#is('2')": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.flag as @x) into 'booleanAgainstText'": [
+              { "#is('true')": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.list as @x) into 'array'": [
+              { "#is('active')": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.record as @x) into 'object'": [
+              { "#is('active')": "'matched'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.nothing as @x) into 'null'": [
+              { "#is('active')": "'matched'" },
+              { "#is(null)": "'null'" },
+              { "#default()": "'not matched'" }
+            ],
+            "#match($.status as @x) into 'nullAgainstText'": [
+              { "#is(null)": "'matched'" },
+              { "#default()": "'not matched'" }
+            ]
+          },
+          "result": {
+            "textAgainstNumber": "not matched",
+            "numberAgainstText": "not matched",
+            "booleanAgainstText": "not matched",
+            "array": "not matched",
+            "object": "not matched",
+            "null": "null",
+            "nullAgainstText": "not matched"
+          }
+        },
+        {
+          "name": "Scalar literals can be mixed with types, patterns and #given() in a match, and the first that matches wins",
+          "transformer": {
+            "#match($.firstCode as @c) into 'firstCode'": [
+              { "#is('a')": "'first'" },
+              { "#given(@c == 'b')": "'second'" },
+              { "#is(string)": "'other'" }
+            ],
+            "#match($.secondCode as @c) into 'secondCode'": [
+              { "#is('a')": "'first'" },
+              { "#given(@c == 'b')": "'second'" },
+              { "#is(string)": "'other'" }
+            ],
+            "#match($.thirdCode as @c) into 'thirdCode'": [
+              { "#is('a')": "'first'" },
+              { "#given(@c == 'b')": "'second'" },
+              { "#is(string)": "'other'" }
+            ],
+            "#match($.count as @x) into 'typeBeforeLiteral'": [
+              { "#is(integer)": "'integer'" },
+              { "#is(2)": "'two'" }
+            ]
+          },
+          "result": {
+            "firstCode": "first",
+            "secondCode": "second",
+            "thirdCode": "other",
+            "typeBeforeLiteral": "integer"
+          }
+        }
+      ]
+    },
+    {
       "name": "Array patterns match a discard with one element and a segment with a run of elements",
       "source": {
         "empty": [],

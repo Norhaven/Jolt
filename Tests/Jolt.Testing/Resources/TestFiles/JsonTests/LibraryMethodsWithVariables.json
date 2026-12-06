@@ -6597,6 +6597,9 @@
       "source": {
         "isoDateString": "2024-01-15T10:30:00",
         "isoDateWithZ": "2024-01-15T10:30:00Z",
+        "isoDateWithOffset": "2024-01-15T22:30:00+05:00",
+        "isoDateWithZeroOffset": "2024-01-15T10:30:00+00:00",
+        "dateOnly": "2024-01-15",
         "customFormattedDate": "01/15/2024"
       },
       "tests": [
@@ -6920,6 +6923,46 @@
           },
           "result": {
             "resultValue": "February 14, 2024"
+          }
+        },
+        {
+          "name": "Add methods keep the offset a date and time was written with, taking one without an offset to be in UTC",
+          "transformer": {
+            "withZ": "#addDays($.isoDateWithZ, 1)",
+            "withZAcrossMidnight": "#addHours($.isoDateWithZ, 14)",
+            "withOffset": "#addHours($.isoDateWithOffset, 2)",
+            "withZeroOffset": "#addMinutes($.isoDateWithZeroOffset, 30)",
+            "withoutOffset": "#addSeconds($.isoDateString, 30)",
+            "dateOnly": "#addMonths($.dateOnly, 1)",
+            "yearsWithOffset": "#addYears($.isoDateWithOffset, 1)",
+            "sameMomentAsToEpoch": "#toEpoch(#addDays($.isoDateWithOffset, 1)) - #toEpoch($.isoDateWithOffset)",
+            "sameMomentAsTicksBetween": "#ticksBetween(#addHours($.isoDateWithOffset, 2), $.isoDateWithOffset)"
+          },
+          "result": {
+            "withZ": "2024-01-16T10:30:00.0000000Z",
+            "withZAcrossMidnight": "2024-01-16T00:30:00.0000000Z",
+            "withOffset": "2024-01-16T00:30:00.0000000+05:00",
+            "withZeroOffset": "2024-01-15T11:00:00.0000000+00:00",
+            "withoutOffset": "2024-01-15T10:30:30.0000000",
+            "dateOnly": "2024-02-15T00:00:00.0000000",
+            "yearsWithOffset": "2025-01-15T22:30:00.0000000+05:00",
+            "sameMomentAsToEpoch": 86400,
+            "sameMomentAsTicksBetween": 72000000000
+          }
+        },
+        {
+          "name": "FormatDateTime formats a date and time at the offset it was written with, or in UTC without one",
+          "transformer": {
+            "withOffset": "#formatDateTime($.isoDateWithOffset, 'yyyy-MM-dd HH:mm zzz')",
+            "withZ": "#formatDateTime($.isoDateWithZ, 'yyyy-MM-dd HH:mm zzz')",
+            "withoutOffset": "#formatDateTime($.isoDateString, 'yyyy-MM-dd HH:mm zzz')",
+            "dateOnly": "#formatDateTime($.dateOnly, 'dddd, MMMM d, yyyy HH:mm')"
+          },
+          "result": {
+            "withOffset": "2024-01-15 22:30 +05:00",
+            "withZ": "2024-01-15 10:30 +00:00",
+            "withoutOffset": "2024-01-15 10:30 +00:00",
+            "dateOnly": "Monday, January 15, 2024 00:00"
           }
         }
       ]

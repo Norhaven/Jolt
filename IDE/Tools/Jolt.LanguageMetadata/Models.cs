@@ -32,10 +32,11 @@ namespace Jolt.LanguageMetadata
         public bool IsUnsafe { get; set; }
 
         /// <summary>
-        /// Gets or sets the declared return type of the method as it would be written in C# (e.g. int, string,
-        /// IJsonToken?, EvaluationResult?, or a user-defined type that Jolt serializes to JSON).
+        /// Gets or sets the types of value the method returns, from the [JoltSupportedTypes] attribute on its return
+        /// value, in the same form as <see cref="LibraryParameterMetadata.AcceptedTypes"/> (e.g. ["string", "array"]).
+        /// Not set when the method has no such attribute.
         /// </summary>
-        public string ReturnType { get; set; } = string.Empty;
+        public List<string>? ReturnTypes { get; set; }
 
         public List<LibraryParameterMetadata> Parameters { get; set; } = new List<LibraryParameterMetadata>();
     }
@@ -58,6 +59,14 @@ namespace Jolt.LanguageMetadata
         /// whose count is the lambda's arity. Only set when <see cref="Kind"/> is lambda.
         /// </summary>
         public List<string>? LambdaVariables { get; set; }
+
+        /// <summary>
+        /// Gets or sets the types of value the parameter accepts, from its [JoltSupportedTypes] attribute, as the
+        /// names of the JoltTypes flags in camel case (e.g. ["string", "number"]). Flags that a combination names are
+        /// given as that combination (e.g. "number" rather than "integer" and "decimal"), in the order of their lowest
+        /// flag. Not set when the parameter has no such attribute.
+        /// </summary>
+        public List<string>? AcceptedTypes { get; set; }
 
         public bool IsOptional { get; set; }
 

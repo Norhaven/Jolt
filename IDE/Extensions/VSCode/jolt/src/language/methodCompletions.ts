@@ -1,5 +1,5 @@
 import { ExpressionContext } from './context';
-import { LibraryMethod, LibraryParameter, libraryVersion, MethodTarget } from './library';
+import { formatJoltTypes, LibraryMethod, LibraryParameter, libraryVersion, MethodTarget } from './library';
 
 export interface MethodCompletion {
 	method: LibraryMethod;
@@ -54,25 +54,38 @@ export function getMethodCompletions(
 		}));
 }
 
+export interface SignatureOptions {
+	/**
+	 * Whether to show the types each parameter accepts, when known (e.g. "value: string | number"), and the return
+	 * types after the parameters (e.g. "): string").
+	 */
+	withTypes?: boolean;
+}
+
 /**
- * Formats a method's signature for display, e.g. "orderBy(value, @x: lambda?)". Lambdas are shown with the
- * variables they bind, so a two-parameter lambda appears as e.g. "@acc;@current: lambda".
+ * Formats a method's signature for display, e.g. "orderBy(value, @x: lambda?)", or with types,
+ * "padStart(value: string | number, length: integer, padding?: string | number): string". Lambdas are shown with the variables they bind,
+ * so a two-parameter lambda appears as e.g. "@acc;@current: lambda".
  */
-export function formatSignature(method: LibraryMethod, isPiped = false): string {
-	return `${method.name}(${formatParameters(method, isPiped).join(', ')})`;
+export function formatSignature(method: LibraryMethod, isPiped = false, options: SignatureOptions = {}): string {
+	const returnTypes = options.withTypes ? formatJoltTypes(method.returnTypes) ?? method.returnType : undefined;
+	const returnType = returnTypes ? `: ${returnTypes}` : '';
+
+	return `${method.name}(${formatParameters(method, isPiped, options).join(', ')})${returnType}`;
 }
 
 /**
  * Formats each of a method's parameters as they appear in its signature (see formatSignature), leaving out the
  * first parameter when the method is piped, as the pipe supplies it.
  */
-export function formatParameters(method: LibraryMethod, isPiped = false): string[] {
+export function formatParameters(method: LibraryMethod, isPiped = false, options: SignatureOptions = {}): string[] {
 	return method.parameters
 		.slice(isPiped ? 1 : 0)
 		.map(x => {
 			const variables = x.kind === 'lambda' ? `${getLambdaVariables(x).map(name => '@' + name).join(';')}: ` : '';
+			const types = options.withTypes ? formatJoltTypes(x.acceptedTypes) : undefined;
 
-			return `${x.isVariadic ? '...' : ''}${variables}${x.name}${x.isOptional ? '?' : ''}`;
+			return `${x.isVariadic ? '...' : ''}${variables}${x.name}${x.isOptional ? '?' : ''}${types ? `: ${types}` : ''}`;
 		});
 }
 
@@ -84,7 +97,7 @@ function getLambdaVariables(parameter: LibraryParameter): string[] {
  * Formats a method's documentation as Markdown.
  */
 export function formatDocumentation(method: LibraryMethod): string {
-	const sections = ['```\n#' + formatSignature(method) + '\n```'];
+	const sections = ['```\n#' + formatSignature(method, false, { withTypes: true }) + '\n```'];
 
 	if (method.description) {
 		sections.push(method.description);
@@ -92,10 +105,6 @@ export function formatDocumentation(method: LibraryMethod): string {
 
 	if (method.example) {
 		sections.push(`*Example:* \`${method.example}\``);
-	}
-
-	if (method.returnType) {
-		sections.push(`*Returns:* \`${method.returnType}\``);
 	}
 
 	sections.push(`*Valid on:* ${method.validOn.map(x => targetDisplayNames[x]).join(', ')}`);

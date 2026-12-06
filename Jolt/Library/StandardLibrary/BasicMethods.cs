@@ -13,7 +13,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("valueOf")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ValueOf(string path, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? ValueOf([JoltSupportedTypes(JoltTypes.String)] string path, EvaluationContext context)
         {
             // A path written directly has already been checked by the parser, but it's only text at this point (e.g. "#valueOf('$.a')").
 
@@ -29,7 +30,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("eval", isUnsafe: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.PropertyValue)]
-        public static EvaluationResult? Evaluate(string pathOrLiteral, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static EvaluationResult? Evaluate([JoltSupportedTypes(JoltTypes.String)] string pathOrLiteral, EvaluationContext context)
         {
             var actualTokens = context.JsonContext.TokenReader.ReadToEnd(pathOrLiteral, context.Mode);
 
@@ -65,7 +67,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("nameOf")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName)]
-        public static IJsonToken? NameOf(RangeVariable variable, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String | JoltTypes.Null)]
+        public static IJsonToken? NameOf([JoltSupportedTypes(JoltTypes.AnyOrNull)] RangeVariable variable, EvaluationContext context)
         {
             return context.CreateTokenFrom(variable.Value?.PropertyName);
         }

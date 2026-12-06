@@ -16,7 +16,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("foreach", isValueGenerator: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName)]
-        public static IEnumerable<IJsonToken> LoopOnArrayOrObjectAtPath(Enumeration enumeration, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array | JoltTypes.Object)]
+        public static IEnumerable<IJsonToken> LoopOnArrayOrObjectAtPath([JoltSupportedTypes(JoltTypes.Array | JoltTypes.Object)] Enumeration enumeration, EvaluationContext context)
         {
             var token = context.Token.CurrentTransformerToken;
 
@@ -127,7 +128,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("groupBy")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? GroupBy(object? value, [LambdaVariables("x")] LambdaMethod keySelectorLambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.GroupedArray)]
+        public static IJsonToken? GroupBy([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod keySelectorLambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -147,7 +149,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("orderBy")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? OrderBy(object? value, [OptionalParameter(null)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? OrderBy([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(null)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -167,7 +170,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("orderByDesc")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? OrderByDescending(object? value, [OptionalParameter(null)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? OrderByDescending([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(null)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -246,7 +250,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("max")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Maximum(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Number)]
+        public static IJsonToken? Maximum([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             var resolved = ResolveValueWithOptionalProjection(value, lambda, context);
 
@@ -260,7 +265,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("min")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Minimum(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Number)]
+        public static IJsonToken? Minimum([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             var resolved = ResolveValueWithOptionalProjection(value, lambda, context);
 
@@ -274,7 +280,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("sum")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Sum(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Number)]
+        public static IJsonToken? Sum([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             var resolved = ResolveValueWithOptionalProjection(value, lambda, context);
 
@@ -288,7 +295,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("average")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Average(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Number)]
+        public static IJsonToken? Average([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             var resolved = ResolveValueWithOptionalProjection(value, lambda, context);
 
@@ -312,7 +320,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("select")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Select(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Select([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -332,7 +341,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("distinct")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Distinct(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Distinct([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -352,7 +362,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("any")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Any(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? Any([JoltSupportedTypes(JoltTypes.Array | JoltTypes.String)] object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -373,7 +384,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("all")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? All(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? All([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -393,7 +405,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("count")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Count(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? Count([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -411,14 +424,16 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("first")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? First(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? First([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             return FindElement(value, lambda, "#first", query => query.First(context), context);
         }
 
         [JoltLibraryMethod("last")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Last(object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? Last([JoltSupportedTypes(JoltTypes.Array)] object? value, [OptionalParameter(default)] [LambdaVariables("x")] LambdaMethod? lambda, EvaluationContext context)
         {
             return FindElement(value, lambda, "#last", query => query.Last(context), context);
         }
@@ -446,7 +461,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("where")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Where(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Where([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -466,7 +482,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("takeWhile")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? TakeWhile(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? TakeWhile([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -486,7 +503,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("take")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Take(object value, object count, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Take([JoltSupportedTypes(JoltTypes.Array)] object value, [JoltSupportedTypes(JoltTypes.Integer)] object count, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -515,7 +533,8 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         [JoltLibraryMethod("chunk")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Chunk(object value, object size, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Chunk([JoltSupportedTypes(JoltTypes.Array)] object value, [JoltSupportedTypes(JoltTypes.Integer)] object size, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -555,7 +574,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("skipWhile")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? SkipWhile(object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? SkipWhile([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("x")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -575,7 +595,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("skip")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Skip(object? value, object count, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Skip([JoltSupportedTypes(JoltTypes.Array)] object? value, [JoltSupportedTypes(JoltTypes.Integer)] object count, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -602,7 +623,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("keysFrom")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? KeysFrom(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? KeysFrom([JoltSupportedTypes(JoltTypes.Object)] object? value, EvaluationContext context)
         {
             var resolved = (IJsonObject)context.ResolveValueOf<IJsonObject>(value);
 
@@ -616,7 +638,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("valuesFrom")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ValuesFrom(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? ValuesFrom([JoltSupportedTypes(JoltTypes.Object)] object? value, EvaluationContext context)
         {
             var resolved = (IJsonObject)context.ResolveValueOf<IJsonObject>(value);
 
@@ -630,7 +653,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("reduce")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Reduce(object? value, [LambdaVariables("acc", "current")] LambdaMethod lambda, [OptionalParameter(default)] object? seed, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? Reduce([JoltSupportedTypes(JoltTypes.Array)] object? value, [LambdaVariables("acc", "current")] LambdaMethod lambda, [JoltSupportedTypes(JoltTypes.Any)] [OptionalParameter(default)] object? seed, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -670,7 +694,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("zip")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Zip(object? first, object? second, [LambdaVariables("x", "y")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Zip([JoltSupportedTypes(JoltTypes.Array)] object? first, [JoltSupportedTypes(JoltTypes.Array)] object? second, [LambdaVariables("x", "y")] LambdaMethod lambda, EvaluationContext context)
         {
             var resolvedFirst = context.ResolveValueOf<IJsonArray>(first);
             var resolvedSecond = context.ResolveValueOf<IJsonArray>(second);
@@ -691,7 +716,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("summarizeWith")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? SummarizeWith(object? value, [LambdaVariables("group")] LambdaMethod lambda, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? SummarizeWith([JoltSupportedTypes(JoltTypes.GroupedArray)] object? value, [LambdaVariables("group")] LambdaMethod lambda, EvaluationContext context)
         {
             IJsonObject? ConvertToGroup(IJsonToken? groupToken)
             {

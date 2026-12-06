@@ -27,6 +27,22 @@ A `#match` binds a value to a variable, then tries each case from top to bottom.
 }
 ```
 
+## Literal patterns
+
+`#is` with a string, number or boolean literal matches a value equal to it, compared as it would be within an [array pattern](#array-patterns): text by its exact case, numbers by value (so `2` matches `2.0`), and never a value of another type (so `2` doesn't match `'2'`):
+
+```jolt
+{
+    "#match($.status as @s) into 'label'": [
+        { "#is('active')": "'Active'" },
+        { "#is('pending')": "'Waiting'" },
+        { "#is(0)": "'Not started'" },
+        { "#is(true)": "'Done'" },
+        { "#default()": "'Unknown'" }
+    ]
+}
+```
+
 ## Arbitrary conditions
 
 For more flexibility, [`#given`](../../reference/library/given/) evaluates any boolean expression. It can replace `#is` or be combined with it. [`#default()`](../../reference/library/default/) always matches, so use it as the last case to catch everything else.

@@ -14,7 +14,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("when")]
         [MethodIsValidOn(LibraryMethodTarget.StatementBlock)]
-        public static EvaluationResult? When(object? result, [LazyEvaluation][VariadicEvaluation] object[]? expressions, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static EvaluationResult? When([JoltSupportedTypes(JoltTypes.Boolean)] object? result, [LazyEvaluation][VariadicEvaluation] object[]? expressions, EvaluationContext context)
         {
             var resolved = context.ResolveValueOrNullOf<object>(result);
 
@@ -58,7 +59,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("removeAt")]
         [MethodIsValidOn(LibraryMethodTarget.StatementBlock)]
-        public static IJsonToken? RemoveAt(DereferencedPath path, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? RemoveAt([JoltSupportedTypes(JoltTypes.AnyOrNull)] DereferencedPath path, EvaluationContext context)
         {
             // A property containing a JSON null exists, even though the path couldn't get a token for it.
 
@@ -93,7 +95,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("setAt")]
         [MethodIsValidOn(LibraryMethodTarget.StatementBlock)]
-        public static IJsonToken? SetAt(DereferencedPath path, object? newValue, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Object)]
+        public static IJsonToken? SetAt([JoltSupportedTypes(JoltTypes.AnyOrNull)] DereferencedPath path, [JoltSupportedTypes(JoltTypes.AnyOrNull)] object? newValue, EvaluationContext context)
         {
             var token = path.ObtainableToken;
 
@@ -145,7 +148,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("using", isValueGenerator: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName)]
-        public static IJsonToken? Using(VariableAlias variable, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Object)]
+        public static IJsonToken? Using([JoltSupportedTypes(JoltTypes.Object)] VariableAlias variable, EvaluationContext context)
         {
             var token = context.Token.CurrentTransformerToken;
 

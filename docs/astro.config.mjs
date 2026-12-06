@@ -28,6 +28,22 @@ const hasLogo = fs.existsSync('./src/assets/jolt-logo.png');
 export default defineConfig({
 	site,
 	base,
+	vite: {
+		optimizeDeps: {
+			// Only the playground imports CodeMirror, so Vite's dev server wouldn't find these until the playground
+			// was opened, then re-bundle them while the page loads and answer its imports with 504 (Outdated Optimize
+			// Dep), leaving the playground blank. Bundling them at startup avoids that.
+			include: [
+				'codemirror',
+				'@codemirror/lang-json',
+				'@codemirror/language',
+				'@codemirror/lint',
+				'@codemirror/state',
+				'@codemirror/view',
+				'@lezer/highlight',
+			],
+		},
+	},
 	integrations: [
 		starlight({
 			title: 'Jolt',

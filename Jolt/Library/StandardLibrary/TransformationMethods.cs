@@ -14,7 +14,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("transformWith")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Transform(object? content, object? transformerName, [OptionalParameter(default)] IJsonObject parameters, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Object)]
+        public static IJsonToken? Transform([JoltSupportedTypes(JoltTypes.Any)] object? content, [JoltSupportedTypes(JoltTypes.String)] object? transformerName, [JoltSupportedTypes(JoltTypes.Object)] [OptionalParameter(default)] IJsonObject parameters, EvaluationContext context)
         {
             var source = (IJsonToken)context.ResolveValueOf<object?>(content);
             var name = context.ResolveArgumentOf<string>(context.ResolveValueOf<string>(transformerName));

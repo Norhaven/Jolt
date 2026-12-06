@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { ExpressionContext } from '../language/context';
-import { LibraryMethod, libraryMethods, libraryVersion, MethodTarget } from '../language/library';
+import { formatJoltTypes, LibraryMethod, libraryMethods, libraryVersion, MethodTarget } from '../language/library';
 import { formatDocumentation, formatSignature, getMethodCompletions } from '../language/methodCompletions';
 
 function complete(target: MethodTarget, textBeforeCursor: string, includeUnsafeMethods = false) {
@@ -128,11 +128,24 @@ test('lambdas without known variables are assumed to bind a single variable', ()
 	assert.equal(getMethodCompletions({ target: 'propertyValue', textBeforeCursor: '#' }, [custom], { includeUnsafeMethods: false })?.[0].snippet, 'custom(${1:@x}: ${2:expression})$0');
 });
 
-test('documentation shows the return type when one is known', () => {
-	const method = libraryMethods.find(x => x.name === 'valueOf')!;
+test('documentation shows the parameter types and the return type in the signature, when they are known', () => {
+	const method = (name: string) => libraryMethods.find(x => x.name === name)!;
+	const signatureOf = (m: LibraryMethod) => formatDocumentation(m).split('\n')[1];
 
-	assert.match(formatDocumentation(method), /\*Returns:\* `IJsonToken\?`/);
-	assert.doesNotMatch(formatDocumentation({ ...method, returnType: undefined }), /Returns/);
+	assert.equal(signatureOf(method('padStart')), '#padStart(value: string | number, length: integer, padding?: string | number): string');
+	assert.equal(signatureOf(method('isNull')), '#isNull(pathOrValue: any | null): boolean');
+	assert.equal(signatureOf({ ...method('padStart'), returnTypes: undefined }), '#padStart(value: string | number, length: integer, padding?: string | number)');
+	assert.doesNotMatch(formatDocumentation(method('padStart')), /accepts:\*|\*Returns:\*/, 'because both are in the signature');
+	assert.equal(signatureOf({ ...method('padStart'), returnTypes: undefined, returnType: 'PaddedText' }), '#padStart(value: string | number, length: integer, padding?: string | number): PaddedText', 'because a custom method gives its own return type');
+});
+
+test('signatures show types only when asked, and lambdas keep their variables', () => {
+	const method = (name: string) => libraryMethods.find(x => x.name === name)!;
+
+	assert.equal(formatSignature(method('padStart')), 'padStart(value, length, padding?)');
+	assert.equal(formatSignature(method('padStart'), true, { withTypes: true }), 'padStart(length: integer, padding?: string | number): string');
+	assert.equal(formatSignature(method('select'), false, { withTypes: true }), 'select(value: array, @x: lambda): array');
+	assert.equal(formatSignature(method('append'), false, { withTypes: true }), 'append(value: string | array | object, ...additionalValues: any): string | array | object');
 });
 
 test('documentation shows the Jolt version for standard library methods and the file for custom methods', () => {
@@ -141,4 +154,35 @@ test('documentation shows the Jolt version for standard library methods and the 
 	assert.match(libraryVersion, /^\d+\.\d+\.\d+$/);
 	assert.ok(formatDocumentation(method).endsWith(`*Defined in:* Jolt ${libraryVersion} standard library`));
 	assert.ok(formatDocumentation({ ...method, source: '.jolt/methods.json' }).endsWith('*Defined in:* `.jolt/methods.json`'));
+});
+
+test('every standard library method with parameters says what its first parameter accepts', () => {
+	const missing = libraryMethods.filter(x => x.parameters.length > 0 && !x.parameters[0].acceptedTypes?.length).map(x => x.name);
+
+	assert.deepEqual(missing, [], 'because each first parameter should have a [JoltSupportedTypes] attribute');
+});
+
+test('every standard library parameter that takes a value says what it accepts', () => {
+	// Lambdas and ranges aren't values, and #when's statements are method calls rather than values.
+	const missing = libraryMethods.flatMap(x => x.parameters
+		.filter(p => p.kind !== 'lambda' && p.kind !== 'range' && !(x.name === 'when' && p.name === 'expressions'))
+		.filter(p => !p.acceptedTypes?.length)
+		.map(p => `${x.name}.${p.name}`));
+
+	assert.deepEqual(missing, [], 'because each such parameter should have a [JoltSupportedTypes] attribute');
+});
+
+test('accepted types are separated with a pipe, with anyOrNull given as any | null', () => {
+	assert.equal(formatJoltTypes(undefined), undefined);
+	assert.equal(formatJoltTypes([]), undefined);
+	assert.equal(formatJoltTypes(['number']), 'number');
+	assert.equal(formatJoltTypes(['string', 'number']), 'string | number');
+	assert.equal(formatJoltTypes(['anyOrNull']), 'any | null');
+	assert.equal(formatJoltTypes(['somethingNewer']), 'somethingNewer', 'because a type from a newer Jolt should still be shown');
+});
+
+test('every standard library method says what it returns', () => {
+	const missing = libraryMethods.filter(x => !x.returnTypes?.length).map(x => x.name);
+
+	assert.deepEqual(missing, [], 'because each method should have a [return: JoltSupportedTypes] attribute');
 });

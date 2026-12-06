@@ -16,7 +16,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("toUpperCase")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ToUpperCase(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? ToUpperCase([JoltSupportedTypes(JoltTypes.String)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -37,7 +38,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("toLowerCase")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ToLowerCase(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? ToLowerCase([JoltSupportedTypes(JoltTypes.String)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -58,7 +60,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("trim")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Trim(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? Trim([JoltSupportedTypes(JoltTypes.String)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -79,7 +82,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("trimStart")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? TrimStart(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? TrimStart([JoltSupportedTypes(JoltTypes.String)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -100,7 +104,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("trimEnd")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? TrimEnd(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? TrimEnd([JoltSupportedTypes(JoltTypes.String)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -126,7 +131,8 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         [JoltLibraryMethod("padStart")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? PadStart(object? value, object length, [OptionalParameter(default)] object? padding, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? PadStart([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] object? value, [JoltSupportedTypes(JoltTypes.Integer)] object length, [JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] [OptionalParameter(default)] object? padding, EvaluationContext context)
         {
             return Pad(value, length, padding, "padStart", isAtStart: true, context);
         }
@@ -138,7 +144,8 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         [JoltLibraryMethod("padEnd")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? PadEnd(object? value, object length, [OptionalParameter(default)] object? padding, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? PadEnd([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] object? value, [JoltSupportedTypes(JoltTypes.Integer)] object length, [JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] [OptionalParameter(default)] object? padding, EvaluationContext context)
         {
             return Pad(value, length, padding, "padEnd", isAtStart: false, context);
         }
@@ -148,7 +155,8 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         [JoltLibraryMethod("encodeAsBase64")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? EncodeAsBase64(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? EncodeAsBase64([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] object? value, EvaluationContext context)
         {
             var bytes = ToUtf8Bytes(ResolveTextOf(value, "encodeAsBase64", context));
 
@@ -162,7 +170,8 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         [JoltLibraryMethod("encodeAsUrlSafeBase64")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? EncodeAsUrlSafeBase64(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? EncodeAsUrlSafeBase64([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] object? value, EvaluationContext context)
         {
             var bytes = ToUtf8Bytes(ResolveTextOf(value, "encodeAsUrlSafeBase64", context));
             var encoded = new StringBuilder(Convert.ToBase64String(bytes));
@@ -191,7 +200,8 @@ namespace Jolt.Library.StandardLibrary
         /// </remarks>
         [JoltLibraryMethod("encodeAsUrl")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? EncodeAsUrl(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? EncodeAsUrl([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] object? value, EvaluationContext context)
         {
             const string HexDigits = "0123456789ABCDEF";
 
@@ -227,7 +237,8 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         [JoltLibraryMethod("decodeFromBase64")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? DecodeFromBase64(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? DecodeFromBase64([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] object? value, EvaluationContext context)
         {
             var text = ResolveTextOf(value, "decodeFromBase64", context);
             var bytes = FromBase64Text(text);
@@ -316,7 +327,8 @@ namespace Jolt.Library.StandardLibrary
         /// </remarks>
         [JoltLibraryMethod("decodeFromUrl")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? DecodeFromUrl(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? DecodeFromUrl([JoltSupportedTypes(JoltTypes.String | JoltTypes.Number)] object? value, EvaluationContext context)
         {
             var text = ResolveTextOf(value, "decodeFromUrl", context);
 
@@ -471,7 +483,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("replace")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Replace(object? value, object searchText, object replacementText, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? Replace([JoltSupportedTypes(JoltTypes.String)] object? value, [JoltSupportedTypes(JoltTypes.String)] object searchText, [JoltSupportedTypes(JoltTypes.String)] object replacementText, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -495,7 +508,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("startsWith")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? StartsWith(object? value, object searchText, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? StartsWith([JoltSupportedTypes(JoltTypes.String)] object? value, [JoltSupportedTypes(JoltTypes.String)] object searchText, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -518,7 +532,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("endsWith")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? EndsWith(object? value, object searchText, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? EndsWith([JoltSupportedTypes(JoltTypes.String)] object? value, [JoltSupportedTypes(JoltTypes.String)] object searchText, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -541,7 +556,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("reverse")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Reverse(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String | JoltTypes.Array)]
+        public static IJsonToken? Reverse([JoltSupportedTypes(JoltTypes.String | JoltTypes.Array)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -563,7 +579,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("flatten")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Flatten(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Flatten([JoltSupportedTypes(JoltTypes.Array)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -602,7 +619,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("indexOf")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IndexOf(object? value, [LambdaVariables("x")] object search, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? IndexOf([JoltSupportedTypes(JoltTypes.String | JoltTypes.Array)] object? value, [JoltSupportedTypes(JoltTypes.AnyOrNull)] [LambdaVariables("x")] object search, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -672,7 +690,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("substring")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Substring(object? value, Range range, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? Substring([JoltSupportedTypes(JoltTypes.String)] object? value, Range range, EvaluationContext context)
         {
             static string AsString(IJsonValue token) => token.AsValue().ToTypeOf<string>();
 
@@ -699,7 +718,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("contains")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Contains(object? instance, object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? Contains([JoltSupportedTypes(JoltTypes.String | JoltTypes.Array)] object? instance, [JoltSupportedTypes(JoltTypes.AnyOrNull)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(instance);
 
@@ -721,7 +741,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("length")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Length(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? Length([JoltSupportedTypes(JoltTypes.String | JoltTypes.Array)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -743,7 +764,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("slice")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Slice(object? value, Range range, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Slice([JoltSupportedTypes(JoltTypes.Array)] object? value, Range range, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -768,7 +790,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("append")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Append(object? value, [VariadicEvaluation] object[]? additionalValues, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String | JoltTypes.Array | JoltTypes.Object)]
+        public static IJsonToken? Append([JoltSupportedTypes(JoltTypes.String | JoltTypes.Array | JoltTypes.Object)] object? value, [JoltSupportedTypes(JoltTypes.Any)] [VariadicEvaluation] object[]? additionalValues, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<object>(value);
 
@@ -802,7 +825,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("joinWith")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? JoinWith(object? value, object delimiter, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? JoinWith([JoltSupportedTypes(JoltTypes.Array)] object? value, [JoltSupportedTypes(JoltTypes.String)] object delimiter, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<IJsonArray>(value);
 
@@ -826,7 +850,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("splitOn")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? SplitOn(object? value, object delimiter, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? SplitOn([JoltSupportedTypes(JoltTypes.String)] object? value, [JoltSupportedTypes(JoltTypes.String)] object delimiter, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -849,7 +874,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("parseDateTime")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ParseDateTime(object? value, object? format, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
+        public static IJsonToken? ParseDateTime([JoltSupportedTypes(JoltTypes.String)] object? value, [JoltSupportedTypes(JoltTypes.String | JoltTypes.Null)] object? format, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -880,35 +906,28 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("formatDateTime")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? FormatDateTime(object? value, object format, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? FormatDateTime([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, [JoltSupportedTypes(JoltTypes.String)] object format, EvaluationContext context)
         {
-            var resolved = context.ResolveValueOf<string>(value);
-
-            if (resolved is null)
-            {
-                return context.CreateNullToken();
-            }
+            var dateTime = ResolveDateTimeText(value, "the value", "format date time", context, out _);
             var formatStr = context.ResolveArgumentOf<string>(format);
 
             try
             {
-                var dateTime = resolved switch
-                {
-                    string text => DateTime.Parse(text),
-                    IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => DateTime.Parse(jsonValue.ToTypeOf<string>()),
-                    _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to format date time for unsupported object type '{value?.GetType()}'")
-                };
+                // It's formatted at the offset it was written with (or UTC without one), so its date and time are as
+                // written, and with the invariant culture, so that names (e.g. of months) are the same on each machine.
 
-                return context.CreateTokenFrom(dateTime.ToString(formatStr));
+                return context.CreateTokenFrom(dateTime.ToString(formatStr, CultureInfo.InvariantCulture));
             }
             catch (FormatException ex)
             {
-                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to format date time with format '{formatStr}': {ex.Message}");
+                throw new ArgumentOutOfRangeException(nameof(format), $"Unable to format date time with format '{formatStr}': {ex.Message}");
             }
         }
 
         [JoltLibraryMethod("currentDateTime")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
         public static IJsonToken? CurrentDateTime(EvaluationContext context)
         {
             return context.CreateTokenFrom(DateTime.Now.ToString("O"));
@@ -916,6 +935,7 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("currentDateTimeUtc")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
         public static IJsonToken? CurrentDateTimeUtc(EvaluationContext context)
         {
             return context.CreateTokenFrom(DateTime.UtcNow.ToString("O"));
@@ -923,49 +943,56 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("addYears")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? AddYears(object? value, object years, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
+        public static IJsonToken? AddYears([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, [JoltSupportedTypes(JoltTypes.Integer)] object years, EvaluationContext context)
         {
-            return AddToDateTime(value, years, "years", (dateTime, amount) => dateTime.AddYears(ToWholeNumber(amount, "years")), context);
+            return AddToDateTime(value, years, "years", mustBeWhole: true, (dateTime, amount) => dateTime.AddYears((int)amount), context);
         }
 
         [JoltLibraryMethod("addMonths")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? AddMonths(object? value, object months, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
+        public static IJsonToken? AddMonths([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, [JoltSupportedTypes(JoltTypes.Integer)] object months, EvaluationContext context)
         {
-            return AddToDateTime(value, months, "months", (dateTime, amount) => dateTime.AddMonths(ToWholeNumber(amount, "months")), context);
+            return AddToDateTime(value, months, "months", mustBeWhole: true, (dateTime, amount) => dateTime.AddMonths((int)amount), context);
         }
 
         [JoltLibraryMethod("addDays")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? AddDays(object? value, object days, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
+        public static IJsonToken? AddDays([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, [JoltSupportedTypes(JoltTypes.Number)] object days, EvaluationContext context)
         {
-            return AddToDateTime(value, days, "days", (dateTime, amount) => dateTime.AddDays(amount), context);
+            return AddToDateTime(value, days, "days", mustBeWhole: false, (dateTime, amount) => dateTime.AddDays(amount), context);
         }
 
         [JoltLibraryMethod("addHours")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? AddHours(object? value, object hours, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
+        public static IJsonToken? AddHours([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, [JoltSupportedTypes(JoltTypes.Number)] object hours, EvaluationContext context)
         {
-            return AddToDateTime(value, hours, "hours", (dateTime, amount) => dateTime.AddHours(amount), context);
+            return AddToDateTime(value, hours, "hours", mustBeWhole: false, (dateTime, amount) => dateTime.AddHours(amount), context);
         }
 
         [JoltLibraryMethod("addMinutes")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? AddMinutes(object? value, object minutes, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
+        public static IJsonToken? AddMinutes([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, [JoltSupportedTypes(JoltTypes.Number)] object minutes, EvaluationContext context)
         {
-            return AddToDateTime(value, minutes, "minutes", (dateTime, amount) => dateTime.AddMinutes(amount), context);
+            return AddToDateTime(value, minutes, "minutes", mustBeWhole: false, (dateTime, amount) => dateTime.AddMinutes(amount), context);
         }
 
         [JoltLibraryMethod("addSeconds")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? AddSeconds(object? value, object seconds, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.DateTimeString)]
+        public static IJsonToken? AddSeconds([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, [JoltSupportedTypes(JoltTypes.Number)] object seconds, EvaluationContext context)
         {
-            return AddToDateTime(value, seconds, "seconds", (dateTime, amount) => dateTime.AddSeconds(amount), context);
+            return AddToDateTime(value, seconds, "seconds", mustBeWhole: false, (dateTime, amount) => dateTime.AddSeconds(amount), context);
         }
 
         [JoltLibraryMethod("toEpoch")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? ToEpoch(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? ToEpoch([JoltSupportedTypes(JoltTypes.DateTimeString)] object? value, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -1003,7 +1030,8 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         [JoltLibraryMethod("ticksBetween")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? TicksBetween(object? start, object? end, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? TicksBetween([JoltSupportedTypes(JoltTypes.DateTimeString)] object? start, [JoltSupportedTypes(JoltTypes.DateTimeString)] object? end, EvaluationContext context)
         {
             var startDateTime = ResolveDateTimeOffset(start, nameof(start), context);
             var endDateTime = ResolveDateTimeOffset(end, nameof(end), context);
@@ -1018,29 +1046,81 @@ namespace Jolt.Library.StandardLibrary
         /// </summary>
         private static DateTimeOffset ResolveDateTimeOffset(object? value, string parameterName, EvaluationContext context)
         {
+            return ResolveDateTimeText(value, $"the {parameterName}", "get ticks between date times", context, out _);
+        }
+
+        /// <summary>
+        /// How a date and time string gave its offset, so that a result can be given back in the same form.
+        /// </summary>
+        private enum DateTimeOffsetForm
+        {
+            /// <summary>Without an offset (e.g. "2024-01-15T10:30:00"), which is taken to be in UTC.</summary>
+            None,
+
+            /// <summary>In UTC with a "Z" (e.g. "2024-01-15T10:30:00Z").</summary>
+            Utc,
+
+            /// <summary>With a numeric offset (e.g. "2024-01-15T12:30:00+02:00").</summary>
+            Numeric
+        }
+
+        /// <summary>
+        /// Resolves an argument to a date and time from a string, as #toEpoch and #ticksBetween read one: with the
+        /// invariant culture, and taking one without an offset to be in UTC rather than in the machine's time zone, so
+        /// that a result is the same on each machine. The offset is kept as it was written, rather than converted.
+        /// </summary>
+        private static DateTimeOffset ResolveDateTimeText(object? value, string subject, string action, EvaluationContext context, out DateTimeOffsetForm form)
+        {
             var resolved = context.ResolveValueOf<string>(value);
+            var parameterName = subject.Substring(subject.LastIndexOf(' ') + 1);
 
             var text = resolved switch
             {
                 string literal => literal,
                 IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => jsonValue.ToTypeOf<string>(),
-                _ => throw new ArgumentOutOfRangeException(parameterName, $"Unable to get ticks between date times, the {parameterName} must be a date time string but was {DescribeValueType(resolved)}")
+                _ => throw new ArgumentOutOfRangeException(parameterName, $"Unable to {action}, {subject} must be a date time string but was {DescribeValueType(resolved)}")
             };
 
             try
             {
-                return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+                var dateTime = DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+
+                // Adjusting to UTC gives a kind of UTC only to a date and time with an offset of its own, without
+                // converting it to the machine's time zone (which could take it out of range) to find out.
+
+                var hasOffset = DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal).Kind == DateTimeKind.Utc;
+                var trimmed = text.TrimEnd();
+
+                form = !hasOffset
+                    ? DateTimeOffsetForm.None
+                    : trimmed.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ? DateTimeOffsetForm.Utc : DateTimeOffsetForm.Numeric;
+
+                return dateTime;
             }
             catch (FormatException ex)
             {
-                throw new ArgumentOutOfRangeException(parameterName, $"Unable to get ticks between date times, the {parameterName} '{text}' is not a valid date time: {ex.Message}");
+                throw new ArgumentOutOfRangeException(parameterName, $"Unable to {action}, {subject} '{text}' is not a valid date time: {ex.Message}");
             }
             catch (ArgumentOutOfRangeException ex)
             {
                 // A date and time near the ends of the supported range can fall outside of it once its offset is applied.
 
-                throw new ArgumentOutOfRangeException(parameterName, $"Unable to get ticks between date times, the {parameterName} '{text}' is outside of the supported range of date times: {ex.Message}");
+                throw new ArgumentOutOfRangeException(parameterName, $"Unable to {action}, {subject} '{text}' is outside of the supported range of date times: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Gives a date and time as an ISO 8601 string in the form its offset was given in: without one, with a "Z", or
+        /// with the same numeric offset.
+        /// </summary>
+        private static string ToIsoText(DateTimeOffset dateTime, DateTimeOffsetForm form)
+        {
+            return form switch
+            {
+                DateTimeOffsetForm.None => dateTime.DateTime.ToString("O", CultureInfo.InvariantCulture),
+                DateTimeOffsetForm.Utc => dateTime.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                _ => dateTime.ToString("O", CultureInfo.InvariantCulture)
+            };
         }
 
         /// <summary>
@@ -1067,33 +1147,26 @@ namespace Jolt.Library.StandardLibrary
 
         /// <summary>
         /// Adds an amount of a unit (e.g. days) to a date and time given as a string, which may be negative to subtract
-        /// it, and gives the result as an ISO 8601 string. A null date and time gives null.
+        /// it, and gives the result as an ISO 8601 string with the offset written as it was given (or without one). One
+        /// without an offset is taken to be in UTC, as with #toEpoch, so that the result is the same on each machine.
         /// </summary>
-        private static IJsonToken? AddToDateTime(object? value, object amount, string unitName, Func<DateTime, double, DateTime> add, EvaluationContext context)
+        private static IJsonToken? AddToDateTime(object? value, object amount, string unitName, bool mustBeWhole, Func<DateTimeOffset, double, DateTimeOffset> add, EvaluationContext context)
         {
-            var resolved = context.ResolveValueOf<string>(value);
-
-            if (resolved is null)
-            {
-                return context.CreateNullToken();
-            }
-
+            var dateTime = ResolveDateTimeText(value, "the value", $"add {unitName} to date time", context, out var form);
             var amountValue = context.ResolveArgumentOf<double>(amount);
+
+            if (mustBeWhole)
+            {
+                amountValue = ToWholeNumber(amountValue, unitName);
+            }
 
             try
             {
-                var dateTime = resolved switch
-                {
-                    string text => DateTime.Parse(text),
-                    IJsonValue jsonValue when jsonValue.ValueType == JsonValueType.String => DateTime.Parse(jsonValue.ToTypeOf<string>()),
-                    _ => throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add {unitName} to unsupported object type '{value?.GetType()}'")
-                };
-
-                return context.CreateTokenFrom(add(dateTime, amountValue).ToString("O"));
+                return context.CreateTokenFrom(ToIsoText(add(dateTime, amountValue), form));
             }
-            catch (OverflowException ex)
+            catch (Exception ex) when (ex is ArgumentException || ex is OverflowException)
             {
-                throw new ArgumentOutOfRangeException(nameof(value), $"Unable to add {amountValue} {unitName} to date time: {ex.Message}");
+                throw new ArgumentOutOfRangeException(nameof(amount), $"Unable to add {amountValue.ToString(CultureInfo.InvariantCulture)} {unitName} to date time '{ToIsoText(dateTime, form)}', the result is outside of the supported range of date times");
             }
         }
 

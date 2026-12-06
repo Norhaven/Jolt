@@ -245,6 +245,46 @@ namespace Jolt.Testing.Unit
 
         [Theory]
         [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithValueThatIsNotADateTimeForDateMethods_ShouldBeAnErrorNamingTheReason(TestType testType)
+        {
+            foreach (var (method, name, message) in new[]
+            {
+                ("formatDateTime('not a date', 'yyyy')", "formatDateTime", "Unable to format date time, the value 'not a date' is not a valid date time"),
+                ("formatDateTime(42, 'yyyy')", "formatDateTime", "Unable to format date time, the value must be a date time string but was a number"),
+                ("addDays('not a date', 1)", "addDays", "Unable to add days to date time, the value 'not a date' is not a valid date time"),
+                ("addMonths($.items, 1)", "addMonths", "Unable to add months to date time, the value must be a date time string but was an array"),
+                ("addHours('0001-01-01T00:00:00+05:00', 1)", "addHours", "Unable to add hours to date time, the value '0001-01-01T00:00:00+05:00' is not a valid date time: The UTC representation of the date '0001-01-01T00:00:00+05:00' falls outside the year range 1-9999")
+            })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}\" }}");
+
+                error.Message.Should().Be($"Call to method '{name}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains(message, error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void Transform_WithDateMethodResultOutsideOfSupportedRange_ShouldBeAnError(TestType testType)
+        {
+            foreach (var (method, name, message) in new[]
+            {
+                ("addDays('9999-12-31T00:00:00', 1)", "addDays", "Unable to add 1 days to date time '9999-12-31T00:00:00.0000000', the result is outside of the supported range of date times"),
+                ("addYears('0001-06-01T00:00:00Z', -1)", "addYears", "Unable to add -1 years to date time '0001-06-01T00:00:00.0000000Z', the result is outside of the supported range of date times"),
+                ("addYears('2024-01-15T10:30:00', 1.5)", "addYears", "Unable to add 1.5 years to date time, years must be a whole number")
+            })
+            {
+                var error = TransformWithError(testType, $"{{ \"result\": \"#{method}\" }}");
+
+                error.Message.Should().Be($"Call to method '{name}' caused an exception, check inner exception for details", "because the library method raised an error of its own");
+                Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
+                Assert.Contains(message, error.InnerException.Message);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
         public void Transform_WithMalformedEscapeForDecodeFromUrl_ShouldBeAnErrorNamingIt(TestType testType)
         {
             foreach (var (text, position, escape) in new[] { ("a%G1", 1, "%G1"), ("ab%4", 2, "%4"), ("abc%", 3, "%") })

@@ -13,7 +13,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("try")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Try([LazyEvaluation] Expression body, [LambdaVariables("e")] LambdaMethod handleError, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? Try([JoltSupportedTypes(JoltTypes.AnyOrNull)] [LazyEvaluation] Expression body, [LambdaVariables("e")] LambdaMethod handleError, EvaluationContext context)
         {
             try
             {

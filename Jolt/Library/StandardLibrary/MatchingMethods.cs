@@ -16,7 +16,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("match", isValueGenerator: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName)]
-        public static IJsonToken? Match(VariableAlias sourceAlias, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? Match([JoltSupportedTypes(JoltTypes.AnyOrNull)] VariableAlias sourceAlias, EvaluationContext context)
         {
             var token = context.Token.CurrentTransformerToken;
 
@@ -135,10 +136,18 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("is", isValueGenerator: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.MatchBlock)]
-        public static IJsonToken? IsType(object typeToCheckAgainst, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsType([JoltSupportedTypes(JoltTypes.AnyType | JoltTypes.Array | JoltTypes.Object | JoltTypes.String | JoltTypes.Number | JoltTypes.Boolean)] object typeToCheckAgainst, EvaluationContext context)
         {
             var implicitMatchValue = context.Token.ParentRangeVariable?.Value;
             var isMatched = false;
+
+            // "null" is read as the null literal rather than as a type keyword, as it's both, so it's the null type here.
+
+            if (typeToCheckAgainst is null || (typeToCheckAgainst is IJsonToken nullToken && ValueResolutionExtensions.IsNull(nullToken)))
+            {
+                typeToCheckAgainst = MatchCaseType.Null;
+            }
             
             if (typeToCheckAgainst is MatchCaseType type)
             {
@@ -180,6 +189,14 @@ namespace Jolt.Library.StandardLibrary
 
                 CommitCapturesIfMatched(isMatched, captures, context);
             }
+            else if (IsScalarLiteral(typeToCheckAgainst))
+            {
+                // A string, number or boolean matches a value that's equal to it, as it does within an array or object
+                // pattern, so numbers are compared by value (e.g. 1 matches 1.0) and a value of another type never matches.
+
+                isMatched = implicitMatchValue?.Type == JsonTokenType.Value &&
+                    JsonContentComparer.Instance.Equals(context.CreateTokenFrom(typeToCheckAgainst), implicitMatchValue);
+            }
             else
             {
                 isMatched = false;
@@ -192,6 +209,27 @@ namespace Jolt.Library.StandardLibrary
         /// Sets the variables that a pattern captured, once the whole pattern has matched, so that a part of it that
         /// matched before another part failed (or before an array pattern tried another way of matching) sets none.
         /// </summary>
+        /// <summary>
+        /// Gets whether an argument of #is is a string, number or boolean literal, rather than a type or a pattern. The
+        /// null literal is the null type, so it's matched as that.
+        /// </summary>
+        private static bool IsScalarLiteral(object? value)
+        {
+            switch (value)
+            {
+                case string _:
+                case bool _:
+                    return true;
+                case IJsonValue jsonValue:
+                    return jsonValue.ValueType == JsonValueType.String || jsonValue.ValueType == JsonValueType.Number || jsonValue.ValueType == JsonValueType.Boolean;
+                case IConvertible convertible:
+                    var typeCode = convertible.GetTypeCode();
+                    return typeCode >= TypeCode.SByte && typeCode <= TypeCode.Decimal;
+                default:
+                    return false;
+            }
+        }
+
         private static void CommitCapturesIfMatched(bool isMatched, Dictionary<string, IJsonToken?> captures, EvaluationContext context)
         {
             if (!isMatched)
@@ -462,6 +500,7 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("default", isValueGenerator: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.MatchBlock)]
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
         public static IJsonToken? Default(EvaluationContext context)
         {
             return context.CreateTokenFrom(true);
@@ -469,7 +508,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("given", isValueGenerator: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.MatchBlock)]
-        public static IJsonToken? Given([LazyEvaluation] Expression expression, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? Given([JoltSupportedTypes(JoltTypes.Boolean)] [LazyEvaluation] Expression expression, EvaluationContext context)
         {
             // The 'given' method is a special case within pattern matching. It has to appear on the property name side
             // of the match case but it also needs to allow regular methods and operations that would ultimately

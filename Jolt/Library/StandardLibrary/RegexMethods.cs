@@ -13,7 +13,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("isRegexMatch")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? IsRegexMatch(object? value, object pattern, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Boolean)]
+        public static IJsonToken? IsRegexMatch([JoltSupportedTypes(JoltTypes.String)] object? value, [JoltSupportedTypes(JoltTypes.String)] object pattern, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 
@@ -36,7 +37,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("regexReplace")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? RegexReplace(object? value, object pattern, object replacement, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.String)]
+        public static IJsonToken? RegexReplace([JoltSupportedTypes(JoltTypes.String)] object? value, [JoltSupportedTypes(JoltTypes.String)] object pattern, [JoltSupportedTypes(JoltTypes.String)] object replacement, EvaluationContext context)
         {
             var resolved = context.ResolveValueOf<string>(value);
 

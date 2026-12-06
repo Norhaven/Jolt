@@ -52,6 +52,9 @@ const LIBRARY_VALID_ON = {
 // ── Load and validate ────────────────────────────────────────────────
 
 const data = parse(fs.readFileSync(dataFile, 'utf8'));
+const library = fs.existsSync(libraryManifestFile)
+	? new Map(JSON.parse(fs.readFileSync(libraryManifestFile, 'utf8')).methods.map((x) => [x.name, x]))
+	: undefined;
 const categories = data.categories ?? {};
 const methods = data.methods ?? [];
 const errors = [];
@@ -65,6 +68,7 @@ for (const m of methods) {
 	if (m.name && byName.has(m.name.toLowerCase())) errors.push(`${where}: duplicate name`);
 	if (m.name) byName.set(m.name.toLowerCase(), m);
 	if (m.category && !(m.category in categories)) errors.push(`${where}: unknown category "${m.category}"`);
+	if (m.returns?.type !== undefined) errors.push(`${where}: "returns.type" comes from the library's [return: JoltSupportedTypes] attribute, so remove it (a "returns.description" can stay)`);
 	for (const v of m.validIn ?? []) {
 		if (!(v in VALID_IN)) errors.push(`${where}: unknown validIn "${v}" (expected one of ${Object.keys(VALID_IN).join(', ')})`);
 	}
@@ -95,12 +99,11 @@ if (errors.length) {
 // different unsafe flag, is an error. A different validIn is only a warning, since the docs may deliberately
 // list fewer places than the engine accepts.
 function checkAgainstLibrary() {
-	if (!fs.existsSync(libraryManifestFile)) {
+	if (!library) {
 		console.warn(`warning: ${path.relative(root, libraryManifestFile)} not found, skipping the check against the engine's methods`);
 		return;
 	}
 
-	const library = new Map(JSON.parse(fs.readFileSync(libraryManifestFile, 'utf8')).methods.map((x) => [x.name, x]));
 	const documented = new Map(methods.filter((m) => m.name).map((m) => [m.name, m]));
 
 	for (const name of library.keys()) {
@@ -128,6 +131,47 @@ function checkAgainstLibrary() {
 // ── Helpers ──────────────────────────────────────────────────────────
 
 const slugOf = (name) => name.toLowerCase();
+
+// Formats the types of value a parameter accepts, from the library manifest, in the compact form the VS Code
+// extension's signatures use: separated with " | ", with "anyOrNull" given as "any | null" and any other type as
+// it's named (e.g. "string | number").
+const formatTypes = (types) => types.flatMap((x) => (x === 'anyOrNull' ? ['any', 'null'] : [x])).join(' | ');
+
+// Gives the types of value each of a method's parameters accepts, from the library manifest, keyed by the name the
+// docs give the parameter, as the docs often name it differently (e.g. "pattern" for #is's "typeToCheckAgainst").
+// Parameters are matched by position. Where the docs split one of the library's parameters into several (e.g.
+// "source" and "@variable" for #match's "source as @variable"), the library's are matched with the docs' parameters
+// that aren't variables, in order. Without docs parameters, the library's names are used.
+function acceptedTypesOf(m) {
+	const parameters = library?.get(m.name)?.parameters ?? [];
+	const documented = m.parameters ?? [];
+	const targets = !documented.length
+		? parameters.map((x) => x.name)
+		: documented.length === parameters.length
+			? documented.map((x) => x.name)
+			: documented.map((x) => x.name).filter((x) => !String(x).startsWith('@'));
+
+	const accepted = new Map();
+	parameters.forEach((x, i) => {
+		if (!x.acceptedTypes?.length) return;
+		if (targets[i] === undefined) {
+			console.warn(`warning: method "${m.name}": no documented parameter to show what "${x.name}" accepts`);
+			return;
+		}
+		accepted.set(targets[i], formatTypes(x.acceptedTypes));
+	});
+	return accepted;
+}
+
+// Gives what each of a method's parameters accepts on one line, e.g. "value: string | number, length: integer".
+function acceptsText(m) {
+	const accepted = acceptedTypesOf(m);
+	return accepted.size ? [...accepted].map(([name, types]) => `${name}: ${types}`).join(', ') : undefined;
+}
+
+function escapeHtml(text) {
+	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 // Pretty JSON that keeps short arrays/objects on one line, the way a person would write them.
 // The top-level object always gets one property per line.
 const INLINE_WIDTH = 72;
@@ -194,6 +238,9 @@ function renderMethod(m) {
 		`<span><strong>Category</strong> ${categories[m.category]}</span>`,
 		`<span><strong>Valid in</strong> ${validInText(m)}</span>`,
 	];
+	// What each parameter accepts is in the parameters table, or here when there's no table.
+	const accepts = m.parameters?.length ? undefined : acceptsText(m);
+	if (accepts) meta.push(`<span><strong>Accepts</strong> <code>${escapeHtml(accepts)}</code></span>`);
 	if (m.unsafe) meta.push('<span><strong>Unsafe</strong> requires <code>WithUnsafeAllowed</code></span>');
 	out.push(`<div class="jolt-meta">${meta.join('')}</div>`);
 	out.push('');
@@ -208,19 +255,27 @@ function renderMethod(m) {
 	if (m.parameters?.length) {
 		out.push('## Parameters');
 		out.push('');
-		out.push('| Name | Type | Description |');
-		out.push('| ---- | ---- | ----------- |');
+		// "Type" is how a parameter is written (e.g. a path or a lambda), and "Accepts" the types of value it takes.
+		const accepted = acceptedTypesOf(m);
+		const hasAccepts = accepted.size > 0;
+		out.push(hasAccepts ? '| Name | Type | Accepts | Description |' : '| Name | Type | Description |');
+		out.push(hasAccepts ? '| ---- | ---- | ------- | ----------- |' : '| ---- | ---- | ----------- |');
 		for (const p of m.parameters) {
 			const name = `\`${cell(p.name)}\`${p.optional ? ' *(optional)*' : ''}`;
-			out.push(`| ${name} | \`${cell(p.type)}\` | ${cell(p.description)} |`);
+			const accepts = accepted.has(p.name) ? ` \`${cell(accepted.get(p.name))}\` |` : hasAccepts ? ' |' : '';
+			out.push(`| ${name} | \`${cell(p.type)}\` |${accepts} ${cell(p.description)} |`);
 		}
 		out.push('');
 	}
 
-	if (m.returns) {
+	// The types come from the library, and the docs may describe them further.
+	const returnTypes = library?.get(m.name)?.returnTypes;
+	if (returnTypes?.length || m.returns?.description) {
 		out.push('## Returns');
 		out.push('');
-		out.push(`\`${m.returns.type}\`${m.returns.description ? ` — ${m.returns.description}` : ''}`);
+		const types = returnTypes?.length ? `\`${formatTypes(returnTypes)}\`` : '';
+		const description = m.returns?.description ?? '';
+		out.push(types && description ? `${types} — ${description}` : types || description);
 		out.push('');
 	}
 
@@ -348,6 +403,7 @@ const methodIndex = [...methods].sort(sortByName).map((m) => ({
 	name: m.name,
 	signature: m.signature,
 	summary: m.summary,
+	accepts: acceptsText(m),
 	common: COMMON_METHODS.has(m.name) || undefined,
 }));
 fs.writeFileSync(path.join(generatedDir, 'method-index.json'), JSON.stringify(methodIndex, null, 2));

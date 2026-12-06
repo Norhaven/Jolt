@@ -15,21 +15,24 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("abs")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Absolute(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Number)]
+        public static IJsonToken? Absolute([JoltSupportedTypes(JoltTypes.Number)] object? value, EvaluationContext context)
         {
             return Apply("abs", value, x => Math.Abs(x), x => Math.Abs(x), context);
         }
 
         [JoltLibraryMethod("floor")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Floor(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? Floor([JoltSupportedTypes(JoltTypes.Number)] object? value, EvaluationContext context)
         {
             return Apply("floor", value, x => x, x => ToWholeNumberIfPossible(Math.Floor(x)), context);
         }
 
         [JoltLibraryMethod("ceiling")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Ceiling(object? value, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Integer)]
+        public static IJsonToken? Ceiling([JoltSupportedTypes(JoltTypes.Number)] object? value, EvaluationContext context)
         {
             return Apply("ceiling", value, x => x, x => ToWholeNumberIfPossible(Math.Ceiling(x)), context);
         }

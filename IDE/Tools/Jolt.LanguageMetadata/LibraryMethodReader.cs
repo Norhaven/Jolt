@@ -18,6 +18,7 @@ namespace Jolt.LanguageMetadata
         private const string VariadicEvaluationAttribute = "Jolt.Library.VariadicEvaluationAttribute";
         private const string LazyEvaluationAttribute = "Jolt.Library.LazyEvaluationAttribute";
         private const string LambdaVariablesAttribute = "Jolt.Library.LambdaVariablesAttribute";
+        private const string JoltSupportedTypesAttribute = "Jolt.Library.JoltSupportedTypesAttribute";
         private const string EvaluationContextType = "Jolt.Evaluation.EvaluationContext";
 
         public static List<LibraryMethodMetadata> ReadFrom(Assembly assembly)
@@ -46,7 +47,7 @@ namespace Jolt.LanguageMetadata
                         Name = (string)arguments[0].Value!,
                         IsValueGenerator = arguments.Count > 1 && (bool)arguments[1].Value!,
                         IsUnsafe = arguments.Count > 2 && (bool)arguments[2].Value!,
-                        ReturnType = ReadReturnType(method),
+                        ReturnTypes = ReadJoltTypes(method.ReturnParameter.CustomAttributes, $"the return value of library method '{(string)arguments[0].Value!}'"),
                         ValidOn = ReadValidOn(method),
                         Parameters = ReadParameters(method, (string)arguments[0].Value!)
                     });
@@ -88,6 +89,7 @@ namespace Jolt.LanguageMetadata
                     Name = x.Parameter.Name!,
                     Kind = x.Kind,
                     LambdaVariables = x.Kind == "lambda" ? ReadLambdaVariables(x.Parameter, methodName) : null,
+                    AcceptedTypes = ReadJoltTypes(x.Parameter.CustomAttributes, $"parameter '{x.Parameter.Name}' of library method '{methodName}'"),
                     IsOptional = HasAttribute(x.Parameter.CustomAttributes, OptionalParameterAttribute),
                     IsVariadic = HasAttribute(x.Parameter.CustomAttributes, VariadicEvaluationAttribute),
                     IsLazy = HasAttribute(x.Parameter.CustomAttributes, LazyEvaluationAttribute)
@@ -111,6 +113,73 @@ namespace Jolt.LanguageMetadata
             return names.Select(x => (string)x.Value!).ToList();
         }
 
+        /// <summary>
+        /// Reads the JoltTypes flags of a [JoltSupportedTypes] attribute, on a parameter or a return value, as the
+        /// names of the flags in camel case, or null when there's no such attribute.
+        /// </summary>
+        private static List<string>? ReadJoltTypes(IEnumerable<CustomAttributeData> attributes, string description)
+        {
+            var supportedTypes = FindAttribute(attributes, JoltSupportedTypesAttribute);
+
+            if (supportedTypes is null)
+            {
+                return null;
+            }
+
+            var enumType = supportedTypes.ConstructorArguments[0].ArgumentType;
+            var remaining = Convert.ToInt64(supportedTypes.ConstructorArguments[0].Value);
+
+            if (remaining == 0)
+            {
+                Console.Error.WriteLine($"warning: {description} has no types ([JoltSupportedTypes] is None)");
+                return new List<string>();
+            }
+
+            // The widest named combinations are taken first, so that e.g. Integer | Decimal is given as "number" and
+            // everything but null as "any", rather than listing every flag they're made of.
+
+            var flags = Enum
+                .GetValues(enumType)
+                .Cast<object>()
+                .Select(x => (Name: Enum.GetName(enumType, x)!, Value: Convert.ToInt64(x)))
+                .Where(x => x.Value != 0)
+                .OrderByDescending(x => CountBits(x.Value))
+                .ThenBy(x => x.Value);
+
+            var chosen = new List<(string Name, long Value)>();
+
+            foreach (var flag in flags)
+            {
+                if ((remaining & flag.Value) == flag.Value)
+                {
+                    chosen.Add(flag);
+                    remaining &= ~flag.Value;
+                }
+            }
+
+            if (remaining != 0)
+            {
+                Console.Error.WriteLine($"warning: {description} has [JoltSupportedTypes] flags ({remaining}) that JoltTypes doesn't name");
+            }
+
+            return chosen
+                .OrderBy(x => x.Value & -x.Value)
+                .Select(x => char.ToLowerInvariant(x.Name[0]) + x.Name.Substring(1))
+                .ToList();
+        }
+
+        private static int CountBits(long value)
+        {
+            var count = 0;
+
+            for (; value != 0; value &= value - 1)
+            {
+                count++;
+            }
+
+            return count;
+        }
+
         private static string ToParameterKind(ParameterInfo parameter)
         {
             var type = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
@@ -127,73 +196,6 @@ namespace Jolt.LanguageMetadata
                 "IJsonObject" => "object",
                 "String" => "string",
                 _ => "value"
-            };
-        }
-
-        private static string ReadReturnType(MethodInfo method)
-        {
-            var nullability = new NullabilityInfoContext().Create(method.ReturnParameter);
-
-            return ToTypeName(method.ReturnType, nullability);
-        }
-
-        private static string ToTypeName(Type type, NullabilityInfo? nullability)
-        {
-            var underlyingType = Nullable.GetUnderlyingType(type);
-
-            if (underlyingType != null)
-            {
-                return ToTypeName(underlyingType, null) + "?";
-            }
-
-            string name;
-
-            if (type.IsArray)
-            {
-                name = ToTypeName(type.GetElementType()!, nullability?.ElementType) + "[]";
-            }
-            else if (type.IsGenericType)
-            {
-                var typeArguments = type.GetGenericArguments();
-                var argumentNames = typeArguments.Select((x, i) =>
-                {
-                    var argumentNullability = nullability != null && i < nullability.GenericTypeArguments.Length ? nullability.GenericTypeArguments[i] : null;
-                    return ToTypeName(x, argumentNullability);
-                });
-
-                name = $"{type.Name.Substring(0, type.Name.IndexOf('`'))}<{string.Join(", ", argumentNames)}>";
-            }
-            else
-            {
-                name = ToKeywordName(type) ?? type.Name;
-            }
-
-            var isNullableReference = !type.IsValueType && nullability?.ReadState == NullabilityState.Nullable;
-
-            return isNullableReference ? name + "?" : name;
-        }
-
-        private static string? ToKeywordName(Type type)
-        {
-            return Type.GetTypeCode(type) switch
-            {
-                TypeCode.Boolean => "bool",
-                TypeCode.Byte => "byte",
-                TypeCode.SByte => "sbyte",
-                TypeCode.Char => "char",
-                TypeCode.Int16 => "short",
-                TypeCode.UInt16 => "ushort",
-                TypeCode.Int32 => "int",
-                TypeCode.UInt32 => "uint",
-                TypeCode.Int64 => "long",
-                TypeCode.UInt64 => "ulong",
-                TypeCode.Single => "float",
-                TypeCode.Double => "double",
-                TypeCode.Decimal => "decimal",
-                TypeCode.String => "string",
-                _ when type == typeof(object) => "object",
-                _ when type == typeof(void) => "void",
-                _ => null
             };
         }
 

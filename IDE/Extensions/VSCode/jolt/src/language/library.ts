@@ -16,6 +16,45 @@ export type ParameterKind =
 	| 'enumeration'
 	| 'variableAlias';
 
+/**
+ * A type of value that a parameter accepts or a method returns (mirrors the JoltTypes flags in Jolt, in camel case). A
+ * combination that JoltTypes names (e.g. "number" for integers and decimals) is given as that combination.
+ */
+export type JoltType =
+	| 'string'
+	| 'integer'
+	| 'decimal'
+	| 'number'
+	| 'boolean'
+	| 'array'
+	| 'object'
+	| 'null'
+	| 'dateTimeString'
+	| 'groupedArray'
+	| 'any'
+	| 'anyOrNull'
+	| 'stringType'
+	| 'integerType'
+	| 'decimalType'
+	| 'booleanType'
+	| 'nullType'
+	| 'objectType'
+	| 'arrayType'
+	| 'anyType';
+
+/**
+ * Formats the types of value a parameter accepts or a method returns for a signature, separated by " | " (e.g.
+ * "string | number"), or undefined when they aren't known. "anyOrNull" is given as "any | null", and any other type (including one from a
+ * newer Jolt) as it's named.
+ */
+export function formatJoltTypes(types: readonly string[] | undefined): string | undefined {
+	if (!types?.length) {
+		return undefined;
+	}
+
+	return types.flatMap(x => x === 'anyOrNull' ? ['any', 'null'] : [x]).join(' | ');
+}
+
 export interface LibraryParameter {
 	name: string;
 	kind: ParameterKind;
@@ -24,6 +63,11 @@ export interface LibraryParameter {
 	 * The count is the lambda's arity. When absent, a lambda is assumed to bind a single variable.
 	 */
 	lambdaVariables?: string[];
+	/**
+	 * The types of value the parameter accepts, when known (e.g. ["string", "number"]). The standard library gives
+	 * these for each method's first parameter.
+	 */
+	acceptedTypes?: JoltType[];
 	isOptional: boolean;
 	isVariadic: boolean;
 	isLazy: boolean;
@@ -37,8 +81,13 @@ export interface LibraryMethod {
 	isValueGenerator: boolean;
 	isUnsafe: boolean;
 	/**
-	 * The method's C# return type as declared (e.g. "IJsonToken?" or a user-defined type that Jolt serializes to JSON).
-	 * Always present for the standard library, and optional for custom methods.
+	 * The types of value the method returns, when known (e.g. ["string", "array"]). The standard library gives these
+	 * for each method.
+	 */
+	returnTypes?: JoltType[];
+	/**
+	 * A custom method's return type as its methods file gives it (e.g. "ReversedString"), shown when there are no
+	 * returnTypes. Not set for the standard library.
 	 */
 	returnType?: string;
 	parameters: LibraryParameter[];

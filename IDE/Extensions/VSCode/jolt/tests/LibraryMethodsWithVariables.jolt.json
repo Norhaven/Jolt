@@ -6597,6 +6597,9 @@
       "source": {
         "isoDateString": "2024-01-15T10:30:00",
         "isoDateWithZ": "2024-01-15T10:30:00Z",
+        "isoDateWithOffset": "2024-01-15T22:30:00+05:00",
+        "isoDateWithZeroOffset": "2024-01-15T10:30:00+00:00",
+        "dateOnly": "2024-01-15",
         "customFormattedDate": "01/15/2024"
       },
       "tests": [
@@ -6855,6 +6858,53 @@
           }
         },
         {
+          "name": "TicksBetween gives the ticks between two date times as a non-negative number, whichever comes first",
+          "transformer": {
+            "forward": "#ticksBetween('2024-01-15T10:30:00Z', '2024-01-16T10:30:00Z')",
+            "backward": "#ticksBetween('2024-01-16T10:30:00Z', '2024-01-15T10:30:00Z')",
+            "same": "#ticksBetween('2024-01-15T10:30:00Z', '2024-01-15T10:30:00Z')",
+            "oneTick": "#ticksBetween('2024-01-15T10:30:00Z', '2024-01-15T10:30:00.0000001Z')"
+          },
+          "result": {
+            "forward": 864000000000,
+            "backward": 864000000000,
+            "same": 0,
+            "oneTick": 1
+          }
+        },
+        {
+          "name": "TicksBetween works with date strings and date time offset strings, taking one without an offset to be in UTC",
+          "transformer": {
+            "@x": "#valueOf($.isoDateString)",
+            "dateOnly": "#ticksBetween('2024-01-14', '2024-01-15')",
+            "withoutOffsetAndUtc": "#ticksBetween(@x, $.isoDateWithZ)",
+            "withoutOffsetAndOffset": "#ticksBetween(@x, '2024-01-15T12:30:00+02:00')",
+            "differentOffsets": "#ticksBetween('2024-01-15T10:30:00-05:00', '2024-01-15T10:30:00+01:00')",
+            "fullRange": "#ticksBetween('0001-01-01T00:00:00Z', '9999-12-31T23:59:59.9999999Z')"
+          },
+          "result": {
+            "dateOnly": 864000000000,
+            "withoutOffsetAndUtc": 0,
+            "withoutOffsetAndOffset": 0,
+            "differentOffsets": 216000000000,
+            "fullRange": 3155378975999999999
+          }
+        },
+        {
+          "name": "TicksBetween works with date times from any expression",
+          "transformer": {
+            "@later": "#addHours($.isoDateString, 2)",
+            "piped": "#valueOf($.isoDateString)->#addDays(1)->#ticksBetween($.isoDateString)",
+            "fromVariable": "#ticksBetween($.isoDateString, @later)",
+            "fromMethods": "#ticksBetween(#addMinutes($.isoDateWithZ, 1), #parseDateTime($.customFormattedDate, 'MM/dd/yyyy'))"
+          },
+          "result": {
+            "piped": 864000000000,
+            "fromVariable": 72000000000,
+            "fromMethods": 378600000000
+          }
+        },
+        {
           "name": "Date arithmetic chain: parseDateTime then format",
           "transformer": {
             "@parsed": "#parseDateTime($.customFormattedDate, 'MM/dd/yyyy')",
@@ -6873,6 +6923,46 @@
           },
           "result": {
             "resultValue": "February 14, 2024"
+          }
+        },
+        {
+          "name": "Add methods keep the offset a date and time was written with, taking one without an offset to be in UTC",
+          "transformer": {
+            "withZ": "#addDays($.isoDateWithZ, 1)",
+            "withZAcrossMidnight": "#addHours($.isoDateWithZ, 14)",
+            "withOffset": "#addHours($.isoDateWithOffset, 2)",
+            "withZeroOffset": "#addMinutes($.isoDateWithZeroOffset, 30)",
+            "withoutOffset": "#addSeconds($.isoDateString, 30)",
+            "dateOnly": "#addMonths($.dateOnly, 1)",
+            "yearsWithOffset": "#addYears($.isoDateWithOffset, 1)",
+            "sameMomentAsToEpoch": "#toEpoch(#addDays($.isoDateWithOffset, 1)) - #toEpoch($.isoDateWithOffset)",
+            "sameMomentAsTicksBetween": "#ticksBetween(#addHours($.isoDateWithOffset, 2), $.isoDateWithOffset)"
+          },
+          "result": {
+            "withZ": "2024-01-16T10:30:00.0000000Z",
+            "withZAcrossMidnight": "2024-01-16T00:30:00.0000000Z",
+            "withOffset": "2024-01-16T00:30:00.0000000+05:00",
+            "withZeroOffset": "2024-01-15T11:00:00.0000000+00:00",
+            "withoutOffset": "2024-01-15T10:30:30.0000000",
+            "dateOnly": "2024-02-15T00:00:00.0000000",
+            "yearsWithOffset": "2025-01-15T22:30:00.0000000+05:00",
+            "sameMomentAsToEpoch": 86400,
+            "sameMomentAsTicksBetween": 72000000000
+          }
+        },
+        {
+          "name": "FormatDateTime formats a date and time at the offset it was written with, or in UTC without one",
+          "transformer": {
+            "withOffset": "#formatDateTime($.isoDateWithOffset, 'yyyy-MM-dd HH:mm zzz')",
+            "withZ": "#formatDateTime($.isoDateWithZ, 'yyyy-MM-dd HH:mm zzz')",
+            "withoutOffset": "#formatDateTime($.isoDateString, 'yyyy-MM-dd HH:mm zzz')",
+            "dateOnly": "#formatDateTime($.dateOnly, 'dddd, MMMM d, yyyy HH:mm')"
+          },
+          "result": {
+            "withOffset": "2024-01-15 22:30 +05:00",
+            "withZ": "2024-01-15 10:30 +00:00",
+            "withoutOffset": "2024-01-15 10:30 +00:00",
+            "dateOnly": "Monday, January 15, 2024 00:00"
           }
         }
       ]
@@ -8115,7 +8205,8 @@
             "addSeconds": "#addSeconds(@v.date, @v.count)",
             "addMonths": "#addMonths(@v.date, @v.count)",
             "addYears": "#addYears(@v.date, @v.count)",
-            "toEpoch": "#toEpoch(@v.date)"
+            "toEpoch": "#toEpoch(@v.date)",
+            "ticksBetween": "#ticksBetween(@v.date, #addSeconds(@v.date, @v.count))"
           },
           "result": {
             "parseDateTime": "2024-01-15T10:30:00.0000000",
@@ -8126,7 +8217,8 @@
             "addSeconds": "2024-01-15T10:30:02.0000000",
             "addMonths": "2024-03-15T10:30:00.0000000",
             "addYears": "2026-01-15T10:30:00.0000000",
-            "toEpoch": 1705314600
+            "toEpoch": 1705314600,
+            "ticksBetween": 20000000
           }
         },
         {
@@ -9186,6 +9278,340 @@
             "result": "#except($.first, $.text)"
           },
           "exceptionCode": "externalMethodException"
+        }
+      ]
+    },
+    {
+      "name": "Date and time strings within arrays and objects that methods create are kept as they were written",
+      "source": {
+        "events": [
+          { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+          { "id": 2, "at": "2024-02-01", "kind": "b" },
+          { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+        ],
+        "base": { "created": "2024-01-15T10:30:00Z", "name": "launch" },
+        "extra": { "due": "2024-03-01T09:00:00+05:30" }
+      },
+      "tests": [
+        {
+          "name": "Where keeps the date and time strings of the objects it gives",
+          "transformer": {
+            "resultValue": "#where($.events, @e: @e.id > 0)"
+          },
+          "result": {
+            "resultValue": [
+              { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+              { "id": 2, "at": "2024-02-01", "kind": "b" },
+              { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+            ]
+          }
+        },
+        {
+          "name": "Chunk keeps the date and time strings of the objects in each chunk",
+          "transformer": {
+            "resultValue": "#chunk($.events, 2)"
+          },
+          "result": {
+            "resultValue": [
+              [
+                { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+                { "id": 2, "at": "2024-02-01", "kind": "b" }
+              ],
+              [
+                { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+              ]
+            ]
+          }
+        },
+        {
+          "name": "Append keeps the strings, including date and time strings, of the objects it combines",
+          "transformer": {
+            "resultValue": "#append($.base, $.extra)"
+          },
+          "result": {
+            "resultValue": { "created": "2024-01-15T10:30:00Z", "name": "launch", "due": "2024-03-01T09:00:00+05:30" }
+          }
+        },
+        {
+          "name": "GroupBy keeps the date and time strings of the objects in each group, and of its keys",
+          "transformer": {
+            "byKind": "#groupBy($.events, @e: @e.kind)",
+            "byDate": "#groupBy($.events, @e: @e.at)->#select(@g: @g.key)"
+          },
+          "result": {
+            "byKind": [
+              {
+                "key": "a",
+                "results": [
+                  { "id": 1, "at": "2024-01-20T08:00:00+01:00", "kind": "a" },
+                  { "id": 3, "at": "2024-01-15T10:30:00", "kind": "a" }
+                ]
+              },
+              {
+                "key": "b",
+                "results": [
+                  { "id": 2, "at": "2024-02-01", "kind": "b" }
+                ]
+              }
+            ],
+            "byDate": [ "2024-01-20T08:00:00+01:00", "2024-02-01", "2024-01-15T10:30:00" ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Standard library padding and encoding methods for strings",
+      "source": {
+        "id": 42,
+        "price": 1.5,
+        "code": "abc",
+        "width": 6,
+        "padding": "*",
+        "text": "héllo ✓",
+        "query": "a b&c=d/é~-._?#+",
+        "symbols": "ü?ÿ>",
+        "claims": "{\"sub\":\"1234567890\"}",
+        "emoji": "😀",
+        "email": "user@example.com",
+        "base64Text": "aMOpbGxvIOKckw==",
+        "base64Emoji": "8J+YgCBvaw==",
+        "urlSafeBase64": "w7w_w78-",
+        "jwtPayload": "eyJzdWIiOiIxMjM0NTY3ODkwIn0",
+        "jwt": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2ln",
+        "encodedQuery": "a%20b%26c%3Dd%2F%C3%A9~-._%3F%23%2B",
+        "lowercaseEscapes": "%c3%a9%2f",
+        "withPlus": "a+b%2Bc",
+        "mixed": "é%20✓",
+        "empty": "",
+        "flag": true,
+        "items": [ 1, 2 ]
+      },
+      "tests": [
+        {
+          "name": "PadStart pads the start of a string to a length with the padding, repeated and cut off to fit",
+          "transformer": {
+            "zeros": "#padStart('42', 5, '0')",
+            "defaultsToSpaces": "#padStart($.code, 5)",
+            "repeatedAndCutOff": "#padStart($.code, 10, '123')",
+            "alreadyLongEnough": "#padStart($.code, 3, '0')",
+            "longerThanLength": "#padStart($.code, 2, '0')",
+            "negativeLength": "#padStart($.code, -1, '0')",
+            "fromEmpty": "#padStart($.empty, 3, '-')"
+          },
+          "result": {
+            "zeros": "00042",
+            "defaultsToSpaces": "  abc",
+            "repeatedAndCutOff": "1231231abc",
+            "alreadyLongEnough": "abc",
+            "longerThanLength": "abc",
+            "negativeLength": "abc",
+            "fromEmpty": "---"
+          }
+        },
+        {
+          "name": "PadEnd pads the end of a string to a length with the padding, repeated and cut off to fit",
+          "transformer": {
+            "dashes": "#padEnd($.code, 6, '-')",
+            "defaultsToSpaces": "#padEnd($.code, 5)",
+            "repeatedAndCutOff": "#padEnd($.code, 10, '123')",
+            "alreadyLongEnough": "#padEnd($.code, 3, '0')"
+          },
+          "result": {
+            "dashes": "abc---",
+            "defaultsToSpaces": "abc  ",
+            "repeatedAndCutOff": "abc1231231",
+            "alreadyLongEnough": "abc"
+          }
+        },
+        {
+          "name": "Padding methods accept numbers, and take their length and padding from any expression",
+          "transformer": {
+            "@w": "#valueOf($.width)",
+            "wholeNumber": "#padStart($.id, 5, '0')",
+            "decimalNumber": "#padStart($.price, 5, '0')",
+            "numberAsPadding": "#padStart($.id, 5, 0)",
+            "lengthFromPath": "#padEnd($.code, $.width, $.padding)",
+            "lengthFromVariable": "#padStart($.code, @w, $.padding)",
+            "lengthFromExpression": "#padStart($.code, #length($.code) + 2, '.')",
+            "piped": "#valueOf($.code)->#toUpperCase()->#padEnd(5, '!')",
+            "inLambda": "#select($.items, @x: #padStart(@x, 3, '0'))"
+          },
+          "result": {
+            "wholeNumber": "00042",
+            "decimalNumber": "001.5",
+            "numberAsPadding": "00042",
+            "lengthFromPath": "abc***",
+            "lengthFromVariable": "***abc",
+            "lengthFromExpression": "..abc",
+            "piped": "ABC!!",
+            "inLambda": [ "001", "002" ]
+          }
+        },
+        {
+          "name": "EncodeAsBase64 encodes the UTF-8 bytes of a string as Base64",
+          "transformer": {
+            "ascii": "#encodeAsBase64('hello')",
+            "unicode": "#encodeAsBase64($.text)",
+            "number": "#encodeAsBase64($.id)",
+            "empty": "#encodeAsBase64($.empty)",
+            "piped": "#valueOf($.code)->#padStart(5, '0')->#encodeAsBase64()"
+          },
+          "result": {
+            "ascii": "aGVsbG8=",
+            "unicode": "aMOpbGxvIOKckw==",
+            "number": "NDI=",
+            "empty": "",
+            "piped": "MDBhYmM="
+          }
+        },
+        {
+          "name": "EncodeAsUrlSafeBase64 encodes the UTF-8 bytes of a string as URL-safe Base64 without padding",
+          "transformer": {
+            "ascii": "#encodeAsUrlSafeBase64('hello')",
+            "oneByteOfPaddingLeftOut": "#encodeAsUrlSafeBase64('hello wo')",
+            "dashAndUnderscore": "#encodeAsUrlSafeBase64($.symbols)",
+            "standardForComparison": "#encodeAsBase64($.symbols)",
+            "surrogatePair": "#encodeAsUrlSafeBase64($.emoji)",
+            "unicode": "#encodeAsUrlSafeBase64($.text)",
+            "number": "#encodeAsUrlSafeBase64($.id)",
+            "empty": "#encodeAsUrlSafeBase64($.empty)",
+            "jwtSegment": "#encodeAsUrlSafeBase64($.claims)",
+            "inLambda": "#select($.items, @x: #encodeAsUrlSafeBase64(@x))"
+          },
+          "result": {
+            "ascii": "aGVsbG8",
+            "oneByteOfPaddingLeftOut": "aGVsbG8gd28",
+            "dashAndUnderscore": "w7w_w78-",
+            "standardForComparison": "w7w/w78+",
+            "surrogatePair": "8J-YgA",
+            "unicode": "aMOpbGxvIOKckw",
+            "number": "NDI",
+            "empty": "",
+            "jwtSegment": "eyJzdWIiOiIxMjM0NTY3ODkwIn0",
+            "inLambda": [ "MQ", "Mg" ]
+          }
+        },
+        {
+          "name": "EncodeAsUrl percent-encodes every UTF-8 byte of a string other than letters, digits and '-', '.', '_' and '~'",
+          "transformer": {
+            "@searchUrl": "https://example.com/search?q=",
+            "unreservedAreKept": "#encodeAsUrl('AZaz09-._~')",
+            "reservedAndUnicode": "#encodeAsUrl($.query)",
+            "surrogatePair": "#encodeAsUrl($.emoji)",
+            "email": "#encodeAsUrl($.email)",
+            "number": "#encodeAsUrl($.price)",
+            "empty": "#encodeAsUrl($.empty)",
+            "inQueryString": "@searchUrl + #encodeAsUrl($.query)"
+          },
+          "result": {
+            "unreservedAreKept": "AZaz09-._~",
+            "reservedAndUnicode": "a%20b%26c%3Dd%2F%C3%A9~-._%3F%23%2B",
+            "surrogatePair": "%F0%9F%98%80",
+            "email": "user%40example.com",
+            "number": "1.5",
+            "empty": "",
+            "inQueryString": "https://example.com/search?q=a%20b%26c%3Dd%2F%C3%A9~-._%3F%23%2B"
+          }
+        },
+        {
+          "name": "Encoding methods encode half of a surrogate pair as the replacement character in each context",
+          "transformer": {
+            "@half": "#substring($.emoji, ..1)",
+            "base64": "#encodeAsBase64(@half)",
+            "urlSafeBase64": "#encodeAsUrlSafeBase64(@half)",
+            "url": "#encodeAsUrl(@half)"
+          },
+          "result": {
+            "base64": "77+9",
+            "urlSafeBase64": "77-9",
+            "url": "%EF%BF%BD"
+          }
+        },
+        {
+          "name": "DecodeFromBase64 decodes Base64 to the text of its UTF-8 bytes",
+          "transformer": {
+            "ascii": "#decodeFromBase64('aGVsbG8=')",
+            "unicode": "#decodeFromBase64($.base64Text)",
+            "surrogatePair": "#decodeFromBase64($.base64Emoji)",
+            "empty": "#decodeFromBase64($.empty)",
+            "whitespaceIsIgnored": "#decodeFromBase64('aGVs bG8=')"
+          },
+          "result": {
+            "ascii": "hello",
+            "unicode": "héllo ✓",
+            "surrogatePair": "😀 ok",
+            "empty": "",
+            "whitespaceIsIgnored": "hello"
+          }
+        },
+        {
+          "name": "DecodeFromBase64 decodes URL-safe Base64, and Base64 without its padding",
+          "transformer": {
+            "urlSafe": "#decodeFromBase64($.urlSafeBase64)",
+            "standardEquivalent": "#decodeFromBase64('w7w/w78+')",
+            "urlSafeWithoutPadding": "#decodeFromBase64('8J-YgCBvaw')",
+            "urlSafeWithPadding": "#decodeFromBase64('8J-YgCBvaw==')",
+            "standardWithoutPadding": "#decodeFromBase64('aGVsbG8')",
+            "oneCharacterOfPaddingLeftOut": "#decodeFromBase64('aGVsbG8gd28')",
+            "jwtPayload": "#decodeFromBase64($.jwtPayload)",
+            "jwtSegment": "#splitOn($.jwt, '.')->#skip(1)->#first()->#decodeFromBase64()"
+          },
+          "result": {
+            "urlSafe": "ü?ÿ>",
+            "standardEquivalent": "ü?ÿ>",
+            "urlSafeWithoutPadding": "😀 ok",
+            "urlSafeWithPadding": "😀 ok",
+            "standardWithoutPadding": "hello",
+            "oneCharacterOfPaddingLeftOut": "hello wo",
+            "jwtPayload": "{\"sub\":\"1234567890\"}",
+            "jwtSegment": "{\"sub\":\"1234567890\"}"
+          }
+        },
+        {
+          "name": "DecodeFromUrl decodes percent-encoded UTF-8 bytes and keeps other characters as they are",
+          "transformer": {
+            "reservedAndUnicode": "#decodeFromUrl($.encodedQuery)",
+            "lowercaseHex": "#decodeFromUrl($.lowercaseEscapes)",
+            "plusIsKept": "#decodeFromUrl($.withPlus)",
+            "formData": "#replace($.withPlus, '+', ' ')->#decodeFromUrl()",
+            "unencodedCharacters": "#decodeFromUrl($.mixed)",
+            "withoutEscapes": "#decodeFromUrl($.email)",
+            "surrogatePair": "#decodeFromUrl('%F0%9F%98%80')",
+            "number": "#decodeFromUrl($.id)",
+            "empty": "#decodeFromUrl($.empty)"
+          },
+          "result": {
+            "reservedAndUnicode": "a b&c=d/é~-._?#+",
+            "lowercaseHex": "é/",
+            "plusIsKept": "a+b+c",
+            "formData": "a b+c",
+            "unencodedCharacters": "é ✓",
+            "withoutEscapes": "user@example.com",
+            "surrogatePair": "😀",
+            "number": "42",
+            "empty": ""
+          }
+        },
+        {
+          "name": "Decoding methods give back what the encoding methods encoded",
+          "transformer": {
+            "base64": "#encodeAsBase64($.text)->#decodeFromBase64()",
+            "base64Emoji": "#decodeFromBase64(#encodeAsBase64($.emoji))",
+            "urlSafeBase64": "#encodeAsUrlSafeBase64($.symbols)->#decodeFromBase64()",
+            "urlSafeBase64Unicode": "#decodeFromBase64(#encodeAsUrlSafeBase64($.text))",
+            "url": "#encodeAsUrl($.query)->#decodeFromUrl()",
+            "urlEmoji": "#decodeFromUrl(#encodeAsUrl($.emoji))",
+            "inLambda": "#select(#select($.items, @x: #encodeAsBase64(@x)), @x: #decodeFromBase64(@x))"
+          },
+          "result": {
+            "base64": "héllo ✓",
+            "base64Emoji": "😀",
+            "urlSafeBase64": "ü?ÿ>",
+            "urlSafeBase64Unicode": "héllo ✓",
+            "url": "a b&c=d/é~-._?#+",
+            "urlEmoji": "😀",
+            "inLambda": [ "1", "2" ]
+          }
         }
       ]
     }

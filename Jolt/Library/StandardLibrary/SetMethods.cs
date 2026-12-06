@@ -17,21 +17,24 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("union")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Union(object? value, object? other, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Union([JoltSupportedTypes(JoltTypes.Array)] object? value, [JoltSupportedTypes(JoltTypes.Array)] object? other, EvaluationContext context)
         {
             return Combine("union", value, other, context, (first, second, comparer) => first.Union(second, comparer));
         }
 
         [JoltLibraryMethod("intersect")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Intersect(object? value, object? other, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Intersect([JoltSupportedTypes(JoltTypes.Array)] object? value, [JoltSupportedTypes(JoltTypes.Array)] object? other, EvaluationContext context)
         {
             return Combine("intersect", value, other, context, (first, second, comparer) => first.Intersect(second, comparer));
         }
 
         [JoltLibraryMethod("except")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyValue)]
-        public static IJsonToken? Except(object? value, object? other, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.Array)]
+        public static IJsonToken? Except([JoltSupportedTypes(JoltTypes.Array)] object? value, [JoltSupportedTypes(JoltTypes.Array)] object? other, EvaluationContext context)
         {
             return Combine("except", value, other, context, (first, second, comparer) => first.Except(second, comparer));
         }

@@ -380,13 +380,13 @@ class JoltSignatureHelpProvider implements vscode.SignatureHelpProvider {
 		}
 
 		const signature = new vscode.SignatureInformation(
-			'#' + formatSignature(method, call.isPiped),
+			'#' + formatSignature(method, call.isPiped, { withTypes: true }),
 			method.description ? new vscode.MarkdownString(method.description) : undefined);
 
 		// Parameters are identified by their position within the label, which starts with "#name(" and separates them with ", ".
 		let start = method.name.length + 2;
 
-		signature.parameters = formatParameters(method, call.isPiped).map(label => {
+		signature.parameters = formatParameters(method, call.isPiped, { withTypes: true }).map(label => {
 			const parameter = new vscode.ParameterInformation([start, start + label.length]);
 
 			start += label.length + 2;

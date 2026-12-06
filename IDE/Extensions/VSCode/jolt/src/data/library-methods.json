@@ -11,11 +11,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "number"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -31,11 +36,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -43,6 +53,9 @@
         {
           "name": "days",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -58,11 +71,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -70,6 +88,9 @@
         {
           "name": "hours",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -85,11 +106,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -97,6 +123,9 @@
         {
           "name": "minutes",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -112,11 +141,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -124,6 +158,9 @@
         {
           "name": "months",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -139,11 +176,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -151,6 +193,9 @@
         {
           "name": "seconds",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -166,11 +211,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -178,6 +228,9 @@
         {
           "name": "years",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -193,11 +246,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -223,11 +281,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -253,11 +317,20 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string",
+        "array",
+        "object"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "array",
+            "object"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -265,6 +338,9 @@
         {
           "name": "additionalValues",
           "kind": "value",
+          "acceptedTypes": [
+            "any"
+          ],
           "isOptional": false,
           "isVariadic": true,
           "isLazy": false
@@ -280,11 +356,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "number"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -310,11 +391,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -330,11 +416,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -342,6 +433,9 @@
         {
           "name": "size",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -357,11 +451,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "instance",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -369,6 +469,9 @@
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -384,11 +487,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -414,7 +522,9 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": []
     },
     {
@@ -426,7 +536,9 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": []
     },
     {
@@ -438,11 +550,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -458,11 +576,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -479,7 +603,9 @@
       ],
       "isValueGenerator": true,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": []
     },
     {
@@ -491,11 +617,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -521,11 +652,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -541,11 +678,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -561,11 +704,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -581,11 +730,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -593,6 +747,9 @@
         {
           "name": "searchText",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -609,11 +766,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": true,
-      "returnType": "EvaluationResult?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "pathOrLiteral",
           "kind": "string",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -629,11 +791,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -641,6 +808,9 @@
         {
           "name": "other",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -656,11 +826,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "pathOrValue",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -676,11 +851,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -706,11 +886,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -726,11 +911,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -746,11 +936,18 @@
       ],
       "isValueGenerator": true,
       "isUnsafe": false,
-      "returnType": "IEnumerable<IJsonToken>",
+      "returnTypes": [
+        "array",
+        "object"
+      ],
       "parameters": [
         {
           "name": "enumeration",
           "kind": "enumeration",
+          "acceptedTypes": [
+            "array",
+            "object"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -766,11 +963,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -778,6 +980,9 @@
         {
           "name": "format",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -794,11 +999,16 @@
       ],
       "isValueGenerator": true,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "expression",
           "kind": "expression",
+          "acceptedTypes": [
+            "boolean"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": true
@@ -814,11 +1024,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "groupedArray"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -845,11 +1060,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "EvaluationResult?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "result",
           "kind": "value",
+          "acceptedTypes": [
+            "boolean",
+            "null"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -857,6 +1078,9 @@
         {
           "name": "trueExpression",
           "kind": "expression",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": true
@@ -864,6 +1088,9 @@
         {
           "name": "falseExpression",
           "kind": "expression",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": true
@@ -879,11 +1106,16 @@
       ],
       "isValueGenerator": true,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "result",
           "kind": "value",
+          "acceptedTypes": [
+            "boolean"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -899,11 +1131,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -911,6 +1149,9 @@
         {
           "name": "search",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -926,11 +1167,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -938,6 +1184,9 @@
         {
           "name": "other",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -954,11 +1203,21 @@
       ],
       "isValueGenerator": true,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "typeToCheckAgainst",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number",
+            "boolean",
+            "array",
+            "object",
+            "anyType"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -974,11 +1233,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -994,11 +1258,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1014,11 +1283,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1034,11 +1308,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1054,11 +1334,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1074,11 +1359,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "pathOrValue",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1094,11 +1384,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "pathOrValue",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1114,11 +1409,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1134,11 +1434,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1146,6 +1451,9 @@
         {
           "name": "pattern",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1161,11 +1469,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1182,11 +1495,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1194,6 +1512,9 @@
         {
           "name": "delimiter",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1209,11 +1530,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "object"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1229,11 +1555,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1259,11 +1590,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1279,11 +1616,16 @@
       ],
       "isValueGenerator": true,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "sourceAlias",
           "kind": "variableAlias",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1299,11 +1641,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "number"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1329,11 +1676,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "object"
+      ],
       "parameters": [
         {
           "name": "first",
           "kind": "value",
+          "acceptedTypes": [
+            "object"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1341,6 +1693,9 @@
         {
           "name": "second",
           "kind": "value",
+          "acceptedTypes": [
+            "object"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1356,11 +1711,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "number"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1386,11 +1746,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string",
+        "null"
+      ],
       "parameters": [
         {
           "name": "variable",
           "kind": "rangeVariable",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1406,11 +1772,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1436,11 +1807,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1466,11 +1842,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1478,6 +1860,9 @@
         {
           "name": "length",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1485,6 +1870,10 @@
         {
           "name": "padding",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": true,
           "isVariadic": false,
           "isLazy": false
@@ -1500,11 +1889,17 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1512,6 +1907,9 @@
         {
           "name": "length",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1519,6 +1917,10 @@
         {
           "name": "padding",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number"
+          ],
           "isOptional": true,
           "isVariadic": false,
           "isLazy": false
@@ -1534,11 +1936,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "dateTimeString"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1546,6 +1953,10 @@
         {
           "name": "format",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "null"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1561,11 +1972,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1584,6 +2000,9 @@
         {
           "name": "seed",
           "kind": "value",
+          "acceptedTypes": [
+            "any"
+          ],
           "isOptional": true,
           "isVariadic": false,
           "isLazy": false
@@ -1599,11 +2018,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1611,6 +2035,9 @@
         {
           "name": "pattern",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1618,6 +2045,9 @@
         {
           "name": "replacement",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1633,11 +2063,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "path",
           "kind": "variablePath",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1653,11 +2088,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1665,6 +2105,9 @@
         {
           "name": "searchText",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1672,6 +2115,9 @@
         {
           "name": "replacementText",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1687,11 +2133,18 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string",
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1707,11 +2160,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "number"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "number"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1719,6 +2177,9 @@
         {
           "name": "decimalPlaces",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1734,11 +2195,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1764,11 +2230,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "object"
+      ],
       "parameters": [
         {
           "name": "path",
           "kind": "variablePath",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1776,6 +2247,9 @@
         {
           "name": "newValue",
           "kind": "value",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1791,11 +2265,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1803,6 +2282,9 @@
         {
           "name": "count",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1818,11 +2300,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1848,11 +2335,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1875,11 +2367,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1887,6 +2384,9 @@
         {
           "name": "delimiter",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1902,11 +2402,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1914,6 +2419,9 @@
         {
           "name": "searchText",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1930,11 +2438,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1957,11 +2470,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "number"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -1987,11 +2505,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "groupedArray"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2017,11 +2540,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2029,6 +2557,9 @@
         {
           "name": "count",
           "kind": "value",
+          "acceptedTypes": [
+            "integer"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2044,11 +2575,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2074,11 +2610,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "start",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2086,6 +2627,9 @@
         {
           "name": "end",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2101,11 +2645,18 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "boolean"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number",
+            "boolean"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2121,11 +2672,18 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "decimal"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number",
+            "boolean"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2141,11 +2699,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "dateTimeString"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2161,11 +2724,18 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "integer"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string",
+            "number",
+            "boolean"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2181,11 +2751,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2201,11 +2776,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "any"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2221,11 +2801,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2241,11 +2826,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "object"
+      ],
       "parameters": [
         {
           "name": "content",
           "kind": "value",
+          "acceptedTypes": [
+            "any"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2253,6 +2843,9 @@
         {
           "name": "transformerName",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2260,6 +2853,9 @@
         {
           "name": "parameters",
           "kind": "object",
+          "acceptedTypes": [
+            "object"
+          ],
           "isOptional": true,
           "isVariadic": false,
           "isLazy": false
@@ -2275,11 +2871,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2295,11 +2896,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2315,11 +2921,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "string"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2336,11 +2947,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "body",
           "kind": "expression",
+          "acceptedTypes": [
+            "anyOrNull"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": true
@@ -2366,11 +2982,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2378,6 +2999,9 @@
         {
           "name": "other",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2393,11 +3017,16 @@
       ],
       "isValueGenerator": true,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "object"
+      ],
       "parameters": [
         {
           "name": "variable",
           "kind": "variableAlias",
+          "acceptedTypes": [
+            "object"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2414,11 +3043,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "path",
           "kind": "string",
+          "acceptedTypes": [
+            "string"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2434,11 +3068,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "object"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2454,11 +3093,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "EvaluationResult?",
+      "returnTypes": [
+        "anyOrNull"
+      ],
       "parameters": [
         {
           "name": "result",
           "kind": "value",
+          "acceptedTypes": [
+            "boolean"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2481,11 +3125,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "value",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2511,11 +3160,16 @@
       ],
       "isValueGenerator": false,
       "isUnsafe": false,
-      "returnType": "IJsonToken?",
+      "returnTypes": [
+        "array"
+      ],
       "parameters": [
         {
           "name": "first",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false
@@ -2523,6 +3177,9 @@
         {
           "name": "second",
           "kind": "value",
+          "acceptedTypes": [
+            "array"
+          ],
           "isOptional": false,
           "isVariadic": false,
           "isLazy": false

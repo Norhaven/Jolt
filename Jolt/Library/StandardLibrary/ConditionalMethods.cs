@@ -14,7 +14,8 @@ namespace Jolt.Library.StandardLibrary
     {
         [JoltLibraryMethod("if")]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.PropertyValue)]
-        public static EvaluationResult? If(object? result, [LazyEvaluation] Expression trueExpression, [LazyEvaluation] Expression falseExpression, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static EvaluationResult? If([JoltSupportedTypes(JoltTypes.Boolean | JoltTypes.Null)] object? result, [JoltSupportedTypes(JoltTypes.AnyOrNull)] [LazyEvaluation] Expression trueExpression, [JoltSupportedTypes(JoltTypes.AnyOrNull)] [LazyEvaluation] Expression falseExpression, EvaluationContext context)
         {
             var resolved = context.ResolveValueOrNullOf<object>(result);
 
@@ -41,7 +42,8 @@ namespace Jolt.Library.StandardLibrary
 
         [JoltLibraryMethod("includeIf", true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName)]
-        public static IJsonToken? IncludeIf(object? result, EvaluationContext context)
+        [return: JoltSupportedTypes(JoltTypes.AnyOrNull)]
+        public static IJsonToken? IncludeIf([JoltSupportedTypes(JoltTypes.Boolean)] object? result, EvaluationContext context)
         {
             var resolvedToken = context.ResolveValueOrNullOf<object>(result);
 
