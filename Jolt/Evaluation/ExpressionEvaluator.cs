@@ -35,6 +35,11 @@ namespace Jolt.Evaluation
         /// </summary>
         internal EvaluationObservations? Observations { get; }
 
+        /// <summary>
+        /// Gets the options that this evaluator was created with.
+        /// </summary>
+        internal JoltOptions Options => _options;
+
         public EvaluationResult Evaluate(EvaluationContext context)
         {
             var result = EvaluateExpression(context.Expression, context, isRootExpression: true);
@@ -170,6 +175,7 @@ namespace Jolt.Evaluation
                 VariableAliasExpression variable => UnwrapVariableAlias(variable, context),
                 LiteralExpression literal => UnwrapLiteralValue(literal, context),
                 InterpolatedStringExpression interpolated => EvaluateInterpolatedString(interpolated, context),
+                RegexLiteralExpression regex => throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter, regex.Text).WithSpan(regex.Span),
                 ArrayPatternSegmentExpression segment => throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern, ArrayPatternSegments.Describe(segment)),
                 PathExpression path => ExtractPath(path, context),
                 MethodCallExpression call => EndChain(ExecuteMethodCall(call, context, isRootExpression)),
@@ -958,6 +964,21 @@ namespace Jolt.Evaluation
             {
                 var parameter = call.ParameterValues[i];
                 var currentFormalParameter = (lastParameterIsVariadic && i >= lastParameterIndexFromEnd) ? call.Signature.Parameters[lastParameterIndexFromEnd] : call.Signature.Parameters[i];
+
+                // A regex literal is given to a parameter that takes a pattern as the regex it describes, which was
+                // built as it was parsed. It has no value of its own, so it can't be given to any other parameter.
+
+                if (parameter is RegexLiteralExpression regexLiteral)
+                {
+                    if (!currentFormalParameter.AcceptsRegex)
+                    {
+                        throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter, regexLiteral.Text).WithSpan(regexLiteral.Span);
+                    }
+
+                    (currentFormalParameter.IsVariadic ? variadicParameterValue : actualParameterValues).Add(regexLiteral.Regex);
+
+                    continue;
+                }
 
                 var isPipedValue = i == 0 && call.Pipe != PipeOperator.None && !currentFormalParameter.IsLazyEvaluated;
 

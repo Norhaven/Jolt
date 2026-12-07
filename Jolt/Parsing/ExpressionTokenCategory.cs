@@ -114,6 +114,8 @@ namespace Jolt.Parsing
         [Description("the end of an interpolated expression")]
         EndOfInterpolation,
         [Description("the end of an interpolated string literal")]
-        EndOfInterpolatedString
+        EndOfInterpolatedString,
+        [Description("a regex literal")]
+        RegexLiteral
     }
 }

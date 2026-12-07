@@ -1428,7 +1428,7 @@
     {
       "name": "isRegexMatch",
       "description": "Returns true if a string value matches the provided regular expression pattern, false otherwise",
-      "example": "#isRegexMatch($.some.path, '^pattern$')",
+      "example": "#isRegexMatch($.some.path, /^pattern$/i)",
       "validOn": [
         "propertyValue"
       ],
@@ -1452,7 +1452,8 @@
           "name": "pattern",
           "kind": "value",
           "acceptedTypes": [
-            "string"
+            "string",
+            "regex"
           ],
           "isOptional": false,
           "isVariadic": false,
@@ -2012,7 +2013,7 @@
     {
       "name": "regexReplace",
       "description": "Returns the string value with all occurrences of a specified regular expression pattern replaced with another value",
-      "example": "#regexReplace($.some.path, '^pattern$', 'new')",
+      "example": "#regexReplace($.some.path, /^pattern$/, 'new')",
       "validOn": [
         "propertyValue"
       ],
@@ -2036,7 +2037,8 @@
           "name": "pattern",
           "kind": "value",
           "acceptedTypes": [
-            "string"
+            "string",
+            "regex"
           ],
           "isOptional": false,
           "isVariadic": false,

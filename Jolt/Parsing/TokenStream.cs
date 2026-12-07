@@ -19,6 +19,12 @@ namespace Jolt.Parsing
         /// Gets the item consumed most recently, or the default before any are.
         /// </summary>
         internal T LastConsumed { get; private set; }
+
+        /// <summary>
+        /// Gets the item consumed most recently that isn't whitespace, or the default before any are. It's only kept
+        /// for a stream of characters.
+        /// </summary>
+        internal T LastNonWhitespaceConsumed { get; private set; }
         public int Position => _position;
         public bool IsCompleted => _isCompleted;
 
@@ -186,6 +192,12 @@ namespace Jolt.Parsing
         private bool Advance()
         {
             LastConsumed = _enumerator.Current;
+
+            if (!(LastConsumed is char character && char.IsWhiteSpace(character)))
+            {
+                LastNonWhitespaceConsumed = LastConsumed;
+            }
+
             _consumedCount++;
             return _enumerator.MoveNext();
         }

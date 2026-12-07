@@ -628,6 +628,10 @@ namespace Jolt
                         yield return issue;
                     break;
 
+                case RegexLiteralExpression regexLiteral:
+                    yield return RegexLiteralOutsideOfPatternParameterIssue(regexLiteral, path, mode);
+                    break;
+
                 case ArrayPatternSegmentExpression segment:
                     if (!_patternSegments.Contains(segment))
                     {
@@ -872,14 +876,42 @@ namespace Jolt
                 }
             }
 
-            foreach (var parameter in methodCall.ParameterValues)
+            for (var i = 0; i < methodCall.ParameterValues.Length; i++)
             {
+                var parameter = methodCall.ParameterValues[i];
+
+                // A regex literal is only checked here, where it's known which parameter it's given to. Anywhere else,
+                // ValidateExpression reports it.
+
+                if (parameter is RegexLiteralExpression regexLiteral)
+                {
+                    if (userParamCount > 0 && i < userParamCount && signature.Parameters[i].AcceptsRegex
+                        || userParamCount > 0 && i >= userParamCount && signature.Parameters[userParamCount - 1].IsVariadic && signature.Parameters[userParamCount - 1].AcceptsRegex)
+                    {
+                        continue;
+                    }
+
+                    yield return RegexLiteralOutsideOfPatternParameterIssue(regexLiteral, path, mode);
+
+                    continue;
+                }
+
                 foreach (var issue in ValidateExpression(parameter, mode, scope, path, isWithinArguments: true))
                 {
                     yield return issue;
                 }
             }
         }
+
+        private static ValidationIssue RegexLiteralOutsideOfPatternParameterIssue(RegexLiteralExpression regexLiteral, string path, EvaluationMode mode) =>
+            new ValidationIssue(
+                ValidationIssueType.InvalidArgument,
+                ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter,
+                $"Unable to use the regex literal '{regexLiteral.Text}' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace.",
+                path,
+                regexLiteral.Text,
+                mode == EvaluationMode.PropertyName,
+                regexLiteral.Span);
 
         private static ValidationIssue UndeclaredVariableIssue(RangeVariableExpression variable, string path, EvaluationMode mode) =>
             new ValidationIssue(

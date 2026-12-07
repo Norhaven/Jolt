@@ -37,6 +37,20 @@ test('commas within literals and nested brackets do not separate arguments', () 
 	assert.equal(getCallContext('#f((1, 2), ')?.argumentIndex, 1);
 });
 
+test('commas and parentheses within regex literals do not separate arguments', () => {
+	assert.equal(getCallContext('#regexReplace($.a, /(a{1,2})/, ')?.argumentIndex, 2);
+	assert.equal(getCallContext('#regexReplace($.a, /[/,)]/i, ')?.argumentIndex, 2);
+	assert.equal(getCallContext('#regexReplace($.a, /[]),]/, ')?.argumentIndex, 2, 'because a ] straight after the [ is part of the class');
+	// A slash with a backslash before it (\\ in the JSON) is part of the pattern.
+	assert.equal(getCallContext(`#regexReplace($.a, /a\\\\/,/, `)?.argumentIndex, 2);
+	assert.deepEqual(getCallContext('#isRegexMatch($.a, /a,b'), { name: 'isRegexMatch', isPiped: false, argumentIndex: 1 }, 'because the regex literal is still being written');
+});
+
+test('a slash after a value is a division rather than a regex literal', () => {
+	assert.equal(getCallContext('#roundTo($.a / 2, ')?.argumentIndex, 1);
+	assert.equal(getCallContext('#roundTo((@x) / 2, ')?.argumentIndex, 1);
+});
+
 test('the call is found from within a nested bracket in its arguments', () => {
 	assert.deepEqual(getCallContext('#f($.a, [1, '), { name: 'f', isPiped: false, argumentIndex: 1 });
 });

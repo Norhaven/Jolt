@@ -311,6 +311,16 @@ namespace Jolt.Exceptions
         [Description("JLT597")]
         UnableToUseRangeAfterInKeywordOutsideOfArrayPattern,
         [Description("JLT598")]
-        VariableCapturedForEachElementOfArrayPatternSegment
+        VariableCapturedForEachElementOfArrayPatternSegment,
+        [Description("JLT599")]
+        ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression,
+        [Description("JLT600")]
+        UnableToUseFlagInRegexLiteral,
+        [Description("JLT601")]
+        UnableToParseRegexLiteralPattern,
+        [Description("JLT602")]
+        UnableToUseRegexLiteralOutsideOfPatternParameter,
+        [Description("JLT603")]
+        UnableToFinishRegexMatchWithinTimeout
     }
 }

@@ -8,7 +8,11 @@
     "emptyInterpolation": "ExpectedExpressionWithinInterpolationInStringLiteral",
     "interpolationNotClosed": "ExpectedEndOfInterpolationInStringLiteralButFoundEndOfExpression",
     "singleClosingBrace": "UnableToUseSingleClosingBraceInStringLiteral",
-    "backslashBeforeQuote": "UnableToEscapeQuoteWithBackslashInStringLiteral"
+    "backslashBeforeQuote": "UnableToEscapeQuoteWithBackslashInStringLiteral",
+    "regexLiteralNotEnded": "ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression",
+    "regexLiteralFlag": "UnableToUseFlagInRegexLiteral",
+    "regexLiteralPattern": "UnableToParseRegexLiteralPattern",
+    "regexLiteralOutsideOfPatternParameter": "UnableToUseRegexLiteralOutsideOfPatternParameter"
   },
   "testGroups": [
     {
@@ -412,6 +416,122 @@
             "value": "#trim('a{1"
           },
           "exceptionCode": "interpolationNotClosed"
+        }
+      ]
+    },
+    {
+      "name": "Regex literals are given to a method's pattern parameter",
+      "source": {
+        "code": "123",
+        "name": "Ann",
+        "path": "/api/users",
+        "quote": "it's {x}",
+        "lines": "a\nb",
+        "phone": "(555) 123-4567",
+        "six": 6
+      },
+      "tests": [
+        {
+          "name": "A regex literal matches as its pattern and flags describe",
+          "transformer": {
+            "digits": "#isRegexMatch($.code, /^\\d{3}$/)",
+            "ignoreCase": "#isRegexMatch($.name, /^ann$/i)",
+            "caseSensitive": "#isRegexMatch($.name, /^ann$/)",
+            "multiline": "#isRegexMatch($.lines, /^b$/m)",
+            "piped": "#valueOf($.name)->#isRegexMatch(/n+/)",
+            "nullConditionalPipe": "#valueOf($.missing)?->#isRegexMatch(/n+/)"
+          },
+          "result": {
+            "digits": true,
+            "ignoreCase": true,
+            "caseSensitive": false,
+            "multiline": true,
+            "piped": true,
+            "nullConditionalPipe": null
+          }
+        },
+        {
+          "name": "Quotes and braces in a regex literal are written once, and a slash is escaped or within a character class",
+          "transformer": {
+            "quoteAndBraces": "#isRegexMatch($.quote, /^it's \\{x\\}$/)",
+            "escapedSlash": "#isRegexMatch($.path, /^\\/api\\/users$/)",
+            "slashInClass": "#isRegexMatch($.path, /^[/a-z]+$/)",
+            "closingBracketFirstInClass": "#isRegexMatch(']', /^[]a]$/)"
+          },
+          "result": {
+            "quoteAndBraces": true,
+            "escapedSlash": true,
+            "slashInClass": true,
+            "closingBracketFirstInClass": true
+          }
+        },
+        {
+          "name": "A regex literal can be the pattern of a replacement",
+          "transformer": {
+            "digitsOnly": "#regexReplace($.phone, /\\D/, '')",
+            "swapped": "#regexReplace('123-4567', /(\\d{3})-(\\d{4})/, '$2 $1')",
+            "ignoreCase": "#regexReplace($.name, /a/i, 'E')"
+          },
+          "result": {
+            "digitsOnly": "5551234567",
+            "swapped": "4567 123",
+            "ignoreCase": "Enn"
+          }
+        },
+        {
+          "name": "A slash after a value is still a division",
+          "transformer": {
+            "afterMethod": "#valueOf($.six) / 2",
+            "inParentheses": "(12 / $.six)",
+            "asArgument": "#roundTo($.six / 4, 1)"
+          },
+          "result": {
+            "afterMethod": 3,
+            "inParentheses": 2,
+            "asArgument": 1.5
+          }
+        },
+        {
+          "name": "A regex literal given to a parameter that doesn't take a pattern throws an exception",
+          "transformer": {
+            "value": "#trim(/a+/)"
+          },
+          "exceptionCode": "regexLiteralOutsideOfPatternParameter"
+        },
+        {
+          "name": "A regex literal that isn't an argument throws an exception",
+          "transformer": {
+            "value": "#length([1, /a+/])"
+          },
+          "exceptionCode": "regexLiteralOutsideOfPatternParameter"
+        },
+        {
+          "name": "A regex literal without its closing slash throws an exception",
+          "transformer": {
+            "value": "#isRegexMatch($.code, /\\d+)"
+          },
+          "exceptionCode": "regexLiteralNotEnded"
+        },
+        {
+          "name": "A regex literal with an unknown flag throws an exception",
+          "transformer": {
+            "value": "#isRegexMatch($.code, /\\d+/g)"
+          },
+          "exceptionCode": "regexLiteralFlag"
+        },
+        {
+          "name": "A regex literal with an invalid pattern throws an exception",
+          "transformer": {
+            "value": "#isRegexMatch($.code, /(\\d+/)"
+          },
+          "exceptionCode": "regexLiteralPattern"
+        },
+        {
+          "name": "A regex literal without a pattern throws an exception",
+          "transformer": {
+            "value": "#isRegexMatch($.code, //)"
+          },
+          "exceptionCode": "regexLiteralPattern"
         }
       ]
     }

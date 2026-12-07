@@ -141,7 +141,14 @@ namespace Jolt.Testing.Unit
             new object[] { "#trim('a{'b{@missing}'}')", "@missing" },
             new object[] { "#trim('Hi {#nope()}')", "#nope" },
             new object[] { "#trim('a{}b')", "}" },
-            new object[] { "#trim('a{$.a $.b}')", "$.b" });
+            new object[] { "#trim('a{$.a $.b}')", "$.b" },
+            new object[] { "#trim(/a+/)", "/a+/" },
+            new object[] { "#length([1, /a+/i])", "/a+/i" },
+            new object[] { "#isRegexMatch($.a, /a+/, /b/)", "#isRegexMatch" },
+            new object[] { "#isRegexMatch($.a, /a(/)", "/a(/" },
+            new object[] { "#isRegexMatch($.a, //)", "//" },
+            new object[] { "#isRegexMatch($.a, /a/ig)", "g" },
+            new object[] { "#isRegexMatch($.a, /a)", "/a)" });
 
         public static IEnumerable<object[]> GetArrayPatternsWithSegmentIssues() => ForEachTestType(
             new object[] { "[_, 2 in 3..5, 7]", "2 in 3..5" },
@@ -269,6 +276,40 @@ namespace Jolt.Testing.Unit
             var span = issue.Span ?? throw new InvalidOperationException("The issue should have a span.");
 
             expression.Substring(span.Start, span.Length).Should().Be(expectedText, "because that is the part of the expression with the issue");
+        }
+
+        public static IEnumerable<object[]> GetRegexLiteralUses() => ForEachTestType(
+            new object[] { @"#isRegexMatch($.a, /^\d{3}$/i)", null },
+            new object[] { "#valueOf($.a)->#isRegexMatch(/[/a-z]+/)", null },
+            new object[] { @"#regexReplace($.a, /\D/, '')", null },
+            new object[] { "#valueOf($.a) / 2", null },
+            new object[] { "#trim(/a+/)", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "#regexReplace($.a, /a/, /b/)", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "#isRegexMatch($.a, (/a/))", null },
+            new object[] { "#isRegexMatch($.a, /a)", ExceptionCode.ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression },
+            new object[] { "#isRegexMatch($.a, /a/g)", ExceptionCode.UnableToUseFlagInRegexLiteral },
+            new object[] { "#isRegexMatch($.a, /a/ii)", ExceptionCode.UnableToUseFlagInRegexLiteral },
+            new object[] { "#isRegexMatch($.a, /[a/)", ExceptionCode.ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression },
+            new object[] { "#isRegexMatch($.a, /a{2,1}/)", ExceptionCode.UnableToParseRegexLiteralPattern });
+
+        [Theory]
+        [MemberData(nameof(GetRegexLiteralUses))]
+        public void ValidateTransformer_WithRegexLiteral_ShouldOnlyAllowItAsAPatternArgument(TestType testType, string expression, ExceptionCode? expectedCode)
+        {
+            var context = CreateContext(testType);
+            var transformer = context.JsonTokenReader.Read($"{{ \"result\": {System.Text.Json.JsonSerializer.Serialize(expression)} }}").AsObject();
+
+            var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+
+            if (expectedCode is null)
+            {
+                issues.Length.Should().Be(0, "because a regex literal can be given to a parameter that takes a pattern");
+            }
+            else
+            {
+                issues.Length.Should().Be(1, "because there's one problem with the regex literal");
+                issues[0].Code.Should().Be(expectedCode.Value, "because that's the problem with the regex literal");
+            }
         }
 
         [Theory]

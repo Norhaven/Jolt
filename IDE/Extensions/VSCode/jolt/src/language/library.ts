@@ -40,7 +40,8 @@ export type JoltType =
 	| 'nullType'
 	| 'objectType'
 	| 'arrayType'
-	| 'anyType';
+	| 'anyType'
+	| 'regex';
 
 /**
  * Formats the types of value a parameter accepts or a method returns for a signature, separated by " | " (e.g.

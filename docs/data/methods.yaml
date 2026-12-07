@@ -10,7 +10,7 @@
 # Longer prose for a method goes in data/method-details/<name>.md.
 #
 # Parameter type vocabulary: path | value | string | integer | number | boolean | array | object |
-#   range | lambda | statement | pattern | any. "path | value" means a JSON Path or an evaluated value.
+#   range | lambda | statement | pattern | regex | any. "path | value" means a JSON Path or an evaluated value.
 
 categories:
   paths: Paths and existence
@@ -682,12 +682,22 @@ methods:
     signature: "#isRegexMatch(value, pattern)"
     parameters:
       - { name: value, type: path | string, description: "The string to test." }
-      - { name: pattern, type: string, description: "A .NET regular expression." }
+      - { name: pattern, type: string | regex, description: "A .NET regular expression, as a [regex literal](../../../guide/syntax/#regex-literals) such as `/^\\d{3}$/i`, or as a string." }
     validIn: [property-value]
+    notes:
+      - Matching stops with [`JLT603`](../../errors/jlt603/) if it takes longer than the regex match timeout, which is one second unless the host [sets another](../../../host/options/#regex-match-timeout).
     examples:
       - title: Letters then digits
         source: { "code": "abc123" }
-        transformer: { "result": "#isRegexMatch($.code, '^[a-z]+[0-9]+$')" }
+        transformer: { "result": "#isRegexMatch($.code, /^[a-z]+\\d{3}$/)" }
+        output: { "result": true }
+      - title: Ignoring case
+        source: { "code": "ABC123" }
+        transformer: { "result": "#isRegexMatch($.code, /^[a-z]+\\d+$/i)" }
+        output: { "result": true }
+      - title: A pattern given as a string
+        source: { "code": "abc123", "pattern": "^[a-z]+[0-9]+$" }
+        transformer: { "result": "#isRegexMatch($.code, $.pattern)" }
         output: { "result": true }
     related: [regexReplace]
 
@@ -697,14 +707,20 @@ methods:
     signature: "#regexReplace(value, pattern, replacement)"
     parameters:
       - { name: value, type: path | string, description: "The string to search." }
-      - { name: pattern, type: string, description: "A .NET regular expression." }
-      - { name: replacement, type: string, description: "The replacement text." }
+      - { name: pattern, type: string | regex, description: "A .NET regular expression, as a [regex literal](../../../guide/syntax/#regex-literals) such as `/\\d+/`, or as a string." }
+      - { name: replacement, type: string, description: "The replacement text, which can refer to the groups that the pattern captures, such as `$1`." }
     validIn: [property-value]
+    notes:
+      - Matching stops with [`JLT603`](../../errors/jlt603/) if it takes longer than the regex match timeout, which is one second unless the host [sets another](../../../host/options/#regex-match-timeout).
     examples:
       - title: Mask digits
         source: { "code": "a1b2" }
-        transformer: { "result": "#regexReplace($.code, '[0-9]', '_')" }
+        transformer: { "result": "#regexReplace($.code, /\\d/, '_')" }
         output: { "result": "a_b_" }
+      - title: Reorder captured groups
+        source: { "date": "2024-01-15" }
+        transformer: { "result": "#regexReplace($.date, /(\\d{4})-(\\d{2})-(\\d{2})/, '$3/$2/$1')" }
+        output: { "result": "15/01/2024" }
     related: [replace, isRegexMatch]
 
   - name: joinWith

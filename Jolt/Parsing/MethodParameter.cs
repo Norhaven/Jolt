@@ -22,6 +22,12 @@ namespace Jolt.Parsing
         /// </summary>
         public bool AcceptsLambda { get; internal set; }
 
+        /// <summary>
+        /// Gets whether a standard library method's parameter takes a pattern that may be given as a regex literal
+        /// (e.g. #isRegexMatch's pattern), which the method is then given as a <see cref="System.Text.RegularExpressions.Regex"/>.
+        /// </summary>
+        public bool AcceptsRegex { get; internal set; }
+
         public MethodParameter(Type type, string name, bool isLazyEvaluated, bool isVariadic, bool isOptional, object? optionalDefaultValue, bool isDelegate)
         {
             Type = type;

@@ -13,6 +13,7 @@ import { createTokenizer, EXPRESSION_START } from './jolt-tokenizer.js';
 // Grammar rule → CSS class. Rules not listed here (e.g. punctuation) are left uncolored.
 const CLASS_FOR_RULE = {
 	'string-literal': 'cm-jolt-string',
+	'regex-literal': 'cm-jolt-regex',
 	method: 'cm-jolt-method',
 	variable: 'cm-jolt-variable',
 	path: 'cm-jolt-path',

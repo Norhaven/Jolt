@@ -15,6 +15,7 @@ A transformer is ordinary JSON. Jolt looks for **expressions** inside its proper
 | `$...` | A JSON Path into the source document | `$.order.items` |
 | `@name` | A [range variable](../variables/) | `@total` |
 | `'text'` | A [string literal](#string-literals), which is always text, even when it looks like a path (e.g. `'$.a'`), except for any [expressions between `{` and `}`](#interpolated-expressions) | `'hello {@name}'` |
+| `/pattern/` | A [regex literal](#regex-literals), the pattern of a method such as `#isRegexMatch` | `/^\d{3}$/i` |
 | `->` | [Pipe](../methods-and-piping/#piping) a value into a method's first parameter | `@x->#length()` |
 | `?->` | [Pipe](../null-handling/) a value only when it isn't null, otherwise skip the rest of the chain | `@x.name?->#trim()` |
 | `@x: ...` | A [lambda](../lambdas/) | `@x: @x.price > 10` |
@@ -77,9 +78,39 @@ Each value is written as text like this:
 
 Any expression can go between the braces, including method calls, operators, variables, and string and object literals of their own, whose quotes and braces don't end it. For example, `'Tags: {#joinWith($.tags, ', ')}'` joins the tags with a comma.
 
-Braces meant as text are written twice, including those of a regular expression, such as `'\d{{3}}'` for `\d{3}`. So `'{{@x}}'` is the text `{@x}`, and `'{{{@x}}}'` is the value of `@x` in braces. Within the expression itself, braces aren't doubled, so `'{ { 'a': 1 }}'` ends an object literal and then the expression.
+Braces meant as text are written twice, including those of a regular expression, such as `'\d{{3}}'` for `\d{3}`, which a [regex literal](#regex-literals) avoids. So `'{{@x}}'` is the text `{@x}`, and `'{{{@x}}}'` is the value of `@x` in braces. Within the expression itself, braces aren't doubled, so `'{ { 'a': 1 }}'` ends an object literal and then the expression.
 
 Braces that are empty or hold more than one expression are an error ([`JLT591`](../../reference/errors/jlt591/)), as are a `{` that's never closed ([`JLT590`](../../reference/errors/jlt590/)) and a `}` of text that isn't doubled ([`JLT592`](../../reference/errors/jlt592/)).
+
+## Regex literals
+
+A regex literal is a regular expression between slashes, such as `/^\d{3}$/`, which can be given as the pattern of [`#isRegexMatch`](../../reference/library/isregexmatch/) and [`#regexReplace`](../../reference/library/regexreplace/). Its pattern is written as .NET reads it: unlike in a string literal, braces and quotes are written once and never start an interpolated expression. A backslash still needs writing as `\\` in the transformer's JSON, as it does in any JSON string:
+
+```jolt
+{
+    "isCode": "#isRegexMatch($.code, /^[A-Z]{3}-\\d{4}$/)",
+    "isYes": "#isRegexMatch($.answer, /^(y|yes)$/i)",
+    "digitsOnly": "#regexReplace($.phone, /\\D/, '')"
+}
+```
+
+For a `code` of `ABC-1234`, an `answer` of `Yes` and a `phone` of `(555) 123-4567`, these give `true`, `true` and `5551234567`.
+
+A `/` that's part of the pattern is written with a backslash before it (`\/`, or `\\/` in JSON), unless it's within a character class, such as `[/]`. A literal can't be empty (`//`).
+
+The letters after the closing `/` are its flags, in any order:
+
+| Flag | Meaning |
+| ---- | ------- |
+| `i` | Ignore case, by the rules of no particular culture |
+| `m` | Multiline: `^` and `$` match at the start and end of each line |
+| `s` | Single line: `.` matches a newline too |
+| `x` | Ignore whitespace in the pattern, and allow comments after `#` |
+| `n` | Explicit capture: only named groups, such as `(?<year>\d{4})`, capture |
+
+A `/` starts a regex literal only straight after the `(` or `,` before a method's argument, where it can't be a division, so `#valueOf($.total) / 2` still divides. A regex literal isn't a JSON value, so it can only be the argument for a parameter that takes a pattern, which lists `regex` among the types it accepts. Anywhere else, such as in an array literal or as a property's value, it's an error ([`JLT602`](../../reference/errors/jlt602/)). A pattern built from the source as the transformer runs is given as a string instead, such as `#isRegexMatch($.code, $.pattern)`.
+
+The pattern is checked when the expression is parsed, so a pattern that isn't valid is reported before the transformer runs ([`JLT601`](../../reference/errors/jlt601/)), as are a literal without its closing `/` ([`JLT599`](../../reference/errors/jlt599/)) and a flag that isn't one of these ([`JLT600`](../../reference/errors/jlt600/)). Matching a pattern, whether a regex literal or a string, stops with [`JLT603`](../../reference/errors/jlt603/) if it takes longer than the [regex match timeout](../../host/options/#regex-match-timeout), which is one second unless the host sets another.
 
 ## Where expressions appear
 

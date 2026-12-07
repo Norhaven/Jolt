@@ -85,16 +85,33 @@ const jsonEscapes: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b:
  * text like any other character. An expression interpolated in a literal, between a single '{' and its '}' (e.g. the
  * @x.name of 'Hi {@x.name}'), is outside of it, so its characters are passed to the callback, though the braces around
  * it aren't.
+ *
+ * A regex literal (e.g. /^\d{3}$/i) is skipped as a whole too, as Jolt reads it: a '/' straight after a '(' or ','
+ * starts one, which runs to the next '/' that isn't escaped with a backslash or within a character class (e.g. [/]),
+ * followed by its flags.
  */
 export function forEachOutsideLiterals(expression: string, callback: (index: number) => number | void): void {
 	// What the characters are within: a literal, or an expression (the whole one, or one interpolated in a literal),
 	// with how many of the braces of its own object literals are open, so that its closing '}' can be told from theirs.
 	const within: { isLiteral: boolean; openBraces: number }[] = [{ isLiteral: false, openBraces: 0 }];
 
+	// The character before the current one that isn't whitespace, which tells a regex literal's '/' from a division.
+	let previous = '';
+
 	for (let i = 0; i < expression.length;) {
-		const length = expression[i] !== '\\' ? 1 : expression[i + 1] === 'u' ? 6 : 2;
+		const length = jsonCharacterLength(expression, i);
 		const current = length === 1 ? expression[i] : decodeJsonEscape(expression.substr(i, length));
 		const innermost = within[within.length - 1];
+
+		if (!innermost.isLiteral && current === '/' && (previous === '(' || previous === ',')) {
+			i = endOfRegexLiteral(expression, i + length);
+			previous = '/';
+			continue;
+		}
+
+		if (!/\s/.test(current)) {
+			previous = current;
+		}
 
 		if (innermost.isLiteral) {
 			// Quotes and braces can't be written as JSON escape sequences, so a doubled one is two characters in a row.
@@ -129,6 +146,57 @@ export function forEachOutsideLiterals(expression: string, callback: (index: num
 
 		i += length;
 	}
+}
+
+/** The number of characters of raw JSON string text that the character at the given index takes (e.g. 2 for \"). */
+function jsonCharacterLength(expression: string, index: number): number {
+	return expression[index] !== '\\' ? 1 : expression[index + 1] === 'u' ? 6 : 2;
+}
+
+/**
+ * Finds where a regex literal ends, given the index just after its opening '/': just past its closing '/' and any
+ * flags, or the end of the expression when it has no closing '/'. A backslash escapes the character after it, and a
+ * '/' within a character class is part of it, as is a ']' straight after the class's '[' or '[^' (e.g. []a]).
+ */
+function endOfRegexLiteral(expression: string, start: number): number {
+	// The number of characters read within the character class that the pattern is in, if it's in one, not counting a
+	// '^' straight after its '['.
+	let classRead: number | undefined;
+	let isClassNegated = false;
+
+	for (let i = start; i < expression.length;) {
+		const length = jsonCharacterLength(expression, i);
+		const current = length === 1 ? expression[i] : decodeJsonEscape(expression.substr(i, length));
+
+		i += length;
+
+		if (current === '\\') {
+			i += i < expression.length ? jsonCharacterLength(expression, i) : 0;
+
+			if (classRead !== undefined) {
+				classRead++;
+			}
+		} else if (classRead !== undefined) {
+			if (current === '^' && classRead === 0 && !isClassNegated) {
+				isClassNegated = true;
+			} else if (current === ']' && classRead > 0) {
+				classRead = undefined;
+			} else {
+				classRead++;
+			}
+		} else if (current === '[') {
+			classRead = 0;
+			isClassNegated = false;
+		} else if (current === '/') {
+			while (i < expression.length && /[A-Za-z0-9]/.test(expression[i])) {
+				i++;
+			}
+
+			return i;
+		}
+	}
+
+	return expression.length;
 }
 
 function decodeJsonEscape(sequence: string): string {

@@ -1,11 +1,11 @@
 ---
 title: Options
-description: Configuring error handling, logging, unsafe methods and execution tracing with JoltOptions.
+description: Configuring error handling, logging, unsafe methods, regex match timeouts and execution tracing with JoltOptions.
 sidebar:
   order: 7
 ---
 
-`JoltOptions` controls how a transformer behaves when it runs: how errors are handled, whether it logs what it's doing, whether unsafe methods are allowed, and whether method calls are timed. Pass it as the last argument when you create the transformer:
+`JoltOptions` controls how a transformer behaves when it runs: how errors are handled, whether it logs what it's doing, whether unsafe methods are allowed, how long a regular expression may take to match, and whether method calls are timed. Pass it as the last argument when you create the transformer:
 
 ```csharp
 using Jolt;
@@ -25,10 +25,11 @@ var transformer = JoltJsonTransformer.DefaultWith<TransformerMethods>(transforme
 | [`WithLooseErrorHandling()`](#error-handling) | Strict | An error leaves out the part of the output that it happened in, instead of failing the whole transformation. |
 | [`WithLogging(ILoggerFactory)`](#logging) | No logging | Jolt logs its progress and its errors with your logger factory. |
 | [`WithUnsafeAllowed()`](#unsafe-methods) | Not allowed | Unsafe methods, such as [`#eval`](../../reference/library/eval/), can be used. |
+| [`WithRegexMatchTimeout(TimeSpan)`](#regex-match-timeout) | One second | How long a regular expression may take to match one value before it stops with an error. |
 | [`WithExecutionTracing()`](#execution-tracing) | Off | Every method call is timed, for [execution tracing](../execution-tracing/). |
 | [`WithEvaluationObserver(IEvaluationObserver)`](#evaluation-observers) | None | Each expression, and each part of one, is given to your observer with its value and time. |
 
-The options can be read back from the `ErrorMode`, `LoggerFactory`, `IsLoggingEnabled`, `AllowUnsafeEvaluations` and `IsExecutionTracingEnabled` properties.
+The options can be read back from the `ErrorMode`, `LoggerFactory`, `IsLoggingEnabled`, `AllowUnsafeEvaluations`, `RegexMatchTimeout` and `IsExecutionTracingEnabled` properties.
 
 ## Error handling
 
@@ -101,6 +102,18 @@ Some library methods are unsafe, because they can run expressions that aren't wr
 Only allow unsafe methods when both the transformers and the documents they read are trusted.
 
 `Validate()` reports every use of an unsafe method as an `UnsafeMethodUsage` issue, whether or not unsafe methods are allowed, so leave out issues of that type if your application allows them. In the VS Code extension, the `jolt.validation.allowUnsafeMethods` setting does the same.
+
+## Regex match timeout
+
+A regular expression with nested quantifiers, such as `^(a|aa)+$`, can backtrack through so many ways of matching some text that it takes minutes or longer to fail. So that one value can't hold up a transformation, [`#isRegexMatch`](../../reference/library/isregexmatch/) and [`#regexReplace`](../../reference/library/regexreplace/) stop with [`JLT603`](../../reference/errors/jlt603/) when a match takes longer than the regex match timeout. That's one second by default, which is far longer than a reasonable pattern takes on any likely value, and applies to [regex literals](../../guide/syntax/#regex-literals) and patterns given as strings alike.
+
+`WithRegexMatchTimeout(TimeSpan)` sets another timeout, which is positive and less than 24 days, or `Regex.InfiniteMatchTimeout` for no time limit:
+
+```csharp
+var options = JoltOptions.Default.WithRegexMatchTimeout(TimeSpan.FromMilliseconds(200));
+```
+
+The timeout is for each match, so `#isRegexMatch` called for each element of an array can take up to the timeout for each one. A shorter timeout is worth setting when patterns or the text they're matched against come from people you don't trust, such as a pattern in the source document. The default is `JoltOptions.DefaultRegexMatchTimeout`.
 
 ## Execution tracing
 

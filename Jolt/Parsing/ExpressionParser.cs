@@ -37,7 +37,8 @@ namespace Jolt.Parsing
                 new LiteralExpressionParser(reader, atomParser),
                 new InterpolatedStringExpressionParser(reader, atomParser),
                 new TypeLiteralExpressionParser(reader, atomParser),
-                new DiscardExpressionParser(reader, atomParser)
+                new DiscardExpressionParser(reader, atomParser),
+                new RegexLiteralExpressionParser(reader, atomParser)
             };
 
             atomParser.AvailableParsers = availableParsers;

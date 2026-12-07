@@ -14,6 +14,9 @@
           "include": "#string-literal"
         },
         {
+          "include": "#regex-literal"
+        },
+        {
           "include": "#method"
         },
         {
@@ -45,6 +48,10 @@
     "string-literal": {
       "name": "string.quoted.single.jolt",
       "match": "'(?:[^'\"\\\\]|\\\\.)*'"
+    },
+    "regex-literal": {
+      "name": "string.regexp.jolt",
+      "match": "(?<=[(,]|[(,]\\s|[(,]\\s\\s)/(?:\\\\{4}|\\\\{1,2}[^\\\\]|\\[\\^?\\]?(?:\\\\{4}|\\\\{1,2}[^\\\\]|[^\\\\\\]])*\\]|[^\\\\/\\[])+/[imsxn]*"
     },
     "method": {
       "match": "(#)([A-Za-z_][A-Za-z0-9_]*)",

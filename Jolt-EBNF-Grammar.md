@@ -173,12 +173,40 @@ argument-list
     = argument { "," argument }
     ;
 
-### An argument is one of: a general value expression, a lambda, or a
-### bare range expression (for slice / substring parameters).
+### An argument is one of: a general value expression, a lambda, a
+### bare range expression (for slice / substring parameters), or a
+### regex literal (for a parameter that takes a pattern).
 argument
     = lambda-expression
     | range-expression             (* only where a range is the sole argument *)
+    | regex-literal                (* only for a pattern parameter (JLT602) *)
     | value-expression
+    ;
+
+### A regex literal is a .NET regular expression between slashes, e.g.
+### /^\d{3}$/i, read as it's written: quotes and braces are written
+### once and never interpolate.  A "/" starts one only straight after
+### the "(" or "," before an argument, where it can't be a division.
+### A backslash escapes the character after it, so a "/" in the
+### pattern is written "\/", and a "/" within a character class (e.g.
+### [/]) is part of it, as is a "]" straight after the class's "[" or
+### "[^".  The pattern can't be empty, and must be a valid regular
+### expression (JLT601).  It ends at its closing "/" (JLT599), followed
+### by any flags, each given once (JLT600): i (ignore case), m
+### (multiline), s (single line), x (ignore pattern whitespace) and n
+### (explicit capture).
+regex-literal
+    = "/" regex-part { regex-part } "/" { regex-flag }
+    ;
+
+regex-part
+    = "\" ? any character ?
+    | "[" [ "^" ] [ "]" ] { "\" ? any character ? | ? any character except "]" ? } "]"
+    | ? any character except "/", "\" and "[" ?
+    ;
+
+regex-flag
+    = "i" | "m" | "s" | "x" | "n"
     ;
 
 

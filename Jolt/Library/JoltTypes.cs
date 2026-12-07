@@ -70,6 +70,12 @@ namespace Jolt.Library
         /// <summary>The 'array' type keyword, as #is matches a value's type against it.</summary>
         ArrayType = 1 << 15,
 
+        /// <summary>
+        /// A regex literal (e.g. <c>/^\d{3}$/i</c>), for a parameter that takes a pattern. It isn't a JSON value, so
+        /// it isn't part of <see cref="Any"/>, and it can only be given as the argument for a parameter that accepts it.
+        /// </summary>
+        Regex = 1 << 16,
+
         /// <summary>Any JSON number.</summary>
         Number = Integer | Decimal,
 

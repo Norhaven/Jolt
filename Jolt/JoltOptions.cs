@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Jolt
 {
@@ -16,6 +17,11 @@ namespace Jolt
         /// options may be applied with the provided instance builder methods to change that and/or set other options. 
         /// </summary>
         public static JoltOptions Default => new JoltOptions { ErrorMode = JoltErrorMode.Strict };
+
+        /// <summary>
+        /// Gets the regex match timeout that Jolt uses unless another is set with <see cref="WithRegexMatchTimeout"/>, which is one second.
+        /// </summary>
+        public static TimeSpan DefaultRegexMatchTimeout { get; } = TimeSpan.FromSeconds(1);
 
         /// <summary>
         /// Gets the error mode that Jolt will operate under, either strict or loose error handling.
@@ -47,6 +53,13 @@ namespace Jolt
         /// Gets the observer that Jolt gives each expression it evaluates to, with its result and how long it took, if any.
         /// </summary>
         public IEvaluationObserver? EvaluationObserver { get; private set; }
+
+        /// <summary>
+        /// Gets how long a library method may spend matching a regular expression against one value before it stops
+        /// with an error, which is <see cref="DefaultRegexMatchTimeout"/> unless set with <see cref="WithRegexMatchTimeout"/>.
+        /// It's <see cref="Regex.InfiniteMatchTimeout"/> when matching has no time limit.
+        /// </summary>
+        public TimeSpan RegexMatchTimeout { get; private set; } = DefaultRegexMatchTimeout;
 
         private JoltOptions() 
         { 
@@ -111,6 +124,31 @@ namespace Jolt
         public JoltOptions WithEvaluationObserver(IEvaluationObserver observer)
         {
             EvaluationObserver = observer ?? throw new ArgumentNullException(nameof(observer));
+
+            return this;
+        }
+
+        /// <summary>
+        /// Specifies how long a library method, such as #isRegexMatch or #regexReplace, may spend matching a regular
+        /// expression against one value before it stops with an error. This guards against a pattern that backtracks
+        /// heavily on some text, which could otherwise take minutes or longer to match, such as one written by a user or
+        /// taken from the source document. It's one second by default.
+        /// </summary>
+        /// <param name="timeout">The time allowed for each match, which is positive and less than 24 days, or <see cref="Regex.InfiniteMatchTimeout"/> to have no time limit.</param>
+        /// <returns>An instance of <see cref="JoltOptions"/> with the regex match timeout applied.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The timeout is zero, negative (other than <see cref="Regex.InfiniteMatchTimeout"/>), or 24 days or longer.</exception>
+        public JoltOptions WithRegexMatchTimeout(TimeSpan timeout)
+        {
+            // These are the bounds that Regex itself accepts for a match timeout.
+
+            var isInRange = timeout > TimeSpan.Zero && timeout.TotalMilliseconds < int.MaxValue - 1;
+
+            if (!isInRange && timeout != Regex.InfiniteMatchTimeout)
+            {
+                throw new ArgumentOutOfRangeException(nameof(timeout), timeout, "The regex match timeout must be positive and less than 24 days, or Regex.InfiniteMatchTimeout for no time limit.");
+            }
+
+            RegexMatchTimeout = timeout;
 
             return this;
         }

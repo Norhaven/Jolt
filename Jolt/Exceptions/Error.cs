@@ -72,7 +72,11 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToUseRangeAfterInKeywordOutsideOfArrayPattern] = "Unable to use a range after 'in' for variable '{0}' outside of an array pattern, since only a segment of an array pattern can have a range after 'in' (e.g. '[{0} in ..]')",
             [ExceptionCode.ArrayPatternSegmentBoundsCanNeverMatch] = "The array pattern segment '{0}' can never match an array, since {1}",
             [ExceptionCode.VariableCapturedForEachElementOfArrayPatternSegment] = "The variable '{0}' would be captured once for each element that the array pattern segment '{1}' matches, so only the last element's value would be kept, since the segment can match more than one element",
-            [ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern] = "Unable to use the array pattern segment '{0}' outside of an array pattern in #is, since it only describes elements to match"
+            [ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern] = "Unable to use the array pattern segment '{0}' outside of an array pattern in #is, since it only describes elements to match",
+            [ExceptionCode.ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression] = "Expected '/' to end the regex literal '{0}', but found the end of the expression instead",
+            [ExceptionCode.UnableToUseFlagInRegexLiteral] = "Unable to use '{0}' as a flag of the regex literal '{1}', since each flag is one of i (ignore case), m (multiline), s (single line), x (ignore pattern whitespace) or n (explicit capture), given once",
+            [ExceptionCode.UnableToParseRegexLiteralPattern] = "Unable to parse the pattern of the regex literal '{0}', {1}",
+            [ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter] = "Unable to use the regex literal '{0}' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace"
         };
 
         private static readonly Dictionary<ExceptionCode, string> _resolutionErrorsByCode = new Dictionary<ExceptionCode, string>
@@ -167,7 +171,9 @@ namespace Jolt.Exceptions
             [ExceptionCode.UnableToDivideByZero] = "Unable to divide by zero, found zero as the right operand of the '{0}' operator",
             [ExceptionCode.UnableToPerformNumericLibraryCallOnNonNumericValue] = "Unable to use method '{0}' with a value that isn't a number, found a value of type '{1}'",
             [ExceptionCode.UnableToRegisterMethodWithSameNameAsStandardLibraryMethod] = "Unable to register method '{0}' with the name or alias '{1}', which is the name of a standard library method",
-            [ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern] = "Unable to use the array pattern segment '{0}' outside of an array pattern in #is, since it only describes elements to match"
+            [ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern] = "Unable to use the array pattern segment '{0}' outside of an array pattern in #is, since it only describes elements to match",
+            [ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter] = "Unable to use the regex literal '{0}' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace",
+            [ExceptionCode.UnableToFinishRegexMatchWithinTimeout] = "Unable to finish matching the pattern '{0}' within the regex match timeout of {1}, which may mean that it backtracks heavily on this text. Simplify the pattern, or set a longer timeout with JoltOptions.WithRegexMatchTimeout"
         };
 
         public static JoltException CreateParsingErrorFrom(ExceptionCode code, Exception? innerException, params object[] parameters)

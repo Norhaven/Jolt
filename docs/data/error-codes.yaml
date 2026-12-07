@@ -1362,7 +1362,7 @@ codes:
       Within a string literal, a single `{` starts an interpolated expression and its `}` ends it, so a brace that's part of the text is written twice: `{{` for `{` and `}}` for `}`. A `}` on its own in the text has no `{` to end, so it's an error rather than being taken as text, which would make `}}` mean something different from what it seems to.
 
       A pair of single braces isn't reported, since it's an interpolated expression. So the braces of a regular expression need doubling too, or `'\d{3}'` is the text `\d3`, with the `3` as an expression.
-    fix: 'Write the `}` twice (`}}`), along with any `{` that goes with it, such as `''\d{{3}}''` for `\d{3}`.'
+    fix: 'Write the `}` twice (`}}`), along with any `{` that goes with it, such as `''\d{{3}}''` for `\d{3}`. The pattern of `#isRegexMatch` or `#regexReplace` can be a [regex literal](../../../guide/syntax/#regex-literals) instead, such as `/\d{3}/`, where braces are written once.'
     example:
       source: {}
       transformer: { "smiley": "(':-}')" }
@@ -1452,3 +1452,85 @@ codes:
       transformer: { "#match($.people as @p) into 'result'": [ { "#is([{ 'name': @name } in ..])": "@name" }, { "#default()": "'not found'" } ] }
       fixed: { "#match($.people as @p) into 'result'": [ { "#is([{ 'name': @name }, _ in ..])": "@name" }, { "#default()": "'not found'" } ] }
     see: [guide/pattern-matching, "#is"]
+
+  - code: JLT599
+    name: ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression
+    summary: A regex literal has no `/` to end it.
+    message: "Expected '/' to end the regex literal '…', but found the end of the expression instead"
+    details: |
+      A `/` straight after the `(` or `,` before a method's argument starts a regex literal, such as the `/^\d{3}$/` of `#isRegexMatch($.code, /^\d{3}$/)`, which runs to the next `/`. A `/` that's part of the pattern is written with a backslash before it (`\/`), and one within a character class, such as `[/]`, is part of the class. So a `/` that was meant to end the literal but has a backslash before it, or is within an unclosed `[`, leaves the literal without an end.
+
+      In a transformer, the backslash is itself written twice to escape it in JSON, so `\/` is written as `\/`.
+    fix: Add the `/` that ends the regex literal, after its pattern and before any flags, such as `/\d+/` rather than `/\d+`.
+    example:
+      source: { "code": "123" }
+      transformer: { "isCode": "#isRegexMatch($.code, /^\\d+$)" }
+      fixed: { "isCode": "#isRegexMatch($.code, /^\\d+$/)" }
+    see: [guide/syntax, "#isRegexMatch"]
+
+  - code: JLT600
+    name: UnableToUseFlagInRegexLiteral
+    summary: A regex literal has a flag that Jolt doesn't recognize, or has the same flag twice.
+    message: "Unable to use '…' as a flag of the regex literal '…', since each flag is one of i (ignore case), m (multiline), s (single line), x (ignore pattern whitespace) or n (explicit capture), given once"
+    details: |
+      The letters straight after a regex literal's closing `/` are its flags, which set how its pattern matches:
+
+      | Flag | Meaning |
+      | ---- | ------- |
+      | `i` | Ignore case, by the rules of no particular culture. |
+      | `m` | Multiline: `^` and `$` match at the start and end of each line, rather than only of the text. |
+      | `s` | Single line: `.` matches a newline too. |
+      | `x` | Ignore whitespace in the pattern, and allow comments after `#`. |
+      | `n` | Explicit capture: only named groups, such as `(?<year>\d{4})`, capture. |
+
+      Each can be given once, in any order. Flags from other languages, such as JavaScript's `g`, `u` or `y`, aren't recognized, since every match in Jolt is already over the whole text: `#regexReplace` replaces every match, for example.
+    fix: Remove the flag, or use one of `i`, `m`, `s`, `x` and `n` once each.
+    example:
+      source: { "name": "Ann Smith" }
+      transformer: { "first": "#regexReplace($.name, / .*/g, '')" }
+      fixed: { "first": "#regexReplace($.name, / .*/, '')" }
+    see: [guide/syntax, "#regexReplace"]
+
+  - code: JLT601
+    name: UnableToParseRegexLiteralPattern
+    summary: The pattern of a regex literal isn't a valid regular expression, or is empty.
+    message: "Unable to parse the pattern of the regex literal '…', …"
+    details: |
+      A regex literal's pattern is read as a .NET regular expression when the expression is parsed, so a pattern that isn't valid, such as one with an unclosed group, `/(\d+/`, is reported then, before the transformer runs, along with the reason .NET gives. A regex literal with nothing between its slashes, `//`, has no pattern, so it's reported too.
+
+      A pattern given as a string literal instead, such as `'(\d+'`, is only read as the transformer runs.
+    fix: Correct the pattern, such as by closing a group or escaping a character that has a meaning of its own (`\(`, `\[` or `\.`).
+    example:
+      source: { "code": "123" }
+      transformer: { "isCode": "#isRegexMatch($.code, /^(\\d+$/)" }
+      fixed: { "isCode": "#isRegexMatch($.code, /^(\\d+)$/)" }
+    see: [guide/syntax, "#isRegexMatch"]
+
+  - code: JLT602
+    name: UnableToUseRegexLiteralOutsideOfPatternParameter
+    summary: A regex literal was used somewhere other than as the argument for a parameter that takes a pattern.
+    message: "Unable to use the regex literal '…' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace"
+    details: |
+      A regex literal, such as `/^\d{3}$/`, describes a pattern to match, so it isn't a JSON value. It can only be given straight to a parameter that takes a pattern, such as the `pattern` of [`#isRegexMatch`](../../library/isregexmatch/) or [`#regexReplace`](../../library/regexreplace/), and not to any other parameter, or as an element of an array literal, an operand or a property's value. A parameter that takes one shows `regex` among the types it accepts.
+
+      A pattern that has to be built as the transformer runs, such as from a value in the source, is given as a string instead.
+    fix: Give the regex literal to a parameter that takes a pattern, or give the pattern as a string literal, with any braces and quotes in it written twice.
+    example:
+      source: { "code": "123" }
+      transformer: { "isCode": "#isRegexMatch(/^\\d+$/, $.code)" }
+      fixed: { "isCode": "#isRegexMatch($.code, /^\\d+$/)" }
+    see: [guide/syntax, "#isRegexMatch"]
+
+  - code: JLT603
+    name: UnableToFinishRegexMatchWithinTimeout
+    summary: Matching a regular expression took longer than the regex match timeout.
+    message: "Unable to finish matching the pattern '…' within the regex match timeout of … ms, which may mean that it backtracks heavily on this text. Simplify the pattern, or set a longer timeout with JoltOptions.WithRegexMatchTimeout"
+    details: |
+      [`#isRegexMatch`](../../library/isregexmatch/) and [`#regexReplace`](../../library/regexreplace/) stop matching a pattern against a value once it's taken longer than the [regex match timeout](../../../host/options/#regex-match-timeout), which is one second unless the host sets another with `JoltOptions.WithRegexMatchTimeout`. It applies to [regex literals](../../../guide/syntax/#regex-literals) and patterns given as strings alike.
+
+      A pattern rarely takes that long unless it backtracks heavily: a quantifier within a group that's repeated, such as `(a+)+`, `(a|aa)+` or `(\w+\s?)*`, can try so many ways of matching text that nearly matches that it takes minutes or longer to fail. Like any error raised within a method, it reaches your application as [`JLT541`](../jlt541/), with this one as its inner exception, and `#try`'s `@e.code` is `JLT603`.
+    fix: Rewrite the pattern so that each part of the text can only be matched one way, such as `^a+$` rather than `^(a|aa)+$`, or have the host set a longer timeout if the text is long and the pattern is sound.
+    example:
+      expression: "#isRegexMatch($.text, /^(a|aa)+$/)"
+      fixedExpression: "#isRegexMatch($.text, /^a+$/)"
+    see: [host/options, "#isRegexMatch", "#regexReplace"]

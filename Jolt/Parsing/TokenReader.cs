@@ -382,6 +382,100 @@ namespace Jolt.Parsing
         }
 
         /// <summary>
+        /// The flags that can follow a regex literal's closing "/" (e.g. the "i" of "/abc/i").
+        /// </summary>
+        internal const string RegexLiteralFlags = "imsxn";
+
+        /// <summary>
+        /// Checks whether the "/" at the current position starts a regex literal rather than being a division operator.
+        /// A regex literal is only ever the argument of a method, so it's one straight after the "(" or "," before an
+        /// argument, where a division operator could never be, since there's no value before it to divide.
+        /// </summary>
+        private static bool IsWhereRegexLiteralStarts(ITokenStream<char> stream)
+        {
+            var previous = (stream as TokenStream<char>)?.LastNonWhitespaceConsumed;
+
+            return previous == ExpressionToken.OpenParentheses || previous == ExpressionToken.Comma;
+        }
+
+        /// <summary>
+        /// Reads a regex literal (e.g. "/^\d{3}$/i") from its opening "/", up to its closing "/" and any flags after it.
+        /// The pattern is everything between them, as it's written: a backslash escapes the character after it, so a
+        /// "/" in the pattern is written as "\/", which .NET reads as a "/", and a "/" within a character class (e.g.
+        /// "[/]") is part of it too. Neither a quote nor a brace means anything else, so neither is written twice. The
+        /// token's value is the literal as it's written, which the parser splits into its pattern and flags.
+        /// </summary>
+        private ExpressionToken TokenForRegexLiteral(ITokenStream<char> stream)
+        {
+            const char Backslash = '\\';
+
+            var start = OffsetOf(stream);
+            var text = new StringBuilder();
+
+            text.Append(stream.ConsumeCurrent());
+
+            // Where the character class that the pattern is within starts in the text, if it's within one. A "]" straight
+            // after its "[" or "[^" is part of the class, as .NET reads it (e.g. "[]a]"), rather than ending it.
+            var classStart = default(int?);
+
+            while (true)
+            {
+                if (stream.IsCompleted)
+                {
+                    throw _messageProvider.CreateErrorFor<TokenReader>(MessageCategory.Parsing, ExceptionCode.ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression, text.ToString())
+                        .WithSpan(start is int from && OffsetOf(stream) is int to ? ExpressionSpan.FromBounds(from, to) : default(ExpressionSpan?));
+                }
+
+                var current = stream.ConsumeCurrent();
+
+                text.Append(current);
+
+                if (current == Backslash)
+                {
+                    if (!stream.IsCompleted)
+                    {
+                        text.Append(stream.ConsumeCurrent());
+                    }
+                }
+                else if (classStart is int openingBracket)
+                {
+                    var isFirstInClass = text.Length - 1 == openingBracket + 1 || (text.Length - 1 == openingBracket + 2 && text[openingBracket + 1] == ExpressionToken.Caret);
+
+                    if (current == ExpressionToken.CloseSquareBracket && !isFirstInClass)
+                    {
+                        classStart = default;
+                    }
+                }
+                else if (current == ExpressionToken.OpenSquareBracket)
+                {
+                    classStart = text.Length - 1;
+                }
+                else if (current == ExpressionToken.ForwardSlash)
+                {
+                    break;
+                }
+            }
+
+            var literal = text.ToString();
+
+            while (!stream.IsCompleted && char.IsLetterOrDigit(stream.CurrentToken))
+            {
+                var flagStart = OffsetOf(stream);
+                var flag = stream.ConsumeCurrent();
+
+                if (RegexLiteralFlags.IndexOf(flag) < 0 || text.ToString(literal.Length, text.Length - literal.Length).IndexOf(flag) >= 0)
+                {
+                    throw _messageProvider.CreateErrorFor<TokenReader>(MessageCategory.Parsing, ExceptionCode.UnableToUseFlagInRegexLiteral, flag, text.ToString() + flag)
+                        .WithSpan(flagStart is int at ? new ExpressionSpan(at, 1) : default(ExpressionSpan?));
+                }
+
+                text.Append(flag);
+            }
+
+            return WithSpanFrom(start, stream, new ExpressionToken(text.ToString(), ExpressionTokenCategory.RegexLiteral));
+        }
+
+        /// <summary>
         /// Reads a string literal from its opening quote. A literal without a "{" that starts an interpolated expression
         /// is a single token. One with them (e.g. 'Hello {@x.name}!') is read as its start, each piece of its text, the
         /// tokens of each expression between "{" and "}", and its end, so that every token keeps its place in the
@@ -719,7 +813,9 @@ namespace Jolt.Parsing
             }
             else if (stream.CurrentToken == ExpressionToken.ForwardSlash)
             {
-                yield return TokenFromCurrent(stream, ExpressionTokenCategory.Division);
+                yield return IsWhereRegexLiteralStarts(stream)
+                    ? TokenForRegexLiteral(stream)
+                    : TokenFromCurrent(stream, ExpressionTokenCategory.Division);
             }
             else if (stream.CurrentToken == ExpressionToken.Percent)
             {
