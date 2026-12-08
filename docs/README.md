@@ -1,6 +1,6 @@
 # Jolt documentation site
 
-The source for https://norhaven.github.io/Jolt/, built with [Astro Starlight](https://starlight.astro.build).
+The source for https://joltlang.com/, built with [Astro Starlight](https://starlight.astro.build).
 
 ```sh
 npm install
@@ -17,7 +17,7 @@ npm run build    # static site in dist/
 | Jolt syntax highlighting | `src/grammars/` |
 | Sidebar | `astro.config.mjs` |
 
-The [playground](https://norhaven.github.io/Jolt/playground/) needs its WebAssembly engine built once (requires the .NET 10 SDK):
+The [playground](https://joltlang.com/playground/) needs its WebAssembly engine built once (requires the .NET 10 SDK):
 
 ```sh
 npm run engine   # dotnet publish playground/ and copy it into public/playground/engine/
