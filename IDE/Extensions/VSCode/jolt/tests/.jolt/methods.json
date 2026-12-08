@@ -3,6 +3,7 @@
     "methods": [
         {
             "name": "exampleCustomMethod",
+            "namespace": "test",
             "description": "This is an example of a custom method that takes a string and a lambda",
             "example": "#exampleCustomMethod('some string', @x: @x.someProperty)",
             "returnType": "SomeType",
@@ -19,6 +20,7 @@
         },
         {
             "name": "exampleCustomMethodWithTwoLambdaParameters",
+            "namespace": "test",
             "description": "This is an example of a custom method that takes a string and two lambdas",
             "example": "#exampleCustomMethodWithTwoLambdaParameters('some string', @first;@second: @first + @second)",
             "returnType": "SomeType",

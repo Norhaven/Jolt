@@ -42,3 +42,14 @@ var transformer = JoltJsonTransformer.DefaultWith(transformerJson, null, new[] {
 The transformer can then call `#greet(#valueOf($.name))` or `#sumOf(#valueOf($.numbers), @x: @x * 2)`.
 
 A delegate whose last parameter is a `params` array accepts any number of arguments for it. When that array (or any parameter) is of type `object`, a lambda argument is passed as the `LambdaMethod` itself rather than being rejected.
+
+## Namespaces
+
+`WithNamespace` gives a copy of any registration that's scoped to a [namespace](../external-methods/#namespaces), so that transformers can call it by its qualified name:
+
+```csharp
+var shout = MethodRegistration.FromDelegate("shout", (string value) => value.ToUpperInvariant()).WithNamespace("acme");
+var trim = MethodRegistration.FromStaticMethod(typeof(TransformerMethods), nameof(TransformerMethods.TrimDots), "trim").WithNamespace("acme");
+```
+
+The transformer can then call `#acme.shout(...)`, or `#shout(...)` when no other method has that name. The second is only called as `#acme.trim(...)`, since `#trim(...)` calls the standard library's [`#trim`](../../reference/library/trim/).

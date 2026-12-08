@@ -1,8 +1,13 @@
 import { ExpressionContext } from './context';
-import { formatJoltTypes, LibraryMethod, LibraryParameter, libraryVersion, MethodTarget } from './library';
+import { formatJoltTypes, getQualifiedName, LibraryMethod, LibraryParameter, libraryVersion, MethodTarget, resolveMethod } from './library';
 
 export interface MethodCompletion {
 	method: LibraryMethod;
+	/**
+	 * The name that the snippet calls the method by: its name alone, or its qualified name (e.g. "acme.reverse") when
+	 * it's in a namespace and its name alone calls another method or doesn't say which, or a namespace is being typed.
+	 */
+	name: string;
 	/** The text to insert, in VS Code snippet syntax. */
 	snippet: string;
 	/** The number of characters before the cursor that the snippet replaces (the partially typed method name). */
@@ -15,7 +20,7 @@ export interface MethodCompletionOptions {
 	includeUnsafeMethods: boolean;
 }
 
-const methodAfterHash = /(->\s*)?#(\w*)$/;
+const methodAfterHash = /(->\s*)?#([\w.]*)$/;
 const afterPipe = /->\s*$/;
 
 const targetDisplayNames: Record<MethodTarget, string> = {
@@ -43,15 +48,24 @@ export function getMethodCompletions(
 
 	const isPiped = isAfterPipeOnly || afterHash?.[1] !== undefined;
 
+	// Once a namespace is being typed (e.g. "#acme."), only methods in a namespace are offered, by their qualified names.
+	const isQualified = afterHash?.[2].includes('.') === true;
+
 	return methods
 		.filter(x => options.includeUnsafeMethods || !x.isUnsafe)
 		.filter(x => isValidAt(x, context.target, isPiped))
-		.map(x => ({
-			method: x,
-			snippet: buildSnippet(x, context.target, isPiped, isAfterPipeOnly),
-			replaceLength: afterHash?.[2].length ?? 0,
-			isPiped
-		}));
+		.filter(x => !isQualified || x.namespace)
+		.map(x => {
+			const name = isQualified || (x.namespace && resolveMethod(methods, x.name) !== x) ? getQualifiedName(x) : x.name;
+
+			return {
+				method: x,
+				name,
+				snippet: buildSnippet(x, name, context.target, isPiped, isAfterPipeOnly),
+				replaceLength: afterHash?.[2].length ?? 0,
+				isPiped
+			};
+		});
 }
 
 export interface SignatureOptions {
@@ -97,10 +111,15 @@ function getLambdaVariables(parameter: LibraryParameter): string[] {
  * Formats a method's documentation as Markdown.
  */
 export function formatDocumentation(method: LibraryMethod): string {
-	const sections = ['```\n#' + formatSignature(method, false, { withTypes: true }) + '\n```'];
+	const namespace = method.namespace ? `${method.namespace}.` : '';
+	const sections = ['```\n#' + namespace + formatSignature(method, false, { withTypes: true }) + '\n```'];
 
 	if (method.description) {
 		sections.push(method.description);
+	}
+
+	if (method.namespace) {
+		sections.push(`*Namespace:* \`${method.namespace}\` (called as \`#${getQualifiedName(method)}\`, or as \`#${method.name}\` when no other method has that name)`);
 	}
 
 	if (method.example) {
@@ -138,7 +157,7 @@ function canBePiped(method: LibraryMethod): boolean {
 	return first !== undefined && (first.kind === 'value' || first.kind === 'string' || first.kind === 'object');
 }
 
-function buildSnippet(method: LibraryMethod, target: MethodTarget, isPiped: boolean, includeHash: boolean): string {
+function buildSnippet(method: LibraryMethod, name: string, target: MethodTarget, isPiped: boolean, includeHash: boolean): string {
 	let tabStop = 1;
 
 	const placeholder = (text: string) => `\${${tabStop++}:${escapeSnippetText(text)}}`;
@@ -149,7 +168,7 @@ function buildSnippet(method: LibraryMethod, target: MethodTarget, isPiped: bool
 		.map(x => formatArgument(x, placeholder))
 		.join(', ');
 
-	let snippet = `${includeHash ? '#' : ''}${method.name}(${args})`;
+	let snippet = `${includeHash ? '#' : ''}${name}(${args})`;
 
 	if (method.isValueGenerator && target === 'propertyName') {
 		snippet += ` into '${placeholder('name')}'`;

@@ -301,3 +301,30 @@ test('a refreshed file is read again and its changes are picked up', async () =>
 		['/p/a/.jolt/methods.json', true]
 	]);
 });
+
+test('methods may be in a namespace, which may share a standard library method\'s name', () => {
+	const file = parse({ methods: [{ name: 'valueOf', namespace: 'acme' }, { name: 'shout', namespace: 'acme.text' }, { name: 'shout' }] });
+
+	assert.deepEqual(file.problems, []);
+	assert.deepEqual(file.methods.map(x => [x.namespace, x.name]), [['acme', 'valueOf'], ['acme.text', 'shout'], [undefined, 'shout']]);
+});
+
+test('invalid namespaces and methods repeated within a namespace are ignored', () => {
+	const file = parse({ methods: [{ name: 'a', namespace: 'acme-x' }, { name: 'b', namespace: 'acme.' }, { name: 'c', namespace: 1 }, { name: 'd', namespace: 'acme' }, { name: 'd', namespace: 'acme' }] });
+
+	assert.deepEqual(file.methods.map(x => x.name), ['d']);
+	assert.equal(file.problems.length, 4);
+	assert.match(file.problems[0].message, /"namespace" must be/);
+	assert.match(file.problems[3].message, /"acme\.d" is already defined/);
+});
+
+test('a closer methods file replaces a method with the same qualified name only', async () => {
+	const { resolver } = createResolver({
+		'a/.jolt/methods.json': JSON.stringify({ methods: [{ name: 'shout', namespace: 'acme', description: 'closer' }] }),
+		'.jolt/methods.json': JSON.stringify({ methods: [{ name: 'shout', namespace: 'acme', description: 'further' }, { name: 'shout', description: 'unscoped' }] })
+	});
+
+	const methods = await resolver.getMethods(['a/.jolt/methods.json', '.jolt/methods.json']);
+
+	assert.deepEqual(methods.map(x => x.description), ['closer', 'unscoped']);
+});

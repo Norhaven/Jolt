@@ -260,7 +260,7 @@ function isStatementPosition(expression: string): boolean {
 		const current = expression[i];
 
 		if (current === '(') {
-			const name = /#(\w+)\s*$/.exec(expression.slice(0, i))?.[1];
+			const name = /#([\w.]+)\s*$/.exec(expression.slice(0, i))?.[1];
 
 			groups.push({ isTransparent: !name, isWhen: name === 'when', parameter: 0 });
 		} else if (current === '[' || current === '{') {
@@ -272,7 +272,7 @@ function isStatementPosition(expression: string): boolean {
 		}
 	});
 
-	return !/->\s*#?\w*$/.test(expression) && groups.every(x => x.isTransparent || (x.isWhen && x.parameter > 0));
+	return !/->\s*#?[\w.]*$/.test(expression) && groups.every(x => x.isTransparent || (x.isWhen && x.parameter > 0));
 }
 
 function isValueOfKey(node: Node, keyPattern: RegExp): boolean {

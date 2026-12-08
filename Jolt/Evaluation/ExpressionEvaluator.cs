@@ -1432,11 +1432,12 @@ namespace Jolt.Evaluation
 
         /// <summary>
         /// Gets the name that a method is called by in a transformer (e.g. "foreach" rather than the .NET name
-        /// "LoopOnArrayOrObjectAtPath"), or its .NET name when it has no alias.
+        /// "LoopOnArrayOrObjectAtPath"), qualified by its namespace when it has one (e.g. "acme.reverse"), or its .NET
+        /// name when it has no alias.
         /// </summary>
         private static string GetReportedName(MethodSignature method)
         {
-            return string.IsNullOrWhiteSpace(method.Alias) ? method.Name : method.Alias;
+            return string.IsNullOrWhiteSpace(method.Alias) ? method.Name : method.QualifiedAlias;
         }
     }
 }

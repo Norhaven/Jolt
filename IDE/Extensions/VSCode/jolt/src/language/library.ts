@@ -76,6 +76,11 @@ export interface LibraryParameter {
 
 export interface LibraryMethod {
 	name: string;
+	/**
+	 * The namespace that a custom method is scoped to (e.g. "acme" or "acme.orders"), when it's in one. Standard library
+	 * methods are never in a namespace.
+	 */
+	namespace?: string;
 	description?: string;
 	example?: string;
 	validOn: MethodTarget[];
@@ -116,3 +121,41 @@ export const libraryMethods: readonly LibraryMethod[] = manifest.methods as Libr
  * language server validates with, as both are built from the same source when the extension is packaged.
  */
 export const libraryVersion: string = manifest.joltVersion;
+
+/** A namespace: one or more names of letters and digits, separated by dots (e.g. "acme" or "acme.orders"). */
+export const namespacePattern = /^[\p{L}\p{Nd}]+(?:\.[\p{L}\p{Nd}]+)*$/u;
+
+/**
+ * Gets the name that always calls a method: its name qualified by its namespace (e.g. "acme.reverse"), or just its
+ * name when it isn't in one.
+ */
+export function getQualifiedName(method: Pick<LibraryMethod, 'name' | 'namespace'>): string {
+	return method.namespace ? `${method.namespace}.${method.name}` : method.name;
+}
+
+/**
+ * Finds the method that a call by the given name (without the leading "#") calls, as Jolt resolves it. A qualified
+ * name (e.g. "acme.reverse") calls the method in that namespace. A name alone calls a standard library method first,
+ * then a custom method outside of any namespace, and then a method in a namespace, but only when just one namespace
+ * has a method with that name.
+ */
+export function resolveMethod(methods: readonly LibraryMethod[], name: string): LibraryMethod | undefined {
+	const named = methods.filter(x => x.name === name);
+
+	return named.find(x => x.source === undefined)
+		?? named.find(x => !x.namespace)
+		?? (named.length === 1 ? named[0] : undefined)
+		?? (name.includes('.') ? methods.find(x => x.namespace && getQualifiedName(x) === name) : undefined);
+}
+
+/**
+ * Gets the namespaced methods that a call by the given name alone could mean, when it calls none of them because just
+ * the name doesn't say which (it's in more than one namespace), or because a standard library method or a custom method
+ * outside of any namespace has the name.
+ */
+export function getShadowedNamespacedMethods(methods: readonly LibraryMethod[], name: string): LibraryMethod[] {
+	const resolved = resolveMethod(methods, name);
+
+	return methods.filter(x => x.namespace && x.name === name && x !== resolved);
+}
+

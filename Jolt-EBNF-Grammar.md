@@ -166,8 +166,15 @@ method-call
     ;
 
 method-name
-    = identifier
+    = identifier { "." identifier }
     ;
+
+### A method in a namespace may be called by its qualified name, its
+### namespace and its own name separated by dots (e.g. #acme.shout(…)
+### or #acme.orders.total(…)). A name alone calls a standard library
+### method first, then an external method outside of any namespace,
+### then the one external method in a namespace with that name (JLT606
+### when more than one namespace has it).
 
 argument-list
     = argument { "," argument }

@@ -91,11 +91,13 @@ As an example of a `methods.json` file, you could create one that looks like thi
 
 Each method may also include an optional `returnType` property with the method's C# return type (e.g. `"returnType": "OrderSummary"`), which is shown alongside its documentation in completions and on hover. Similarly, a parameter whose `kind` is `lambda` may include an optional `lambdaVariables` array naming the one or two variables it binds (e.g. `"lambdaVariables": ["acc", "current"]` for a `Func<>` with two inputs), which is shown in the method's signature (e.g. `@acc;@current: combiner`) and used for the placeholders when completing it. Lambdas without it are shown with a single `@x` variable.
 
+A method registered in a namespace (with `[JoltExternalMethod(Namespace = "acme")]` or `MethodRegistration.WithNamespace("acme")`) gives it in an optional `namespace` property (e.g. `{ "name": "padStart", "namespace": "acme" }`). Transformers can call it by its qualified name (`#acme.padStart(...)`), or by its name alone when no standard library method, custom method outside of any namespace, or method in another namespace has that name, as Jolt resolves it. Completions offer it by its name alone when that calls it, and by its qualified name otherwise or once a namespace is typed (e.g. `#acme.`). Hover shows its namespace, and qualified names are colored as one method name.
+
 After creating the file, it would then be accessible to a transformer within that folder or a subfolder, like this:
 
 ![Custom Methods Completion](images/custom-method-completions.gif)
 
-It's also important to note that any updates to the `methods.json` file will only be picked up by this extension when the file is saved. Unsaved definitions will not be loaded. Additionally, transformers opened from outside the workspace will only check their own folder and that file isn't watched for changes, meaning that any changes there will need to reload the VSCode window to be applied. As a last caveat, any custom methods whose name collides with a defined Jolt standard library method will be ignored (as per Jolt's execution rules) and will not be available in your transformer completions or on-hover behavior.
+It's also important to note that any updates to the `methods.json` file will only be picked up by this extension when the file is saved. Unsaved definitions will not be loaded. Additionally, transformers opened from outside the workspace will only check their own folder and that file isn't watched for changes, meaning that any changes there will need to reload the VSCode window to be applied. As a last caveat, any custom methods outside of a namespace whose name collides with a defined Jolt standard library method will be ignored (as per Jolt's execution rules) and will not be available in your transformer completions or on-hover behavior. Give such a method its `namespace` instead.
 
 ### Validation
 
@@ -138,6 +140,12 @@ When no file is found, Go to Definition opens the `methods.json` entry that list
 Some validation problems come with quick fixes (`Ctrl+.`, or the light bulb):
 * **Unknown methods:** change the call to a method with a similar name (e.g. `#valeuOf` to `#valueOf`), or add the method to the closest applicable `.jolt/methods.json` file (creating one in the transformer's folder if there isn't one). The new entry's parameters are inferred from the call, including lambdas and the variables they bind, and the file opens on it so that you can fill in its description.
 * **Undeclared variables:** change the reference to a variable in scope with a similar name, or declare the variable just before the property that uses it.
+* **A name in several namespaces** (`JLT606`): change the call to the qualified name of one of the methods (e.g. `#shout` to `#acme.shout`).
+
+On a call to a custom method in a namespace, the light bulb also offers to add or remove its namespace, for that call or for every call by the same name in the file:
+* **Qualify with its namespace:** `#shout(...)` becomes `#acme.shout(...)`.
+* **Remove the namespace:** `#acme.shout(...)` becomes `#shout(...)`, when the name alone calls the same method.
+* **Call the method in a namespace instead:** when a name alone calls a standard library method or a custom method outside of any namespace, but a method in a namespace has it too, the call can be changed to the qualified name (e.g. `#padStart(...)` to `#acme.padStart(...)`). This is how a transformer gets back to calling your method after a new version of Jolt adds a standard library method with its name.
 
 ### Refactorings
 
@@ -189,7 +197,7 @@ To return a value for particular arguments, give a mock `cases`, each with the `
 
 Arguments are compared as JSON, so numbers match by value (`2` matches `2.0`) and objects match in any property order, and a call must have the same number of arguments as the case. A missing value (e.g. `$.missing`) is `null`. A lambda argument matches anything, since a mock never calls it, so you can put `null` in its place. When no case matches and there's no `returns` beside the cases, the preview reports the call's arguments, ready to copy into a new case.
 
-New input files include a mock to fill in for each custom method that the transformer calls (from your `.jolt/methods.json` files, in a trusted workspace). Calling a custom method from a `methods.json` file that has no mock is reported in the preview. A mock for a standard library method is ignored, since Jolt doesn't allow a custom method with the same name as a standard library method, and the preview warns about it.
+New input files include a mock to fill in for each custom method that the transformer calls (from your `.jolt/methods.json` files, in a trusted workspace). Calling a custom method from a `methods.json` file that has no mock is reported in the preview. A mock for a standard library method is ignored, since Jolt doesn't allow a custom method with the same name as a standard library method outside of a namespace, and the preview warns about it. A custom method in a namespace is mocked by its qualified name (e.g. `"acme.padStart"`), however the transformer calls it.
 
 The preview runs transformers with the language server, so it needs validation to be turned on. If it's off when you open a preview, you'll be asked whether to turn it on. Transformers that take longer than 10 seconds to run are reported as timed out, and Jolt test files (with a `testGroups` array) can't be previewed.
 

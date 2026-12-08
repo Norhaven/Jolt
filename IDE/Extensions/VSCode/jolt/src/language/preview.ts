@@ -1,5 +1,6 @@
 import { parse, ParseError } from 'jsonc-parser';
 import { describeSlowest, EvaluationSummary, SlowExpression } from './evaluations';
+import { getQualifiedName, LibraryMethod, libraryMethods, resolveMethod } from './library';
 
 /**
  * The file name ending of transformers, whose name before it (the prefix) names the folder of their preview inputs.
@@ -264,16 +265,45 @@ export function validateInputName(typed: string, existingNames: readonly string[
 }
 
 /**
- * Gets the names of the methods that a transformer calls, in the order that they're first called.
+ * Gets the names of the methods that a transformer calls, as they're written (qualified by a namespace, when they are),
+ * in the order that they're first called.
  */
 export function getCalledMethodNames(transformerText: string): string[] {
 	const names = new Set<string>();
 
-	for (const match of transformerText.matchAll(/#([A-Za-z_][A-Za-z0-9_]*)\s*\(/g)) {
+	for (const match of transformerText.matchAll(/#([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*)\s*\(/g)) {
 		names.add(match[1]);
 	}
 
 	return [...names];
+}
+
+/**
+ * Gets the qualified names (e.g. "acme.reverse") of the custom methods that a transformer calls, given the qualified
+ * names of those available to it, in the order that they're first called. A call by a name alone is to the method that
+ * Jolt resolves it to, so it's to none of them when a standard library method has the name.
+ */
+export function getCalledCustomMethods(transformerText: string, customMethods: readonly string[]): string[] {
+	const custom = customMethods.map((x): LibraryMethod => {
+		const separator = x.lastIndexOf('.');
+
+		return {
+			name: x.slice(separator + 1),
+			...(separator > 0 ? { namespace: x.slice(0, separator) } : {}),
+			validOn: ['propertyValue'],
+			isValueGenerator: false,
+			isUnsafe: false,
+			parameters: [],
+			source: ''
+		};
+	});
+	const methods = [...libraryMethods, ...custom];
+	const called = getCalledMethodNames(transformerText)
+		.map(x => resolveMethod(methods, x))
+		.filter((x): x is LibraryMethod => x !== undefined && x.source !== undefined)
+		.map(getQualifiedName);
+
+	return [...new Set(called)];
 }
 
 /**

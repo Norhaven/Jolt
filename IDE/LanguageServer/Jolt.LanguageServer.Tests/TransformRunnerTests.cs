@@ -1,4 +1,4 @@
-using Jolt.LanguageServer.Preview;
+﻿using Jolt.LanguageServer.Preview;
 using Jolt.LanguageServer.Validation;
 using System.Linq;
 using System.Text.Json;
@@ -283,6 +283,20 @@ namespace Jolt.LanguageServer.Tests
             Assert.Equal(1, Output(result).GetProperty("a").GetInt32());
             Assert.Contains(result.Warnings, x => x.Contains("'broken' (broken.jolt.json) has 1 error"));
             Assert.Contains(result.Warnings, x => x.Contains("'test' is a Jolt test file (test.jolt.json)"));
+        }
+
+        [Fact]
+        public void Run_WithNamespacedMethods_CallsTheirMocksByEitherName()
+        {
+            const string transformer = "{ \"a\": \"#acme.trim($.text)\", \"b\": \"#trim($.text)\", \"c\": \"#region($.text)\" }";
+            const string inputFile = "{ \"input\": { \"text\": \" x \" }, \"mocks\": { \"acme.trim\": { \"returns\": \"mocked\" }, \"acme.region\": { \"returns\": \"EMEA\" } } }";
+            var context = new DocumentContext(new[] { "acme.trim", "acme.region" }, null);
+
+            var output = Output(Run(transformer, inputFile, context));
+
+            Assert.Equal("mocked", output.GetProperty("a").GetString());
+            Assert.Equal("x", output.GetProperty("b").GetString());
+            Assert.Equal("EMEA", output.GetProperty("c").GetString());
         }
     }
 }

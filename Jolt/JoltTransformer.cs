@@ -410,13 +410,7 @@ namespace Jolt
 
         protected static IEnumerable<MethodRegistration> GetExternalMethodRegistrationsFrom<T>()
         {
-            var type = typeof(T);
-            var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance);
-
-            return from method in methods
-                   let attribute = method.GetCustomAttribute<JoltExternalMethodAttribute>()
-                   where attribute != null
-                   select method.IsStatic ? MethodRegistration.FromStaticMethod(type, method.Name, attribute.Name) : MethodRegistration.FromInstanceMethod(method.Name, attribute.Name);
+            return Registrar.GetAttributedMethodRegistrations(typeof(T));
         }
 
         private void OpenStreamingTransformer(StreamingOptions? streamingOptions, Action<JoltStreamingTransformer<TContext>> useTransformer)

@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
 import { getExpressionContext } from './language/context';
 import { methodsFileName } from './language/customMethods';
+import { getQualifiedName } from './language/library';
+import { getQualificationFixes } from './language/qualifiedNames';
 import { addToMethodsFile, getDeclarationInsertion, getSimilarNames, inferParameters, MethodsFileEntry } from './language/quickFixes';
 import { getVariablesInScopeAt } from './language/variables';
 
@@ -9,8 +11,10 @@ import { getVariablesInScopeAt } from './language/variables';
 const unknownMethodCode = 'JLT108';
 /** The language server's code for a reference to a variable that isn't in scope. */
 const undeclaredVariableCode = 'JLT562';
+/** The language server's code for a call by a name that methods in more than one namespace have. */
+const ambiguousNamespaceCode = 'JLT606';
 
-const methodName = /^(#?)([A-Za-z_]\w*)$/;
+const methodName = /^(#?)([A-Za-z_]\w*(?:\.\w+)*)$/;
 const variableName = /^(@?)([\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]*)$/u;
 
 /**
@@ -24,7 +28,9 @@ class AddMethodAction extends vscode.CodeAction {
 
 /**
  * Offers quick fixes for the language server's diagnostics: similar names for unknown methods and undeclared
- * variables, adding an unknown method to a methods file, and declaring an undeclared variable.
+ * variables, adding an unknown method to a methods file, and declaring an undeclared variable. It also offers adding
+ * or removing the namespace of a call to a method in a namespace, and calling a method in a namespace instead of the
+ * method that the name alone calls (or doesn't say).
  */
 export class JoltCodeActionProvider implements vscode.CodeActionProvider<vscode.CodeAction> {
 	static readonly metadata: vscode.CodeActionProviderMetadata = { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] };
@@ -32,8 +38,8 @@ export class JoltCodeActionProvider implements vscode.CodeActionProvider<vscode.
 	constructor(private readonly methods: CustomMethodsService) {
 	}
 
-	async provideCodeActions(document: vscode.TextDocument, _range: vscode.Range, context: vscode.CodeActionContext): Promise<vscode.CodeAction[]> {
-		const actions: vscode.CodeAction[] = [];
+	async provideCodeActions(document: vscode.TextDocument, range: vscode.Range, context: vscode.CodeActionContext): Promise<vscode.CodeAction[]> {
+		const actions: vscode.CodeAction[] = await this.getQualificationActions(document, range, context);
 
 		for (const diagnostic of context.diagnostics) {
 			switch (getCode(diagnostic)) {
@@ -47,6 +53,34 @@ export class JoltCodeActionProvider implements vscode.CodeActionProvider<vscode.
 		}
 
 		return actions;
+	}
+
+	private async getQualificationActions(document: vscode.TextDocument, range: vscode.Range, context: vscode.CodeActionContext): Promise<vscode.CodeAction[]> {
+		const methods = await this.methods.getMethodsFor(document);
+
+		// Only custom methods can be in a namespace, so there's nothing to offer without them.
+		if (!methods.some(x => x.namespace)) {
+			return [];
+		}
+
+		const ambiguous = context.diagnostics.filter(x => getCode(x) === ambiguousNamespaceCode);
+
+		return getQualificationFixes(document.getText(), document.offsetAt(range.start), methods).map(fix => {
+			const action = new vscode.CodeAction(fix.title, vscode.CodeActionKind.QuickFix);
+
+			action.edit = new vscode.WorkspaceEdit();
+
+			for (const x of fix.replacements) {
+				action.edit.replace(document.uri, new vscode.Range(document.positionAt(x.start), document.positionAt(x.end)), x.text);
+			}
+
+			// Choosing a namespace fixes a call whose name alone doesn't say which method it means.
+			if (fix.changesMethod && ambiguous.length > 0) {
+				action.diagnostics = ambiguous;
+			}
+
+			return action;
+		});
 	}
 
 	async resolveCodeAction(action: vscode.CodeAction): Promise<vscode.CodeAction> {
@@ -102,9 +136,10 @@ export class JoltCodeActionProvider implements vscode.CodeActionProvider<vscode.
 		// Only methods that are valid at the call's position are suggested, matching completions.
 		const target = getExpressionContext(document.getText(), document.offsetAt(nameRange.start))?.target;
 		const includeUnsafeMethods = vscode.workspace.getConfiguration('jolt', document).get<boolean>('completion.includeUnsafeMethods', false);
+		// A qualified name is compared with the qualified names of methods in namespaces.
 		const candidates = (await this.methods.getMethodsFor(document))
 			.filter(x => (includeUnsafeMethods || !x.isUnsafe) && (!target || x.validOn.includes(target)))
-			.map(x => x.name);
+			.map(x => name.includes('.') ? getQualifiedName(x) : x.name);
 
 		getSimilarNames(name, candidates).forEach((suggestion, index) => {
 			actions.push(createReplacement(`Change to '#${suggestion}'`, document, nameRange, suggestion, diagnostic, index === 0));
@@ -140,8 +175,12 @@ export class JoltCodeActionProvider implements vscode.CodeActionProvider<vscode.
 		// Expressions are always on one line (within a JSON string), so the call's arguments follow on the same line.
 		const textAfterName = document.lineAt(nameRange.end.line).text.substring(nameRange.end.character);
 
+		// A qualified name (e.g. "#acme.reverse") is a method in a namespace, the part before its last dot.
+		const separator = name.lastIndexOf('.');
+
 		return new AddMethodAction(title, methodsFile, closest !== undefined, {
-			name,
+			name: name.slice(separator + 1),
+			...(separator > 0 ? { namespace: name.slice(0, separator) } : {}),
 			description: '',
 			parameters: inferParameters(textAfterName)
 		});

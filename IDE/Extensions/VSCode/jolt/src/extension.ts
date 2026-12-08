@@ -10,7 +10,7 @@ import { getCallContext } from './language/signatureHelp';
 import { getSemanticTokens, tokenModifiers, tokenTypes } from './language/semanticTokens';
 import { getMatchCaseSurroundings, getPropertyPosition, isInEmptyMatchCase, isInMatchCase, matchCaseSnippets, statementSnippets } from './language/statementSnippets';
 import { getDocumentSymbols, JoltSymbol, JoltSymbolKind } from './language/symbols';
-import { LibraryMethod } from './language/library';
+import { getQualifiedName, LibraryMethod, resolveMethod } from './language/library';
 import {
 	formatVariableDocumentation,
 	getVariableCompletions,
@@ -152,11 +152,16 @@ class JoltCompletionProvider implements vscode.CompletionItemProvider {
 			const signature = formatSignature(completion.method, completion.isPiped);
 			const item = new vscode.CompletionItem(
 				{
-					label: completion.method.name,
+					label: completion.name,
 					detail: signature.substring(completion.method.name.length),
 					description: completion.method.source ?? (completion.method.isUnsafe ? 'unsafe' : undefined)
 				},
 				vscode.CompletionItemKind.Function);
+
+			// A method in a namespace is found by either of its names (e.g. "reverse" or "acme.reverse").
+			if (completion.method.namespace) {
+				item.filterText = getQualifiedName(completion.method);
+			}
 
 			item.insertText = new vscode.SnippetString(completion.snippet);
 			item.range = new vscode.Range(position.translate(0, -completion.replaceLength), position);
@@ -378,8 +383,7 @@ async function findMethodAt(
 		return undefined;
 	}
 
-	// Standard library methods come first, matching Jolt, which doesn't allow a custom method with the same name.
-	const method = (await methods.getMethodsFor(document)).find(x => x.name === reference.name);
+	const method = resolveMethod(await methods.getMethodsFor(document), reference.name);
 
 	return method && { method, range: toRange(document, reference) };
 }
@@ -401,7 +405,7 @@ class JoltSignatureHelpProvider implements vscode.SignatureHelpProvider {
 		}
 
 		const methods = await this.methods.getMethodsFor(document);
-		const method = methods.find(x => x.name === call.name);
+		const method = resolveMethod(methods, call.name);
 
 		if (!method) {
 			return undefined;

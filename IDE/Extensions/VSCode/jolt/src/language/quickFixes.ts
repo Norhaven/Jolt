@@ -10,6 +10,8 @@ export interface MethodsFileParameter {
 /** An entry in a .jolt/methods.json file's "methods" array. */
 export interface MethodsFileEntry {
 	name: string;
+	/** The namespace that the method is in, when it's in one. */
+	namespace?: string;
 	description: string;
 	parameters: MethodsFileParameter[];
 }

@@ -382,7 +382,7 @@
 		"method-call": {
 			"comment": "§4 method-call: #name( argument-list ).",
 			"name": "meta.function-call.jolt",
-			"begin": "(#[A-Za-z_]\\w*)\\s*(\\()",
+			"begin": "(#[A-Za-z_]\\w*(?:\\.\\w+)*)\\s*(\\()",
 			"beginCaptures": {
 				"1": {
 					"patterns": [
@@ -410,7 +410,7 @@
 		"pipe-call": {
 			"comment": "§3 pipe-suffix: -> name( argument-list ).",
 			"name": "meta.function-call.pipe.jolt",
-			"begin": "(->)\\s*([A-Za-z_]\\w*)\\s*(\\()",
+			"begin": "(->)\\s*([A-Za-z_]\\w*(?:\\.\\w+)*)\\s*(\\()",
 			"beginCaptures": {
 				"1": {
 					"name": "keyword.operator.pipe.jolt"
@@ -441,6 +441,16 @@
 		"method-name": {
 			"comment": "§13 library catalogue. Key-position constructs are keywords; anything unknown is an external method. The leading '#' (absent after '->') is scoped inside the name so both share one color.",
 			"patterns": [
+				{
+					"comment": "A qualified name (e.g. #acme.reverse) calls an external method in a namespace, even when its last part is a library method's name.",
+					"name": "entity.name.function.jolt",
+					"match": "(#)?[A-Za-z_]\\w*(?:\\.\\w+)+",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.function.jolt"
+						}
+					}
+				},
 				{
 					"name": "keyword.control.jolt",
 					"match": "(#)?\\b(?:foreach|using|match|includeIf|nameOf|is|given|default|if|try|when)\\b",

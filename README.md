@@ -133,6 +133,8 @@ That will execute your method with the value "not null" and create the following
     "result": true
 }
 ```
+An external method's name can't be the name of a standard library method (JLT589), unless it's in a namespace. Give it one with the attribute's `Namespace` property, such as `[JoltExternalMethod("padStart", Namespace = "acme")]`, or with `MethodRegistration.WithNamespace("acme")`. A transformer can always call it by its qualified name, `#acme.padStart(...)`. It can also call it by its name alone when that name doesn't call another method first: a name alone calls a standard library method, then a method outside of any namespace, then the method in a namespace if only one namespace has one (JLT606 when more do). Namespaces keep transformers working when a new version of Jolt adds a standard library method with the name of one of yours, since calls by the qualified name still call yours.
+
 Your external methods that provide their output at the root level, as in the example above, must return a value that is either an acceptable JSON value (e.g. string, boolean), an `IJsonToken` instance, an `EvaluationResult` instance, or an instance that will be serialized to JSON.
 
 The external methods you create may be either static or instance methods. We took a look at how a static method would be used above, and you can follow the same path for instance methods with one extra step. Let's assume we added the following instance method to the `TransformerMethods` class above.

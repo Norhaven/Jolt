@@ -323,6 +323,10 @@ namespace Jolt.Exceptions
         [Description("JLT603")]
         UnableToFinishRegexMatchWithinTimeout,
         [Description("JLT604")]
-        UnableToMatchAgainstVariablePropertyOrIndexInPattern
+        UnableToMatchAgainstVariablePropertyOrIndexInPattern,
+        [Description("JLT605")]
+        UnableToRegisterMethodWithInvalidNamespace,
+        [Description("JLT606")]
+        UnableToCallMethodInMultipleNamespacesWithoutQualifiedName
     }
 }

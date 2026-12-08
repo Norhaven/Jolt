@@ -137,10 +137,7 @@ namespace Jolt
                 return this;
             }
 
-            var methods = from method in type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance)
-                          let attribute = method.GetCustomAttribute<JoltExternalMethodAttribute>()
-                          where attribute != null
-                          select method.IsStatic ? MethodRegistration.FromStaticMethod(type, method.Name, attribute.Name) : MethodRegistration.FromInstanceMethod(method.Name, attribute.Name);
+            var methods = Registrar.GetAttributedMethodRegistrations(type);
 
             MethodRegistrations = MethodRegistrations.Concat(methods.ToArray()).ToArray();
 

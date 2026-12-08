@@ -49,7 +49,7 @@ Some issues depend on what the host application provides to a transformer, which
 }
 ```
 
-- `methods` lists the external methods that the host registers. Calls to any other non-library method are reported as unknown. External methods accept any arguments, since only their names are known.
+- `methods` lists the external methods that the host registers, each with its `name` and, for one in a namespace, its `namespace` (e.g. `{ "name": "padStart", "namespace": "acme" }`). Calls to any other non-library method are reported as unknown. External methods accept any arguments, since only their names are known. A method in a namespace is called by its qualified name (e.g. `#acme.padStart`), or by its name alone as Jolt resolves it, and a name alone that methods in several namespaces have is reported as `JLT606`.
 - `transformers` lists the transformers that the host registers. `#transformWith()` calls with any other literal transformer name are reported.
 
 Either list can be left out (or null), meaning that it isn't known, in which case the issues that depend on it are not reported. This is also the behavior for clients that never send the notification. An empty list means that the host provides none.

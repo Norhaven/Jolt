@@ -64,3 +64,8 @@ test('the call is found from within a nested bracket in its arguments', () => {
 test('a lambda argument does not hide the call', () => {
 	assert.deepEqual(getCallContext('#orderBy($.items, @x: @x.'), { name: 'orderBy', isPiped: false, argumentIndex: 1 });
 });
+
+test('a qualified method name is the call\'s name', () => {
+	assert.deepEqual(getCallContext('#acme.shout($.a, '), { name: 'acme.shout', isPiped: false, argumentIndex: 1 });
+	assert.deepEqual(getCallContext('#valueOf($.a)->#acme.text.shout('), { name: 'acme.text.shout', isPiped: true, argumentIndex: 0 });
+});

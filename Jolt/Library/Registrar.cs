@@ -37,6 +37,24 @@ namespace Jolt.Library
 
         public static MethodSignature GetExternalMethodRegistration(MethodRegistration registration, IMessageProvider messageProvider, object? methodContext = default)
         {
+            return GetUnscopedExternalMethodRegistration(registration, messageProvider, methodContext).WithNamespace(registration.Namespace);
+        }
+
+        /// <summary>
+        /// Creates the registrations for the methods of a type that have <see cref="JoltExternalMethodAttribute"/>, each
+        /// with its alias and namespace.
+        /// </summary>
+        public static IEnumerable<MethodRegistration> GetAttributedMethodRegistrations(Type type)
+        {
+            return from method in type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance)
+                   let attribute = method.GetCustomAttribute<JoltExternalMethodAttribute>()
+                   where attribute != null
+                   let registration = method.IsStatic ? MethodRegistration.FromStaticMethod(type, method.Name, attribute.Name) : MethodRegistration.FromInstanceMethod(method.Name, attribute.Name)
+                   select registration.WithNamespace(attribute.Namespace);
+        }
+
+        private static MethodSignature GetUnscopedExternalMethodRegistration(MethodRegistration registration, IMessageProvider messageProvider, object? methodContext = default)
+        {
             if (registration.CallType == CallType.Delegate && registration.MethodDelegate != null)
             {
                 var method = registration.MethodDelegate.Method;

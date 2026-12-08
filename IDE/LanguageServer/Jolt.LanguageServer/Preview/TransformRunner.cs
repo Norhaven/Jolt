@@ -1,4 +1,4 @@
-using Jolt.Evaluation;
+﻿using Jolt.Evaluation;
 using Jolt.Exceptions;
 using Jolt.Json.DotNet;
 using Jolt.LanguageServer.Mapping;
@@ -96,11 +96,11 @@ namespace Jolt.LanguageServer.Preview
                 .Concat(called.SelectMany(x => x.Context.ExternalMethods ?? Array.Empty<string>()));
 
             var registrations = mocks
-                .Select(x => MethodRegistration.FromDelegate(x.Key, new Func<object?[], object?>(new MockedMethod(x.Value).Invoke)))
+                .Select(x => CreateRegistration(x.Key, new Func<object?[], object?>(new MockedMethod(x.Value).Invoke)))
                 .Concat(customMethods
                     .Where(x => !input.Mocks.ContainsKey(x) && !IsStandardLibraryMethod(x))
                     .Distinct(StringComparer.Ordinal)
-                    .Select(x => MethodRegistration.FromDelegate(x, new Func<object?[], object?>(new UnmockedMethod(x).Invoke))))
+                    .Select(x => CreateRegistration(x, new Func<object?[], object?>(new UnmockedMethod(x).Invoke))))
                 .ToList();
 
             var options = settings.AllowUnsafeMethods ? JoltOptions.Default.WithUnsafeAllowed() : JoltOptions.Default;
@@ -219,6 +219,35 @@ namespace Jolt.LanguageServer.Preview
             System.Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
                 ? System.IO.Path.GetFileName(System.Uri.UnescapeDataString(parsed.AbsolutePath))
                 : uri;
+
+        /// <summary>
+        /// Creates the registration of a stand-in for a custom method, given its name, which is qualified by its namespace
+        /// when it's in one (e.g. "acme.reverse"), so that it's in the same namespace as the method itself.
+        /// </summary>
+        private static MethodRegistration CreateRegistration(string name, Delegate method)
+        {
+            var separator = name.LastIndexOf('.');
+
+            if (separator <= 0 || separator == name.Length - 1)
+            {
+                return MethodRegistration.FromDelegate(name, method);
+            }
+
+            try
+            {
+                return CreateNamespacedRegistration(name.Substring(0, separator), name.Substring(separator + 1), method);
+            }
+            catch (MissingMethodException)
+            {
+                // A library from before namespaces has no qualified names to call it by, so it's registered by its whole name.
+                return MethodRegistration.FromDelegate(name, method);
+            }
+        }
+
+        // Kept apart, so that a library from before namespaces only fails when this is called, rather than when the caller is.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static MethodRegistration CreateNamespacedRegistration(string @namespace, string name, Delegate method) =>
+            MethodRegistration.FromDelegate(name, method).WithNamespace(@namespace);
 
         private static bool IsStandardLibraryMethod(string name) => _standardLibrary.Value.GetMethod(name)?.IsSystemMethod == true;
 

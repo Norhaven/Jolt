@@ -911,7 +911,9 @@ namespace Jolt.Parsing
             else if (stream.CurrentToken == ExpressionToken.Hash)
             {
                 yield return TokenFromCurrent(stream, ExpressionTokenCategory.StartOfMethodCall);
-                yield return TokenUntilNotMatchedWith(stream, ExpressionTokenCategory.Identifier, x => char.IsLetterOrDigit(x));
+
+                // A method in a namespace may be called by its qualified name, whose parts are separated by dots (e.g. "#acme.reverse(").
+                yield return TokenUntilNotMatchedWith(stream, ExpressionTokenCategory.Identifier, x => char.IsLetterOrDigit(x) || x == ExpressionToken.Dot);
 
                 // Only the method's own parenthesis starts its parameters, since its first parameter may be parenthesized too (e.g. "#roundTo((@a + @b), 2)").
 

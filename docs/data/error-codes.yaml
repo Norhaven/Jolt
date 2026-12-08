@@ -500,8 +500,8 @@ codes:
     name: EncounteredMultipleNonSystemMethodsWithSameNameOrAlias
     summary: More than one registered external method has the name or alias that the transformer calls.
     details: |
-      A transformer calls an external method by its name, or by the alias given in `[JoltExternalMethod("alias")]` or in its `MethodRegistration`. Two methods with the same name, such as overloads, can't be told apart.
-    fix: Give each method a unique name or alias.
+      A transformer calls an external method by its name, or by the alias given in `[JoltExternalMethod("alias")]` or in its `MethodRegistration`. Two methods with the same name, such as overloads, can't be told apart. This includes two methods with the same name in the same [namespace](../../../host/external-methods/#namespaces), or two outside of any namespace. Methods with the same name in different namespaces raise [`JLT606`](../jlt606/) instead, and only when a call doesn't say which one it means.
+    fix: Give each method a unique name or alias, or put them in different namespaces.
     see: [host/external-methods, host/manual-registration]
 
   - code: JLT504
@@ -1330,8 +1330,10 @@ codes:
     name: UnableToRegisterMethodWithSameNameAsStandardLibraryMethod
     summary: A custom method was registered with the name of a standard library method.
     details: |
-      A transformer calls a custom method by its alias, given in `[JoltExternalMethod("alias")]` or in its `MethodRegistration`, or by its method name when it has no alias. When that's the name of a standard library method, such as `count` or `first`, a transformer could never call it, so creating a transformer with it raises this error rather than quietly calling the standard library method. Names are case-sensitive, so `First` is a different name from `first`.
-    fix: 'Give the method an alias that isn''t the name of a standard library method, such as `[JoltExternalMethod("countItems")]`.'
+      A transformer calls a custom method by its alias, given in `[JoltExternalMethod("alias")]` or in its `MethodRegistration`, or by its method name when it has no alias. When that's the name of a standard library method, such as `count` or `first`, and the method isn't in a [namespace](../../../host/external-methods/#namespaces), a transformer could never call it, so creating a transformer with it raises this error rather than quietly calling the standard library method. Names are case-sensitive, so `First` is a different name from `first`.
+
+      This can happen after upgrading Jolt, when a new version adds a standard library method with the name of one of yours. Putting your method in a namespace keeps both: transformers call yours by its qualified name, such as `#acme.count(...)`, and `#count(...)` still calls the standard library method. The VS Code extension offers a quick fix that qualifies the calls in a transformer.
+    fix: 'Put the method in a namespace, such as `[JoltExternalMethod("count", Namespace = "acme")]` or `MethodRegistration.WithNamespace("acme")`, and call it by its qualified name (`#acme.count(...)`), or give it an alias that isn''t the name of a standard library method, such as `[JoltExternalMethod("countItems")]`.'
     see: [host/external-methods, host/manual-registration]
 
   - code: JLT590
@@ -1553,3 +1555,23 @@ codes:
       transformer: { "#match($.order as @x) into 'result'": [ { "#is({ 'total': @x.total })": "'matched'" }, { "#default()": "'other'" } ] }
       fixed: { "#match($.order as @x) into 'result'": [ { "#is(@o) && #given(@o.total == 150)": "'matched'" }, { "#default()": "'other'" } ] }
     see: [guide/pattern-matching, "#is", "#given"]
+
+  - code: JLT605
+    name: UnableToRegisterMethodWithInvalidNamespace
+    summary: A custom method was registered in a namespace that isn't valid.
+    message: "Unable to register method '…' in the namespace '…', since a namespace must be one or more names of letters and digits separated by dots (e.g. 'acme' or 'acme.orders')"
+    details: |
+      A custom method's [namespace](../../../host/external-methods/#namespaces), given with `[JoltExternalMethod(Namespace = "…")]` or `MethodRegistration.WithNamespace`, is the part of its qualified name before the method's own name, such as the `acme.orders` of `#acme.orders.total()`. So it's one or more names of letters and digits, separated by dots, which is how the qualified name is read in a transformer. A namespace with any other character, such as `acme-orders` or `acme orders`, or an empty name, such as `.acme`, `acme.` or `acme..orders`, couldn't be called, so creating a transformer with it raises this error.
+    fix: Use only letters and digits in each part of the namespace, separated by single dots, such as `acme.orders`.
+    see: [host/external-methods, host/manual-registration]
+
+  - code: JLT606
+    name: UnableToCallMethodInMultipleNamespacesWithoutQualifiedName
+    summary: A method was called by a name alone that methods in more than one namespace have.
+    message: "Unable to tell which method '#…' calls, since methods in the namespaces … all have that name. Call it by its qualified name instead (e.g. '#….…()')"
+    details: |
+      A custom method in a [namespace](../../../host/external-methods/#namespaces) can be called by its name alone when no standard library method or method outside of any namespace has that name. When methods in two or more namespaces have it, such as `acme.shout` and `zeta.shout`, the name alone (`#shout()`) could mean any of them, so the transformer can't be created. A call by a qualified name, such as `#acme.shout()`, always says which method it means.
+
+      This can happen when the host registers a method in a new namespace with the name of a method in another one. In VS Code, the quick fixes for this error change the call to each of the qualified names.
+    fix: Call the method by its qualified name, such as `#acme.shout()`.
+    see: [host/external-methods, host/manual-registration]

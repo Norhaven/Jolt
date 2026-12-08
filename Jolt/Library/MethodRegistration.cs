@@ -84,6 +84,29 @@ namespace Jolt.Library
         public Delegate? MethodDelegate { get; }
 
         /// <summary>
+        /// Gets the namespace that the method is scoped to (e.g. "acme" or "acme.orders"), or null when it isn't in one.
+        /// </summary>
+        public string? Namespace { get; private set; }
+
+        /// <summary>
+        /// Creates a copy of this registration that is scoped to the provided namespace (e.g. "acme" or "acme.orders").
+        /// A method in a namespace can always be called by its qualified name (e.g. "#acme.reverse()"), and also by its
+        /// name alone (e.g. "#reverse()") when that name isn't taken by a standard library method, a method outside of
+        /// any namespace, or a method in another namespace. Unlike a method outside of any namespace, it may have the
+        /// name of a standard library method, in which case it can only be called by its qualified name.
+        /// </summary>
+        /// <param name="namespace">The namespace, as one or more names of letters and digits separated by dots, or null for none.</param>
+        /// <returns>An instance of <see cref="MethodRegistration"/>.</returns>
+        public MethodRegistration WithNamespace(string? @namespace)
+        {
+            var copy = (MethodRegistration)MemberwiseClone();
+
+            copy.Namespace = string.IsNullOrEmpty(@namespace) ? null : @namespace;
+
+            return copy;
+        }
+
+        /// <summary>
         /// Initializes an instance of <see cref="MethodRegistration"/> with the provided parameters as a static method.
         /// </summary>
         /// <param name="assemblyQualifiedTypeName">The assembly-qualified type name that contains this method.</param>

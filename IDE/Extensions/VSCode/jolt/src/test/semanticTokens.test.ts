@@ -121,3 +121,14 @@ test('a document without strings has no tokens', () => {
 	assert.deepEqual(tokensOf('{ "a": 1 }'), []);
 	assert.deepEqual(tokensOf(''), []);
 });
+
+test('methods are colored as the name resolves, qualified or not', () => {
+	const acmeTrim: LibraryMethod = { ...customMethod, name: 'trim', namespace: 'acme' };
+	const acmeShout: LibraryMethod = { ...customMethod, name: 'shout', namespace: 'acme' };
+
+	assert.deepEqual(tokensOf('{ "a": "#trim($.a) + #acme.trim($.a) + #shout($.a) + #zeta.shout($.a)" }', [...libraryMethods, acmeTrim, acmeShout]), [
+		'#trim: function.defaultLibrary',
+		'#acme.trim: function',
+		'#shout: function'
+	]);
+});

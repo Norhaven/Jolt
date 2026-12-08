@@ -157,7 +157,18 @@ namespace Jolt.Parsing.Parsers
                 return false;
             }
 
-            var methodSignature = context.ReferenceResolver.GetMethod(potentiallyQualifiedMethodName.Value);
+            MethodSignature? methodSignature;
+
+            try
+            {
+                methodSignature = context.ReferenceResolver.GetMethod(potentiallyQualifiedMethodName.Value);
+            }
+            catch (JoltException ex) when (ex.Span is null)
+            {
+                // The name alone may not say which method to call (e.g. one in each of two namespaces), which is located at the name.
+                ex.WithSpan(nameSpan);
+                throw;
+            }
 
             if (methodSignature is null)
             {

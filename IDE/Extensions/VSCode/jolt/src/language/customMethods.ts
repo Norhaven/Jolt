@@ -1,5 +1,5 @@
 import { Node, ParseError, findNodeAtLocation, parseTree } from 'jsonc-parser';
-import { LibraryMethod, LibraryParameter, SourceLocation } from './library';
+import { getQualifiedName, LibraryMethod, LibraryParameter, namespacePattern, SourceLocation } from './library';
 
 /** The path of a custom methods file, relative to a folder that it applies to. */
 export const methodsFileName = '.jolt/methods.json';
@@ -119,10 +119,11 @@ export function parseMethodsFile(text: string, source: string, builtInNames: Rea
 
 		const nameNode = findNodeAtLocation(entry, ['name']);
 
-		if (builtInNames.has(method.name)) {
-			report(`"${method.name}" is a standard library method, and Jolt doesn't allow registering a custom method with the same name (JLT589). This entry is ignored.`, nameNode);
-		} else if (methods.some(x => x.name === method.name)) {
-			report(`"${method.name}" is already defined earlier in this file. This entry is ignored.`, nameNode);
+		// A method in a namespace may share a standard library method's name, as it can still be called by its qualified name.
+		if (!method.namespace && builtInNames.has(method.name)) {
+			report(`"${method.name}" is a standard library method, and Jolt doesn't allow registering a custom method with the same name outside of a namespace (JLT589). Give it a "namespace" to call it by its qualified name (e.g. #acme.${method.name}()). This entry is ignored.`, nameNode);
+		} else if (methods.some(x => getQualifiedName(x) === getQualifiedName(method))) {
+			report(`"${getQualifiedName(method)}" is already defined earlier in this file. This entry is ignored.`, nameNode);
 		} else if (path !== undefined && nameNode) {
 			const start = positionAt(text, nameNode.offset);
 
@@ -205,6 +206,13 @@ function parseMethod(entry: Node, source: string, report: (message: string, node
 		return undefined;
 	}
 
+	const namespaceNode = findNodeAtLocation(entry, ['namespace']);
+
+	if (namespaceNode && (namespaceNode.type !== 'string' || !namespacePattern.test(namespaceNode.value))) {
+		report('"namespace" must be one or more names of letters and digits, separated by dots (e.g. "acme" or "acme.orders"). This entry is ignored.', namespaceNode);
+		return undefined;
+	}
+
 	const description = getOptionalString(entry, 'description', report);
 	const example = getOptionalString(entry, 'example', report);
 	const returnType = getOptionalString(entry, 'returnType', report);
@@ -245,6 +253,7 @@ function parseMethod(entry: Node, source: string, report: (message: string, node
 
 	return {
 		name: name.value,
+		...(namespaceNode ? { namespace: namespaceNode.value as string } : {}),
 		description,
 		example,
 		validOn: ['propertyValue'],
@@ -308,15 +317,17 @@ function positionAt(text: string, offset: number): TextPosition {
 
 /**
  * Merges methods files that apply to a transformer, given closest first. A method in a closer file replaces a
- * method with the same name in a file further up the folder hierarchy.
+ * method with the same qualified name (its name, and namespace if any) in a file further up the folder hierarchy.
  */
 export function mergeMethodsFiles(files: readonly MethodsFile[]): LibraryMethod[] {
 	const merged = new Map<string, LibraryMethod>();
 
 	for (const file of files) {
 		for (const method of file.methods) {
-			if (!merged.has(method.name)) {
-				merged.set(method.name, method);
+			const name = getQualifiedName(method);
+
+			if (!merged.has(name)) {
+				merged.set(name, method);
 			}
 		}
 	}

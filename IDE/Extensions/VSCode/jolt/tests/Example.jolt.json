@@ -2,7 +2,8 @@
     "#foreach(@value;@index in $.path) into @results": [
         {
             "name": "@value->#substring(2..10)",
-            "i": "('Index is {@index}!')"
+            "i": "('Index is {@index}!')",
+            "x": "#padEnd('value', 1)->#test.exampleCustomMethod(@x: 1)"
         }
     ],
     "#match(@results as @item) into 'result'": [

@@ -2,7 +2,7 @@ import { Node, findNodeAtOffset, parseTree } from 'jsonc-parser';
 import { forEachOutsideLiterals, getStringContent, getStringContentStart } from './context';
 
 export interface MethodReference {
-	/** The method name, without the leading "#". */
+	/** The method name, without the leading "#", qualified by its namespace when it's written that way (e.g. "acme.reverse"). */
 	name: string;
 	/** The document offset of the leading "#", or of the name when a piped method is written without one. */
 	start: number;
@@ -10,9 +10,10 @@ export interface MethodReference {
 	end: number;
 }
 
-const methodReference = /#([A-Za-z_]\w*)/y;
+// A method in a namespace may be called by its qualified name (e.g. "#acme.reverse"), which is the whole reference.
+const methodReference = /#([A-Za-z_]\w*(?:\.\w+)*)/y;
 // A piped method may leave out its "#" (e.g. "->toUpperCase()"). With one (e.g. "->#toUpperCase()"), the above finds it.
-const pipedMethodReference = /->\s*([A-Za-z_]\w*)/y;
+const pipedMethodReference = /->\s*([A-Za-z_]\w*(?:\.\w+)*)/y;
 
 /**
  * Finds the method reference (e.g. "#valueOf") that spans the given offset of a transformer document, if any. Method

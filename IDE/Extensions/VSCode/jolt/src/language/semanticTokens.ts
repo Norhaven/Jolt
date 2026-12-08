@@ -1,5 +1,5 @@
 import { getAllMethodReferences } from './hover';
-import { LibraryMethod } from './library';
+import { LibraryMethod, resolveMethod } from './library';
 import { getAllVariableReferences, VariableKind } from './variables';
 
 /**
@@ -37,7 +37,7 @@ const variableTypes: Record<VariableKind, TokenType> = {
 
 /**
  * Gets the semantic tokens of a transformer document, in document order: its method references, given the methods
- * available to it (standard library methods first, as Jolt prefers them), and its variable references.
+ * available to it (resolved as Jolt resolves them, e.g. standard library methods first), and its variable references.
  *
  * Only what is known to be correct is reported, and the grammar's coloring is left in place for the rest: method
  * names that aren't available (which validation reports, or which may be custom methods that the extension doesn't
@@ -45,16 +45,14 @@ const variableTypes: Record<VariableKind, TokenType> = {
  */
 export function getSemanticTokens(text: string, methods: readonly LibraryMethod[]): SemanticToken[] {
 	const tokens: SemanticToken[] = [];
-	const methodsByName = new Map<string, LibraryMethod>();
-
-	for (const method of methods) {
-		if (!methodsByName.has(method.name)) {
-			methodsByName.set(method.name, method);
-		}
-	}
+	const resolved = new Map<string, LibraryMethod | undefined>();
 
 	for (const reference of getAllMethodReferences(text)) {
-		const method = methodsByName.get(reference.name);
+		if (!resolved.has(reference.name)) {
+			resolved.set(reference.name, resolveMethod(methods, reference.name));
+		}
+
+		const method = resolved.get(reference.name);
 
 		if (method) {
 			tokens.push({ start: reference.start, end: reference.end, ...getMethodToken(method) });

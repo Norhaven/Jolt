@@ -23,7 +23,7 @@ public class TransformerMethods
 
 To give the method a different name inside transformers, pass an alias: `[JoltExternalMethod("differentName")]`.
 
-The name that transformers call a method by, which is its alias or else its method name, can't be the name of a [standard library method](../../reference/library/), such as `count` or `first`, since a transformer could never call it. Creating a transformer with such a method raises [`JLT589`](../../reference/errors/jlt589/). Names are case-sensitive, so `First` is allowed.
+The name that transformers call a method by, which is its alias or else its method name, can't be the name of a [standard library method](../../reference/library/), such as `count` or `first`, since a transformer could never call it. Creating a transformer with such a method raises [`JLT589`](../../reference/errors/jlt589/), unless the method is in a [namespace](#namespaces). Names are case-sensitive, so `First` is allowed.
 
 Register the class when you create the transformer:
 
@@ -56,6 +56,40 @@ Then call it like any library method:
     "result": true
 }
 ```
+
+## Namespaces
+
+A method can be scoped to a namespace with the attribute's `Namespace` property. A namespace is one or more names of letters and digits, separated by dots, such as `acme` or `acme.orders`:
+
+```csharp
+public class TransformerMethods
+{
+    [JoltExternalMethod(Namespace = "acme")]
+    public static string Shout(string value) => value.ToUpperInvariant() + "!";
+
+    [JoltExternalMethod("padStart", Namespace = "acme")]
+    public static string PadWithDots(string value, long length) => value.PadLeft((int)length, '.');
+}
+```
+
+A transformer can always call a method in a namespace by its qualified name, the namespace and the name separated by a dot:
+
+```jolt
+{
+    "shouted": "#acme.Shout(#valueOf($.name))",
+    "padded": "#valueOf($.code)->#acme.padStart(8)"
+}
+```
+
+It can also call the method by its name alone, such as `#Shout(...)`, unless that name calls another method first. A name alone calls:
+
+1. a standard library method with that name, then
+2. a method outside of any namespace with that name, then
+3. a method in a namespace with that name, as long as only one namespace has one.
+
+So `#padStart(...)` still calls the standard library's [`#padStart`](../../reference/library/padstart/), and only `#acme.padStart(...)` calls the method above. That's why a method in a namespace may have a standard library method's name. If methods in two namespaces have the same name, calling it by that name alone raises [`JLT606`](../../reference/errors/jlt606/), and each call has to say which one it means with its qualified name. An invalid namespace raises [`JLT605`](../../reference/errors/jlt605/) when the transformer is created.
+
+Namespaces keep a transformer working as Jolt grows. A method outside of any namespace stops working, with [`JLT589`](../../reference/errors/jlt589/), once a version of Jolt adds a standard library method with its name. A method in a namespace keeps working wherever it's called by its qualified name, so transformers that call it by its name alone only need those calls qualified. The VS Code extension offers that change as a quick fix, for one call or every call in a file.
 
 ## Return values
 

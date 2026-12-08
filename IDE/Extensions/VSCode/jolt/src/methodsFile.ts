@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
 import { methodsFileName } from './language/customMethods';
-import { libraryMethods } from './language/library';
+import { getQualifiedName, libraryMethods } from './language/library';
 import { addToExistingMethodsFile, createMethodsFileText, findUnlistedNames, TransformerToDescribe } from './language/methodsFileTemplate';
 import { transformerGlob } from './language/preview';
 import { chooseFolder } from './newTransformer';
@@ -98,7 +98,8 @@ async function describeTransformers(folder: vscode.Uri, methods: CustomMethodsSe
 
 		transformers.push({
 			text,
-			listedMethods: new Set(context?.methods?.map(x => x.name) ?? []),
+			// A method in a namespace is called by its name alone or by its qualified name.
+			listedMethods: new Set(context?.methods?.flatMap(x => x.namespace ? [x.name, getQualifiedName(x)] : [x.name]) ?? []),
 			listedTransformers: new Set(context?.transformers ?? [])
 		});
 	}

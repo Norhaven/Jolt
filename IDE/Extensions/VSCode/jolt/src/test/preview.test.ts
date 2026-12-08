@@ -4,6 +4,7 @@ import {
 	compareWithExpected,
 	createInputTemplate,
 	getExpectedFileName,
+	getCalledCustomMethods,
 	getCalledMethodNames,
 	getInputName,
 	getNewFileSuffixes,
@@ -196,4 +197,11 @@ test('the preview says how a successful run\'s output compares with the expected
 	assert.match(render('differs'), /\/\/ Differs from the expected output/);
 	assert.match(render('invalid'), /isn't valid JSON/);
 	assert.doesNotMatch(render('matches', 'error'), /expected output/);
+});
+
+test('called custom methods are named by their qualified names, as each call resolves', () => {
+	const text = JSON.stringify({ a: '#acme.shout($.a)', b: '#shout($.b)', c: '#trim($.c)', d: '#acme.trim($.d)', e: '#lookupRegion($.e)', f: '#unknown()' });
+
+	assert.deepEqual(getCalledCustomMethods(text, ['acme.shout', 'acme.trim', 'lookupRegion']), ['acme.shout', 'acme.trim', 'lookupRegion']);
+	assert.deepEqual(getCalledMethodNames(text), ['acme.shout', 'shout', 'trim', 'acme.trim', 'lookupRegion', 'unknown']);
 });

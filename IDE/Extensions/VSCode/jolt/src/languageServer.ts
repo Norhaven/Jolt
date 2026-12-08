@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { Diagnostic as ProtocolDiagnostic, LanguageClient, LanguageClientOptions, ServerOptions, State, TransportKind } from 'vscode-languageclient/node';
 import { CustomMethodsService } from './customMethodsService';
 import { CalledTransformer } from './language/calledTransformers';
+import { getQualifiedName } from './language/library';
 import { TransformResult } from './language/preview';
 import { JoltExpression } from './language/refactorings';
 
@@ -133,7 +134,7 @@ export class LanguageServerController implements vscode.Disposable {
 				name: x.name,
 				uri: client.code2ProtocolConverter.asUri(vscode.Uri.parse(x.uri)),
 				text: x.text,
-				methods: x.methods?.map(name => ({ name })),
+				methods: x.methods?.map(toExternalMethod),
 				transformers: x.transformers
 			})),
 			includeEvaluations
@@ -155,7 +156,7 @@ export class LanguageServerController implements vscode.Disposable {
 		const parameters = {
 			textDocument: { uri: client.code2ProtocolConverter.asUri(uri) },
 			text,
-			methods: context?.methods?.map(x => ({ name: x.name })),
+			methods: context?.methods?.map(x => toExternalMethod(getQualifiedName(x))),
 			transformers: context?.transformers
 		};
 
@@ -355,7 +356,7 @@ export class LanguageServerController implements vscode.Disposable {
 
 		await client.sendNotification(documentContextNotification, {
 			textDocument: { uri: client.code2ProtocolConverter.asUri(document.uri) },
-			methods: context?.methods?.map(x => ({ name: x.name })),
+			methods: context?.methods?.map(x => toExternalMethod(getQualifiedName(x))),
 			transformers: context?.transformers
 		});
 	}
@@ -450,4 +451,16 @@ async function findDotnet(extensionId: string): Promise<string | undefined> {
 	const acquired = await vscode.commands.executeCommand<{ dotnetPath: string } | undefined>('dotnet.acquire', acquireContext);
 
 	return acquired?.dotnetPath;
+}
+
+/**
+ * Describes a custom method to the language server, given its qualified name (e.g. "acme.reverse"), as its name and
+ * the namespace that it's in, when it's in one.
+ */
+function toExternalMethod(qualifiedName: string): { name: string; namespace?: string } {
+	const separator = qualifiedName.lastIndexOf('.');
+
+	return separator > 0
+		? { name: qualifiedName.slice(separator + 1), namespace: qualifiedName.slice(0, separator) }
+		: { name: qualifiedName };
 }

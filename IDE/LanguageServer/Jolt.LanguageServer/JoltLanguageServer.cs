@@ -1,4 +1,4 @@
-using Jolt.LanguageServer.Hosting;
+﻿using Jolt.LanguageServer.Hosting;
 using Jolt.LanguageServer.Mapping;
 using Jolt.LanguageServer.Preview;
 using Jolt.LanguageServer.Protocol;
@@ -360,7 +360,7 @@ namespace Jolt.LanguageServer
 
         private static DocumentContext ToDocumentContext(List<ExternalMethod>? methods, List<string>? transformers) =>
             new DocumentContext(
-                methods?.Select(x => x.Name).Where(x => !string.IsNullOrEmpty(x)).ToArray(),
+                methods?.Where(x => !string.IsNullOrEmpty(x.Name)).Select(x => x.QualifiedName).ToArray(),
                 transformers?.Where(x => !string.IsNullOrEmpty(x)).ToArray());
 
         private static ValidationSettings ReadSettings(JsonElement? settings, ValidationSettings current)

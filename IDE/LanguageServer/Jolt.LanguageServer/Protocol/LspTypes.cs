@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -198,6 +198,17 @@ namespace Jolt.LanguageServer.Protocol
     internal sealed class ExternalMethod
     {
         public string Name { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the namespace that the method is scoped to (e.g. "acme"), or null when it isn't in one.
+        /// </summary>
+        public string? Namespace { get; set; }
+
+        /// <summary>
+        /// Gets the name that always calls the method: its name qualified by its namespace (e.g. "acme.reverse"), or
+        /// just its name when it isn't in a namespace.
+        /// </summary>
+        public string QualifiedName => string.IsNullOrEmpty(Namespace) ? Name : $"{Namespace}.{Name}";
     }
 
     /// <summary>

@@ -7,7 +7,7 @@ export interface CalledTransformer {
 	name: string;
 	uri: string;
 	text: string;
-	/** The custom methods that the methods files applying to its own file list, when any do. */
+	/** The qualified names of the custom methods that the methods files applying to its own file list, when any do. */
 	methods?: string[];
 	/** The transformers that the methods files applying to its own file list, when any do. */
 	transformers?: string[];

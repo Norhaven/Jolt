@@ -68,3 +68,24 @@ test('the names are added to an existing methods file, keeping its formatting', 
 	// Names that the file has already aren't added again.
 	assert.equal(addToExistingMethodsFile(updated, { methods: [{ name: 'known', description: '', parameters: [] }], transformers: ['address'] }), updated);
 });
+
+test('a qualified call is a method in a namespace, and listed methods are called by either name', () => {
+	const names = findUnlistedNames([
+		{ text: transformer({ a: '#acme.text.shout($.a)', b: '#valueOf($.b)->#acme.trim()', c: '#region($.c)', d: '#acme.region($.d)' }), listedMethods: new Set(['region', 'acme.region']) }
+	], library);
+
+	assert.deepEqual(names.methods, [
+		{ name: 'shout', namespace: 'acme.text', description: '', parameters: [{ name: 'arg1', kind: 'value' }] },
+		{ name: 'trim', namespace: 'acme', description: '', parameters: [{ name: 'arg1', kind: 'value' }] }
+	]);
+});
+
+test('a method is added to an existing methods file unless it has the same name in the same namespace', () => {
+	const existing = JSON.stringify({ methods: [{ name: 'shout', namespace: 'acme' }] }, undefined, 2);
+	const result = addToExistingMethodsFile(existing, {
+		methods: [{ name: 'shout', namespace: 'acme', description: '', parameters: [] }, { name: 'shout', description: '', parameters: [] }],
+		transformers: []
+	});
+
+	assert.deepEqual(JSON.parse(result!).methods, [{ name: 'shout', namespace: 'acme' }, { name: 'shout', description: '', parameters: [] }]);
+});

@@ -186,3 +186,32 @@ test('every standard library method says what it returns', () => {
 
 	assert.deepEqual(missing, [], 'because each method should have a [return: JoltSupportedTypes] attribute');
 });
+
+function custom(name: string, namespace?: string): LibraryMethod {
+	return { name, ...(namespace ? { namespace } : {}), validOn: ['propertyValue'], isValueGenerator: false, isUnsafe: false, parameters: [{ name: 'value', kind: 'value', isOptional: false, isVariadic: false, isLazy: false }], source: '.jolt/methods.json' };
+}
+
+test('a method in a namespace is offered by its name alone, unless that calls another method', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme'), custom('trim', 'acme')];
+	const completions = getMethodCompletions({ target: 'propertyValue', textBeforeCursor: '#' }, methods, { includeUnsafeMethods: false })!;
+	const byName = (name: string) => completions.filter(x => x.method.name === name).map(x => [x.name, x.snippet]);
+
+	assert.deepEqual(byName('shout'), [['shout', 'shout(${1:value})$0']]);
+	assert.deepEqual(byName('trim').map(x => x[0]), ['trim', 'acme.trim']);
+	assert.equal(completions.find(x => x.name === 'acme.trim')?.snippet, 'acme.trim(${1:value})$0');
+});
+
+test('once a namespace is being typed, only methods in a namespace are offered, by their qualified names', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme'), custom('region')];
+	const completions = getMethodCompletions({ target: 'propertyValue', textBeforeCursor: '#valueOf($.a)->#acme.s' }, methods, { includeUnsafeMethods: false })!;
+
+	assert.deepEqual(completions.map(x => [x.name, x.replaceLength, x.isPiped]), [['acme.shout', 'acme.s'.length, true]]);
+	assert.equal(completions[0].snippet, 'acme.shout()$0');
+});
+
+test('the documentation of a method in a namespace gives its qualified name', () => {
+	const documentation = formatDocumentation(custom('shout', 'acme'));
+
+	assert.ok(documentation.startsWith('```\n#acme.shout(value)'));
+	assert.match(documentation, /\*Namespace:\* `acme`/);
+});

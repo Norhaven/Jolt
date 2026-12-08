@@ -1,4 +1,4 @@
-using Jolt.Evaluation;
+﻿using Jolt.Evaluation;
 using Jolt.Exceptions;
 using Jolt.Json.DotNet;
 using Jolt.LanguageServer.Mapping;
@@ -252,7 +252,9 @@ namespace Jolt.LanguageServer.Validation
             }
 
             var name = expression.Value.Substring(span.Start, span.Length).TrimStart('#');
-            var suggestion = name.Length > 0 ? SimilarLibraryMethods.FindClosest(name) : null;
+
+            // A qualified name (e.g. "#acme.reverse") calls a method in a namespace, which is never a standard library method.
+            var suggestion = name.Length > 0 && name.IndexOf('.') < 0 ? SimilarLibraryMethods.FindClosest(name) : null;
 
             return suggestion is null ? (Misspelling?)null : new Misspelling(name, suggestion);
         }

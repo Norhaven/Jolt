@@ -1,7 +1,7 @@
 import { forEachOutsideLiterals } from './context';
 
 export interface CallContext {
-	/** The name of the method being called, without the leading "#". */
+	/** The name of the method being called, without the leading "#", qualified by its namespace when it's written that way. */
 	name: string;
 	/** Whether the method is being called with the pipe operator, which supplies its first parameter. */
 	isPiped: boolean;
@@ -15,7 +15,7 @@ interface Frame {
 	commas: number;
 }
 
-const methodBeforeParenthesis = /(->\s*)?#([A-Za-z_]\w*)\s*$/;
+const methodBeforeParenthesis = /(->\s*)?#([A-Za-z_]\w*(?:\.\w+)*)\s*$/;
 
 /**
  * Finds the innermost method call whose arguments contain the end of the expression, or undefined when the end is

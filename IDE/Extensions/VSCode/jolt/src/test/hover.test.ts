@@ -49,3 +49,11 @@ test('finds a piped method written without its "#"', () => {
 
 	assert.deepEqual(getMethodReferenceAt(piped, start + 2), { name: 'toUpperCase', start, end: start + 'toUpperCase'.length });
 });
+
+test('a qualified name is the whole reference, piped or not', () => {
+	const qualified = `{ "result": "#acme.text.shout($.a)->acme.shout()" }`;
+	const start = qualified.indexOf('#acme.text.shout');
+
+	assert.deepEqual(getMethodReferenceAt(qualified, qualified.indexOf('text')), { name: 'acme.text.shout', start, end: start + '#acme.text.shout'.length });
+	assert.equal(getMethodReferenceAt(qualified, qualified.lastIndexOf('shout'))?.name, 'acme.shout');
+});

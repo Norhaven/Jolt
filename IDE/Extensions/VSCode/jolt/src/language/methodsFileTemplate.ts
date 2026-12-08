@@ -6,6 +6,7 @@ import { getAllTransformerReferences } from './transformerReferences';
 /** A transformer to look for unlisted names in, with the names that the methods files applying to it already list. */
 export interface TransformerToDescribe {
 	text: string;
+	/** The names that call the listed methods: each one's name, and also its qualified name when it's in a namespace. */
 	listedMethods?: ReadonlySet<string>;
 	listedTransformers?: ReadonlySet<string>;
 }
@@ -16,7 +17,8 @@ export interface UnlistedNames {
 	transformers: string[];
 }
 
-const identifier = /[A-Za-z_][A-Za-z0-9_]*/y;
+// A method in a namespace may be called by its qualified name (e.g. "acme.reverse").
+const identifier = /[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*/y;
 const defaultIndentation = 4;
 
 /**
@@ -52,7 +54,7 @@ export function findUnlistedNames(transformers: readonly TransformerToDescribe[]
 	}
 
 	return {
-		methods: [...methods].sort(([a], [b]) => a.localeCompare(b)).map(([name, x]) => ({ name, description: '', parameters: x.parameters })),
+		methods: [...methods].sort(([a], [b]) => a.localeCompare(b)).map(([name, x]) => ({ ...toNameAndNamespace(name), description: '', parameters: x.parameters })),
 		transformers: [...transformerNames].sort((a, b) => a.localeCompare(b))
 	};
 }
@@ -97,14 +99,15 @@ export function addToExistingMethodsFile(text: string, names: UnlistedNames): st
 		eol: text.includes('\r\n') ? '\r\n' : '\n'
 	};
 	const file = parse(text, [], { allowTrailingComma: true }) as { methods?: unknown; transformers?: unknown };
-	const has = (list: unknown, name: string) => Array.isArray(list) && list.some(x => x === name || (typeof x === 'object' && x !== null && (x as { name?: unknown }).name === name));
+	const has = (list: unknown, name: string, namespace?: string) => Array.isArray(list) && list.some(x => x === name
+		|| (typeof x === 'object' && x !== null && (x as { name?: unknown }).name === name && ((x as { namespace?: unknown }).namespace ?? undefined) === namespace));
 	let result = text;
 
 	for (const name of names.transformers.filter(x => !has(file.transformers, x))) {
 		result = applyEdits(result, modify(result, ['transformers', -1], name, { formattingOptions }));
 	}
 
-	for (const method of names.methods.filter(x => !has(file.methods, x.name))) {
+	for (const method of names.methods.filter(x => !has(file.methods, x.name, x.namespace))) {
 		result = applyEdits(result, modify(result, ['methods', -1], method, { formattingOptions }));
 	}
 
@@ -153,4 +156,11 @@ function findCalls(text: string): { name: string; parameters: MethodsFileParamet
 	}
 
 	return calls;
+}
+
+/** Splits a qualified name (e.g. "acme.reverse") into the method's name and the namespace before its last dot. */
+function toNameAndNamespace(name: string): { name: string; namespace?: string } {
+	const separator = name.lastIndexOf('.');
+
+	return separator > 0 ? { name: name.slice(separator + 1), namespace: name.slice(0, separator) } : { name };
 }

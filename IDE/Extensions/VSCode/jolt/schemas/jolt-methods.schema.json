@@ -61,6 +61,11 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "description": "The method name (or its alias, if any) as used in a transformer, without the leading #. Names are case-sensitive."
           },
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$",
+            "description": "The namespace that the method is registered in (JoltExternalMethod's Namespace, or MethodRegistration.WithNamespace), if any, e.g. \"acme\" or \"acme.orders\". A method in a namespace can always be called by its qualified name (e.g. #acme.reverse()), and by its name alone when no standard library method, method outside of any namespace, or method in another namespace has that name. It may have a standard library method's name, in which case it's only called by its qualified name."
+          },
           "description": {
             "type": "string",
             "description": "Shown in completions and when hovering over the method."

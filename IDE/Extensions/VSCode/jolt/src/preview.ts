@@ -2,6 +2,7 @@ import { parse } from 'jsonc-parser';
 import * as vscode from 'vscode';
 import { CustomMethodsService } from './customMethodsService';
 import { CalledTransformers, findCalledTransformers } from './language/calledTransformers';
+import { getQualifiedName } from './language/library';
 import {
 	compareWithExpected,
 	createInputTemplate,
@@ -9,7 +10,7 @@ import {
 	expectedFileGlob,
 	ExpectedLensState,
 	expectedSuffix,
-	getCalledMethodNames,
+	getCalledCustomMethods,
 	getExpectedFileName,
 	getInputName,
 	getPreviewLenses,
@@ -341,14 +342,13 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 
 		const inputUri = vscode.Uri.joinPath(folder, normalizeInputName(typed) + getNewFileSuffixesFor(transformerUri).input);
 		const transformer = await vscode.workspace.openTextDocument(transformerUri);
-		const customMethods = new Set((await this.methods.getContextFor(transformer))?.methods?.map(x => x.name) ?? []);
-		const mocked = getCalledMethodNames(transformer.getText()).filter(x => customMethods.has(x));
+		// Mocks are named by the custom methods' qualified names (e.g. "acme.reverse"), however the calls name them.
+		const customMethods = (await this.methods.getContextFor(transformer))?.methods?.map(getQualifiedName) ?? [];
+		const mocked = getCalledCustomMethods(transformer.getText(), customMethods);
 
 		// The transformers that #transformWith calls run with this input file too, so their custom methods are mocked in it.
 		for (const called of (await this.findCalledTransformers(transformer)).transformers) {
-			const theirs = new Set(called.methods ?? []);
-
-			mocked.push(...getCalledMethodNames(called.text).filter(x => theirs.has(x) && !mocked.includes(x)));
+			mocked.push(...getCalledCustomMethods(called.text, called.methods ?? []).filter(x => !mocked.includes(x)));
 		}
 
 		const template = createInputTemplate(mocked);
@@ -378,7 +378,7 @@ export class PreviewController implements vscode.TextDocumentContentProvider, vs
 			getContext: async uri => {
 				const context = await this.methods.getContextFor({ uri: vscode.Uri.parse(uri) });
 
-				return context && { methods: context.methods?.map(x => x.name), transformers: context.transformers };
+				return context && { methods: context.methods?.map(getQualifiedName), transformers: context.transformers };
 			},
 			describe: uri => vscode.workspace.asRelativePath(vscode.Uri.parse(uri))
 		});

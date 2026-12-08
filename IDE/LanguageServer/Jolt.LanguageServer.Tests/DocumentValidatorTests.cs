@@ -1,4 +1,4 @@
-using Jolt.LanguageServer.Protocol;
+﻿using Jolt.LanguageServer.Protocol;
 using Jolt.LanguageServer.Validation;
 using System.Collections.Generic;
 using System.Linq;
@@ -323,6 +323,45 @@ namespace Jolt.LanguageServer.Tests
             var diagnostics = Validate(text);
 
             Assert.Contains(diagnostics, x => Covered(text, x) == "@missing");
+        }
+
+        [Fact]
+        public void NamespacedMethods_AreCalledByQualifiedNameOrByNameAlone()
+        {
+            var context = new DocumentContext(new[] { "acme.trim", "acme.shout" }, new string[0]);
+
+            Assert.Empty(Validate("{ \"a\": \"#acme.trim($.a)\", \"b\": \"#trim($.b)\", \"c\": \"#shout($.c)\", \"d\": \"#valueOf($.d)->#acme.shout()\" }", context));
+        }
+
+        [Fact]
+        public void NamespacedMethod_IsUnknownByAnotherNamespace()
+        {
+            const string text = "{ \"a\": \"#zeta.shout($.a)\" }";
+            var context = new DocumentContext(new[] { "acme.shout" }, new string[0]);
+
+            var diagnostic = Assert.Single(Validate(text, context));
+
+            Assert.Equal("JLT108", diagnostic.Code);
+            Assert.Equal("#zeta.shout", Covered(text, diagnostic));
+        }
+
+        [Fact]
+        public void MethodInSeveralNamespaces_CalledByNameAlone_CoversTheName()
+        {
+            const string text = "{ \"a\": \"#valueOf($.a) + #shout($.a)\" }";
+            var context = new DocumentContext(new[] { "acme.shout", "zeta.shout" }, new string[0]);
+
+            var diagnostic = Assert.Single(Validate(text, context));
+
+            Assert.Equal("JLT606", diagnostic.Code);
+            Assert.Equal("#shout", Covered(text, diagnostic));
+            Assert.Contains("'#acme.shout()'", diagnostic.Message);
+        }
+
+        [Fact]
+        public void QualifiedNames_AreNotReportedAsMisspelledLibraryMethods()
+        {
+            Assert.Empty(Validate("{ \"a\": \"#acme.trimm($.a)\" }", DocumentContext.Unknown));
         }
     }
 }
