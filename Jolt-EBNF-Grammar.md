@@ -175,18 +175,22 @@ argument-list
 
 ### An argument is one of: a general value expression, a lambda, a
 ### bare range expression (for slice / substring parameters), or a
-### regex literal (for a parameter that takes a pattern).
+### regex literal (for a parameter that takes a pattern, including the
+### pattern of #is, where it can also be part of an array or object
+### pattern).
 argument
     = lambda-expression
     | range-expression             (* only where a range is the sole argument *)
-    | regex-literal                (* only for a pattern parameter (JLT602) *)
+    | regex-literal                (* only for a pattern parameter or in an is-pattern (JLT602) *)
     | value-expression
     ;
 
 ### A regex literal is a .NET regular expression between slashes, e.g.
 ### /^\d{3}$/i, read as it's written: quotes and braces are written
 ### once and never interpolate.  A "/" starts one only straight after
-### the "(" or "," before an argument, where it can't be a division.
+### a "(", ",", "[" or ":", where it can't be a division.  Anywhere
+### other than a pattern parameter or a part of an is-pattern, such as
+### an index (@x[/a/]) or a value, it's an error (JLT602).
 ### A backslash escapes the character after it, so a "/" in the
 ### pattern is written "\/", and a "/" within a character class (e.g.
 ### [/]) is part of it, as is a "]" straight after the class's "[" or
@@ -399,6 +403,8 @@ match-case-list
     ;
 
 ### Each case is a single-property JSON object: key = arm, value = result.
+### Any properties after the first are ignored when evaluating, and each is
+### reported by validation (JLT569).
 match-case
     = "{" match-arm-key ":" property-value "}"
     ;
@@ -407,12 +413,18 @@ match-case
 
 ### Type literals match by runtime kind.
 ### Array and object patterns allow structural matching with discards
-### and capture variables.
+### and capture variables.  A regex literal, whether the whole pattern
+### or a part of one, only matches a string: no other value is converted.
+### A missing path is matched as null.
 
 is-pattern
     = type-literal
     | array-pattern
     | object-pattern
+    | regex-literal        (* matches a string it finds a match in     *)
+    | pattern-capture      (* @name — matches anything, captures it;   *)
+                           (* a declared variable matches its value.   *)
+                           (* Never @name.prop or @name[i] (JLT604)    *)
     | scalar-pattern
     ;
 
@@ -442,6 +454,7 @@ array-pattern-single
     = discard              (* _ — matches any single element           *)
     | pattern-capture      (* @name — captures value into a variable   *)
     | scalar-pattern       (* 'text', 42, true, null — exact match     *)
+    | regex-literal        (* /^a/i — a string it finds a match in     *)
     | array-pattern        (* compared as a value                      *)
     | object-pattern       (* compared as a value                      *)
     ;
@@ -484,6 +497,7 @@ object-pattern-value
     = discard
     | pattern-capture
     | scalar-pattern
+    | regex-literal
     | array-pattern
     | object-pattern
     ;

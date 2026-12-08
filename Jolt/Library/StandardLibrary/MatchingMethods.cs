@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Jolt.Library.StandardLibrary
 {
@@ -33,7 +34,9 @@ namespace Jolt.Library.StandardLibrary
                 _ => throw context.CreateExecutionErrorFor<MatchingMethods>(ExceptionCode.UnableToPerformUsingLibraryCallDueToInvalidParameter, sourceAlias.Source)
             };
 
-            var matchVariable = new RangeVariable(sourceAlias.Variable.Name, closestViableSourceToken.Copy());
+            // A missing path has no value, so it's matched as null: by "#is(null)", if there's one, or else by "#default()".
+
+            var matchVariable = new RangeVariable(sourceAlias.Variable.Name, closestViableSourceToken?.Copy()!);
 
             context.Scope.AddOrUpdateVariable(matchVariable);
 
@@ -57,6 +60,8 @@ namespace Jolt.Library.StandardLibrary
                         {
                             throw context.CreateExecutionErrorFor<MatchingMethods>(ExceptionCode.MatchCaseBlockMustBeAnObject);
                         }
+
+                        // Only the first property is the case. Any after it are ignored, which validation reports.
 
                         var caseProperty = caseBlock.AsObject().FirstOrDefault();
 
@@ -137,10 +142,26 @@ namespace Jolt.Library.StandardLibrary
         [JoltLibraryMethod("is", isValueGenerator: true)]
         [MethodIsValidOn(LibraryMethodTarget.PropertyName | LibraryMethodTarget.MatchBlock)]
         [return: JoltSupportedTypes(JoltTypes.Boolean)]
-        public static IJsonToken? IsType([JoltSupportedTypes(JoltTypes.AnyType | JoltTypes.Array | JoltTypes.Object | JoltTypes.String | JoltTypes.Number | JoltTypes.Boolean)] object typeToCheckAgainst, EvaluationContext context)
+        public static IJsonToken? IsType([JoltSupportedTypes(JoltTypes.AnyType | JoltTypes.Array | JoltTypes.Object | JoltTypes.String | JoltTypes.Number | JoltTypes.Boolean | JoltTypes.Regex)] object typeToCheckAgainst, EvaluationContext context)
         {
             var implicitMatchValue = context.Token.ParentRangeVariable?.Value;
             var isMatched = false;
+
+            // A variable that isn't declared yet captures the value, whatever it is, so that a case can test it further
+            // (e.g. "#is(@order) && #given(@order.total > 100)") or use it as a last case. A declared variable stands for
+            // its value, which is matched as that value would be if it were written here, as it is within a pattern.
+
+            if (typeToCheckAgainst is RangeVariable variable)
+            {
+                if (!context.Scope.ContainsVariable(variable.Name))
+                {
+                    CommitCapturesIfMatched(true, new Dictionary<string, IJsonToken?>(StringComparer.Ordinal) { [variable.Name] = implicitMatchValue }, context);
+
+                    return context.CreateTokenFrom(true);
+                }
+
+                typeToCheckAgainst = variable.Value!;
+            }
 
             // "null" is read as the null literal rather than as a type keyword, as it's both, so it's the null type here.
 
@@ -188,6 +209,14 @@ namespace Jolt.Library.StandardLibrary
                 isMatched = IsArrayPatternMatch(patternArray, matchArray, captures, context);
 
                 CommitCapturesIfMatched(isMatched, captures, context);
+            }
+            else if (typeToCheckAgainst is Regex regex)
+            {
+                // A regex literal matches a string that it finds a match in. Any other value never matches, and isn't
+                // converted to text first, so a number to match as text is converted before it's matched on (e.g. by
+                // declaring a variable with #toString and matching on that).
+
+                isMatched = RegexPattern.From(regex, context).IsMatchForString(implicitMatchValue, context);
             }
             else if (IsScalarLiteral(typeToCheckAgainst))
             {
@@ -383,6 +412,9 @@ namespace Jolt.Library.StandardLibrary
 
                 case PatternMarkerKind.Segment:
                     return false;
+
+                case PatternMarkerKind.Regex:
+                    return IsRegexMarkerMatch(marker, element, context);
             }
 
             return pattern?.Type switch
@@ -391,6 +423,15 @@ namespace Jolt.Library.StandardLibrary
                 JsonTokenType.Array => element?.Type == JsonTokenType.Array && IsArrayPatternMatch(pattern.AsArray(), element.AsArray(), captures, context),
                 _ => JsonContentComparer.Instance.Equals(pattern, element)
             };
+        }
+
+        /// <summary>
+        /// Matches a value with a regex literal within an array or object pattern, which only matches a string, as a regex
+        /// literal does as the whole pattern.
+        /// </summary>
+        private static bool IsRegexMarkerMatch(PatternMarker marker, IJsonToken? value, EvaluationContext context)
+        {
+            return RegexPattern.From(marker.Pattern!, marker.Options, context).IsMatchForString(value, context);
         }
 
         private static Dictionary<string, IJsonToken?> Snapshot(Dictionary<string, IJsonToken?> captures)
@@ -472,6 +513,12 @@ namespace Jolt.Library.StandardLibrary
                         continue;
 
                     case PatternMarkerKind.Segment:
+                        return false;
+
+                    case PatternMarkerKind.Regex when IsRegexMarkerMatch(marker, matchValue, context):
+                        continue;
+
+                    case PatternMarkerKind.Regex:
                         return false;
                 }
 

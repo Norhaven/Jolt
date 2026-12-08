@@ -1216,7 +1216,8 @@
             "boolean",
             "array",
             "object",
-            "anyType"
+            "anyType",
+            "regex"
           ],
           "isOptional": false,
           "isVariadic": false,

@@ -270,16 +270,19 @@ methods:
 
   - name: is
     category: matching
-    summary: Matches the value against a type, array pattern, object pattern, or string, number or boolean literal.
+    summary: Matches the value against a type, array pattern, object pattern, regex literal, or string, number or boolean literal.
     signature: "#is(pattern)"
     parameters:
-      - { name: pattern, type: pattern, description: "A type (`object`, `array`, `string`, `integer`, `decimal`, `boolean`, `null`), an array or object pattern, or a string, number or boolean literal." }
+      - { name: pattern, type: pattern | regex, description: "A type (`object`, `array`, `string`, `integer`, `decimal`, `boolean`, `null`), an array or object pattern, a [regex literal](../../../guide/syntax/#regex-literals), a variable, or a string, number or boolean literal." }
     validIn: [match-case]
     notes:
       - "An array pattern matches the elements of an array in order, and must account for every one of them. A discard (`_`), a literal or a variable matches exactly one element, so `[_, _]` matches only an array of two elements."
       - "A segment, written as an element followed by `in` and a range (such as `_ in ..` or `2 in ..^3`), matches a run of one or more elements that each match its element. The range gives the run's bounds as indexes into the array (the end isn't included, and `^` counts from the end), where a start that's left out is where the previous part of the pattern ended, and an end that's left out is as far as the rest of the pattern allows. A variable as its element, such as `@rest in ..`, is set to the run as a new array. See [pattern matching](../../../guide/pattern-matching/#segment-ranges)."
       - "Variables in a pattern are set only when the whole pattern matches."
+      - "An undeclared variable as the whole pattern (such as `#is(@order)`) matches any value, including null, and is set to it, so that a `#given` later in the same case can test it (e.g. `#is(@order) && #given(@order.total > 100)`). A declared variable stands for its value, which is matched as if it were written in its place. A property or index of a variable (such as `@x.total` or `@x[0]`) can't be a pattern or part of one ([`JLT604`](../../errors/jlt604/)), so capture the value and test it with `#given` instead. See [pattern matching](../../../guide/pattern-matching/#binding-variables-in-patterns)."
+      - "A path that's missing from the source is matched as null, by `#is(null)`."
       - "A string, number or boolean literal on its own (such as `#is('active')` or `#is(2)`) matches a value equal to it, as it does within a pattern: strings by their exact text, numbers by value (so `2` matches `2.0`), and never a value of another type (so `2` doesn't match `'2'`)."
+      - "A regex literal (such as `#is(/^[A-Z]{3}$/i)`) matches a string that it finds a match in. Any other value never matches, and isn't converted to text first, so convert a value before matching on it to match it as text. A regex literal can also be an element of an array pattern, a segment's element (such as `/^[a-z]+$/ in ..`), or a property's value in an object pattern, where it matches one string in the same way. See [pattern matching](../../../guide/pattern-matching/#regex-patterns)."
     examples:
       - title: Type pattern
         expression: "{ \"#is(object)\": \"'Found an object'\" }"
@@ -288,6 +291,11 @@ methods:
         transformer:
           "#match($.status as @s) into 'label'": [ { "#is('active')": "'Active'" }, { "#is('pending')": "'Waiting'" }, { "#default()": "'Unknown'" } ]
         output: { "label": "Waiting" }
+      - title: Regex literal
+        source: { "code": "abc-1234" }
+        transformer:
+          "#match($.code as @c) into 'kind'": [ { "#is(/^[A-Z]{3}-\\d{4}$/i)": "'Product'" }, { "#default()": "'Unknown'" } ]
+        output: { "kind": "Product" }
       - title: Object pattern with bindings
         expression: "{ \"#is({ 'name': @name, 'values': [@firstValue, _ in ..] })\": \"#append('Name is ', @name)\" }"
       - title: Array pattern with a run of elements

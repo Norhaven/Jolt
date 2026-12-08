@@ -4,7 +4,9 @@
     "segmentOutsideOfPattern": "UnableToUseArrayPatternSegmentOutsideOfArrayPattern",
     "segmentWithoutRange": "ExpectedRangeAfterInKeywordInArrayPattern",
     "rangeAfterInOutsideOfPattern": "UnableToUseRangeAfterInKeywordOutsideOfArrayPattern",
-    "externalMethodException": "ExternalMethodInvocationCausedAnException"
+    "externalMethodException": "ExternalMethodInvocationCausedAnException",
+    "regexLiteralOutsideOfPatternParameter": "UnableToUseRegexLiteralOutsideOfPatternParameter",
+    "variablePropertyOrIndexInPattern": "UnableToMatchAgainstVariablePropertyOrIndexInPattern"
   },
   "testGroups": [
     {
@@ -104,6 +106,18 @@
             "#match($.objectValue as @x) into 'resultValue'": [
               { "#is(object)": "#valueOf($.stringValue)" },
               { "#is(string)": "#valueOf($.emptyStringValue)" }
+            ]
+          },
+          "result": {
+            "resultValue": "this is a test"
+          }
+        },
+        {
+          "name": "Match ignores the properties of a case block after its first one",
+          "transformer": {
+            "#match($.objectValue as @x) into 'resultValue'": [
+              { "#is(string)": "#valueOf($.emptyStringValue)", "#is(object)": "'extra property'" },
+              { "#is(object)": "#valueOf($.stringValue)", "#default()": "'extra property'" }
             ]
           },
           "result": {
@@ -953,6 +967,325 @@
             "#foreach(@x in ..3)": { "value": "@x" }
           },
           "exceptionCode": "rangeAfterInOutsideOfPattern"
+        }
+      ]
+    },
+    {
+      "name": "Match cases with a regex literal match strings",
+      "source": {
+        "code": "ABC-1234",
+        "lowerCode": "abc-1234",
+        "number": 1234,
+        "flag": true,
+        "nothing": null,
+        "letters": [ "a" ],
+        "object": { "a": "a" }
+      },
+      "tests": [
+        {
+          "name": "A regex literal matches a string that it finds a match in",
+          "transformer": {
+            "#match($.code as @x) into 'whole'": [ { "#is(/^[A-Z]{3}-\\d{4}$/)": "'code'" }, { "#default()": "'other'" } ],
+            "#match($.code as @x) into 'part'": [ { "#is(/\\d+/)": "@x" }, { "#default()": "'other'" } ]
+          },
+          "result": {
+            "whole": "code",
+            "part": "ABC-1234"
+          }
+        },
+        {
+          "name": "A regex literal that doesn't match moves on to the next case",
+          "transformer": {
+            "#match($.lowerCode as @x) into 'result'": [ { "#is(/^[A-Z]{3}/)": "'upper'" }, { "#is(/^[a-z]{3}/)": "'lower'" }, { "#default()": "'other'" } ]
+          },
+          "result": {
+            "result": "lower"
+          }
+        },
+        {
+          "name": "A regex literal's flags are applied",
+          "transformer": {
+            "#match($.lowerCode as @x) into 'result'": [ { "#is(/^[A-Z]{3}-\\d{4}$/i)": "'code'" }, { "#default()": "'other'" } ]
+          },
+          "result": {
+            "result": "code"
+          }
+        },
+        {
+          "name": "A regex literal never matches a value that isn't a string, which isn't converted to text",
+          "transformer": {
+            "#match($.number as @x) into 'number'": [ { "#is(/^\\d+$/)": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.flag as @x) into 'flag'": [ { "#is(/true/)": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.nothing as @x) into 'nothing'": [ { "#is(/.*/)": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.letters as @x) into 'letters'": [ { "#is(/a/)": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.object as @x) into 'object'": [ { "#is(/a/)": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "number": "not matched",
+            "flag": "not matched",
+            "nothing": "not matched",
+            "letters": "not matched",
+            "object": "not matched"
+          }
+        },
+        {
+          "name": "A value converted to a string first can be matched with a regex literal",
+          "transformer": {
+            "@text": "#toString($.number)",
+            "#match(@text as @x) into 'result'": [ { "#is(/^\\d+$/)": "'digits'" }, { "#default()": "'other'" } ]
+          },
+          "result": {
+            "result": "digits"
+          }
+        },
+        {
+          "name": "A regex literal can be combined with other match cases",
+          "transformer": {
+            "#match($.code as @x) into 'both'": [ { "#is(/^ABC/) && #is(/4$/)": "'both'" }, { "#default()": "'other'" } ],
+            "#match($.code as @x) into 'either'": [ { "#is(/^XYZ/) || #is(string)": "'either'" }, { "#default()": "'other'" } ]
+          },
+          "result": {
+            "both": "both",
+            "either": "either"
+          }
+        },
+        {
+          "name": "A regex literal used as an index within a method's argument within a pattern throws an exception",
+          "transformer": {
+            "#match($.letters as @x) into 'result'": [ { "#is([#length(@x[/a/])])": "'matched'" } ]
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "regexLiteralOutsideOfPatternParameter"
+        },
+        {
+          "name": "A regex literal as an argument of a method within a pattern throws an exception",
+          "transformer": {
+            "#match($.letters as @x) into 'result'": [ { "#is([#trim(/a/)])": "'matched'" } ]
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "regexLiteralOutsideOfPatternParameter"
+        },
+        {
+          "name": "A regex literal in an array literal outside of a pattern throws an exception",
+          "transformer": {
+            "value": "[/a/]"
+          },
+          "exceptionCode": "regexLiteralOutsideOfPatternParameter"
+        },
+        {
+          "name": "A regex literal in an object literal outside of a pattern throws an exception",
+          "transformer": {
+            "value": "{ 'a': /a/ }"
+          },
+          "exceptionCode": "regexLiteralOutsideOfPatternParameter"
+        },
+        {
+          "name": "A regex literal used as an index outside of a pattern throws an exception",
+          "transformer": {
+            "@text": "#valueOf($.code)",
+            "value": "@text[/A/]"
+          },
+          "exceptionCode": "regexLiteralOutsideOfPatternParameter"
+        }
+      ]
+    },
+    {
+      "name": "Regex literals within array and object patterns match strings",
+      "source": {
+        "tags": [ "red", "blue" ],
+        "mixed": [ "red", 1 ],
+        "people": [ { "name": "Ann", "code": "A-1", "age": 30 }, { "name": "Bob", "code": "B-2", "age": 40 } ]
+      },
+      "tests": [
+        {
+          "name": "A regex literal matches one element of an array pattern",
+          "transformer": {
+            "#match($.tags as @x) into 'matched'": [ { "#is([/^r/, /^b/])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.tags as @x) into 'notMatched'": [ { "#is([/^b/, /^r/])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.tags as @x) into 'withFlags'": [ { "#is([/^RED$/i, _])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.mixed as @x) into 'notAString'": [ { "#is([_, /1/])": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "matched": "matched",
+            "notMatched": "not matched",
+            "withFlags": "matched",
+            "notAString": "not matched"
+          }
+        },
+        {
+          "name": "A regex literal as a segment's element matches each element of the run",
+          "transformer": {
+            "#match($.tags as @x) into 'allWords'": [ { "#is([/^[a-z]+$/ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.mixed as @x) into 'notAllStrings'": [ { "#is([/^[a-z]+$/ in ..])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.tags as @x) into 'firstRun'": [ { "#is([/^r/ in 0..1, @rest in ..])": "@rest" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "allWords": "matched",
+            "notAllStrings": "not matched",
+            "firstRun": [ "blue" ]
+          }
+        },
+        {
+          "name": "A regex literal matches a property's value in an object pattern",
+          "transformer": {
+            "#match($.people[0] as @x) into 'code'": [ { "#is({ 'code': /^A-\\d$/ })": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.people[1] as @x) into 'otherCode'": [ { "#is({ 'code': /^A-\\d$/ })": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.people[0] as @x) into 'notAString'": [ { "#is({ 'age': /\\d+/ })": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.people[0] as @x) into 'missingProperty'": [ { "#is({ 'nickname': /.*/ })": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "code": "matched",
+            "otherCode": "not matched",
+            "notAString": "not matched",
+            "missingProperty": "not matched"
+          }
+        },
+        {
+          "name": "Regex literals can be nested within patterns and combined with captures",
+          "transformer": {
+            "#match($.people as @x) into 'firstName'": [ { "#is([{ 'name': /^A/, 'code': @code }, _ in ..])": "@code" }, { "#default()": "'not matched'" } ],
+            "#match($.people as @x) into 'anyB'": [ { "#is([_ in .., { 'name':/^B/ }])": "'matched'" }, { "#default()": "'not matched'" } ],
+            "#match($.people as @x) into 'allCodes'": [ { "#is([{ 'code': /^[A-Z]-\\d$/ } in ..])": "'matched'" }, { "#default()": "'not matched'" } ]
+          },
+          "result": {
+            "firstName": "A-1",
+            "anyB": "matched",
+            "allCodes": "matched"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Matching on a missing path matches it as null",
+      "source": {
+        "present": "a"
+      },
+      "tests": [
+        {
+          "name": "A missing path is matched by #is(null)",
+          "transformer": {
+            "#match($.missing as @x) into 'result'": [ { "#is(string)": "'string'" }, { "#is(null)": "'null'" }, { "#default()": "'other'" } ]
+          },
+          "result": {
+            "result": "null"
+          }
+        },
+        {
+          "name": "A missing path without an #is(null) case takes the default case",
+          "transformer": {
+            "#match($.missing as @x) into 'result'": [ { "#is(string)": "'string'" }, { "#is(/.*/)": "'regex'" }, { "#is({})": "'object'" }, { "#is([_ in ..])": "'array'" }, { "#is('')": "'empty'" }, { "#default()": "'default'" } ],
+            "#match($.missing as @x) into 'variable'": [ { "#default()": "@x" } ]
+          },
+          "result": {
+            "result": "default",
+            "variable": null
+          }
+        },
+        {
+          "name": "A missing path without a matching case gives null",
+          "transformer": {
+            "#match($.missing as @x) into 'result'": [ { "#is(string)": "'string'" } ]
+          },
+          "result": {
+            "result": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "A variable as the whole pattern of #is captures the value",
+      "source": {
+        "big": { "id": "A", "total": 150 },
+        "small": { "id": "B", "total": 5 },
+        "number": 42,
+        "limit": 150
+      },
+      "tests": [
+        {
+          "name": "A captured variable can be tested by #given in the same case",
+          "transformer": {
+            "#match($.big as @x) into 'big'": [ { "#is(@order) && #given(@order.total > 100)": "@order.id" }, { "#default()": "'small'" } ],
+            "#match($.small as @x) into 'small'": [ { "#is(@order) && #given(@order.total > 100)": "@order.id" }, { "#default()": "'small'" } ]
+          },
+          "result": {
+            "big": "A",
+            "small": "small"
+          }
+        },
+        {
+          "name": "A captured variable can be used as a last case",
+          "transformer": {
+            "#match($.number as @x) into 'result'": [ { "#is(string)": "'string'" }, { "#is(@other)": "@other" } ],
+            "#match($.big as @x) into 'object'": [ { "#is(string)": "'string'" }, { "#is(@other)": "@other.total" } ]
+          },
+          "result": {
+            "result": 42,
+            "object": 150
+          }
+        },
+        {
+          "name": "A captured variable is only set within its own case",
+          "transformer": {
+            "#match($.small as @x) into 'result'": [ { "#is(@first) && #given(@first.total > 100)": "'first'" }, { "#is(@second)": "@second.id" } ]
+          },
+          "result": {
+            "result": "B"
+          }
+        },
+        {
+          "name": "A missing path is captured as null",
+          "transformer": {
+            "#match($.missing as @x) into 'result'": [ { "#is(@value) && #given(#isNull(@value))": "'missing'" }, { "#default()": "'present'" } ]
+          },
+          "result": {
+            "result": "missing"
+          }
+        },
+        {
+          "name": "A property of a variable as the whole pattern throws an exception",
+          "transformer": {
+            "#match($.big as @x) into 'result'": [ { "#is(@x.total)": "'matched'" } ]
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "variablePropertyOrIndexInPattern"
+        },
+        {
+          "name": "An index of a variable as the whole pattern throws an exception",
+          "transformer": {
+            "@limits": "[150, 5]",
+            "#match($.big.total as @x) into 'result'": [ { "#is(@limits[0])": "'matched'" } ]
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "variablePropertyOrIndexInPattern"
+        },
+        {
+          "name": "A property of a variable within an object pattern throws an exception",
+          "transformer": {
+            "#match($.big as @x) into 'result'": [ { "#is({ 'total': @x.total })": "'matched'" } ]
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "variablePropertyOrIndexInPattern"
+        },
+        {
+          "name": "An index of a variable as a segment's element throws an exception",
+          "transformer": {
+            "@limits": "[150, 5]",
+            "#match($.big as @x) into 'result'": [ { "#is([@limits[1..2] in ..])": "'matched'" } ]
+          },
+          "exceptionCode": "externalMethodException",
+          "innerExceptionCode": "variablePropertyOrIndexInPattern"
+        },
+        {
+          "name": "A declared variable matches a value equal to its own",
+          "transformer": {
+            "@limit": "#valueOf($.limit)",
+            "#match($.big.total as @x) into 'equal'": [ { "#is(@limit)": "'at the limit'" }, { "#default()": "'other'" } ],
+            "#match($.small.total as @x) into 'notEqual'": [ { "#is(@limit)": "'at the limit'" }, { "#default()": "'other'" } ]
+          },
+          "result": {
+            "equal": "at the limit",
+            "notEqual": "other"
+          }
         }
       ]
     }

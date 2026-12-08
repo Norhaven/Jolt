@@ -2,6 +2,7 @@ using Jolt.Structure;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Jolt.Evaluation.Matching
 {
@@ -24,7 +25,12 @@ namespace Jolt.Evaluation.Matching
         /// <summary>
         /// A segment of an array pattern (e.g. "2 in ..^3"), which matches a run of one or more elements.
         /// </summary>
-        Segment
+        Segment,
+
+        /// <summary>
+        /// A regex literal, which matches one string value that the regular expression finds a match in.
+        /// </summary>
+        Regex
     }
 
     /// <summary>
@@ -60,19 +66,23 @@ namespace Jolt.Evaluation.Matching
         public IJsonToken? Element { get; }
         public SegmentBound Start { get; }
         public SegmentBound End { get; }
+        public string? Pattern { get; }
+        public RegexOptions Options { get; }
 
-        public PatternMarker(PatternMarkerKind kind, string? variableName = default, IJsonToken? element = default, SegmentBound start = default, SegmentBound end = default)
+        public PatternMarker(PatternMarkerKind kind, string? variableName = default, IJsonToken? element = default, SegmentBound start = default, SegmentBound end = default, string? pattern = default, RegexOptions options = RegexOptions.None)
         {
             Kind = kind;
             VariableName = variableName;
             Element = element;
             Start = start;
             End = end;
+            Pattern = pattern;
+            Options = options;
         }
     }
 
     /// <summary>
-    /// Creates and reads the markers that stand in for discards, captures and segments in a pattern once it's evaluated
+    /// Creates and reads the markers that stand in for discards, captures, segments and regex literals in a pattern once it's evaluated
     /// into JSON. Each is an object with a reserved property, so that an object of the pattern's own (e.g. one with a
     /// "Kind" property) is never taken to be one.
     /// </summary>
@@ -85,6 +95,8 @@ namespace Jolt.Evaluation.Matching
         private const string StartFromEndProperty = "startFromEnd";
         private const string EndProperty = "end";
         private const string EndFromEndProperty = "endFromEnd";
+        private const string PatternProperty = "pattern";
+        private const string OptionsProperty = "options";
 
         public static IJsonToken? CreateDiscard(IJsonTokenReader reader)
         {
@@ -105,6 +117,19 @@ namespace Jolt.Evaluation.Matching
                 [StartFromEndProperty] = start.IsFromEnd,
                 [EndProperty] = end.Index,
                 [EndFromEndProperty] = end.IsFromEnd
+            });
+        }
+
+        /// <summary>
+        /// Creates the marker for a regex literal, which keeps its pattern and options rather than the regex itself, since
+        /// a marker is JSON. The regex methods' static cache means that it isn't parsed again for each element it's tried on.
+        /// </summary>
+        public static IJsonToken? CreateRegex(IJsonTokenReader reader, Regex regex)
+        {
+            return Create(reader, PatternMarkerKind.Regex, new Dictionary<string, object?>
+            {
+                [PatternProperty] = regex.ToString(),
+                [OptionsProperty] = (long)regex.Options
             });
         }
 
@@ -133,6 +158,10 @@ namespace Jolt.Evaluation.Matching
                     element: obj[ElementProperty],
                     start: BoundOf(obj, StartProperty, StartFromEndProperty),
                     end: BoundOf(obj, EndProperty, EndFromEndProperty)),
+                PatternMarkerKind.Regex => new PatternMarker(
+                    kind,
+                    pattern: StringOf(obj, PatternProperty),
+                    options: (RegexOptions)(obj[OptionsProperty]?.AsValue().ToTypeOf<long>() ?? 0)),
                 _ => new PatternMarker(kind)
             };
         }

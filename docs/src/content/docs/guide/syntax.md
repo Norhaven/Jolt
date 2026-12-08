@@ -15,7 +15,7 @@ A transformer is ordinary JSON. Jolt looks for **expressions** inside its proper
 | `$...` | A JSON Path into the source document | `$.order.items` |
 | `@name` | A [range variable](../variables/) | `@total` |
 | `'text'` | A [string literal](#string-literals), which is always text, even when it looks like a path (e.g. `'$.a'`), except for any [expressions between `{` and `}`](#interpolated-expressions) | `'hello {@name}'` |
-| `/pattern/` | A [regex literal](#regex-literals), the pattern of a method such as `#isRegexMatch` | `/^\d{3}$/i` |
+| `/pattern/` | A [regex literal](#regex-literals), the pattern of a method such as `#isRegexMatch`, or of a match case in `#is` | `/^\d{3}$/i` |
 | `->` | [Pipe](../methods-and-piping/#piping) a value into a method's first parameter | `@x->#length()` |
 | `?->` | [Pipe](../null-handling/) a value only when it isn't null, otherwise skip the rest of the chain | `@x.name?->#trim()` |
 | `@x: ...` | A [lambda](../lambdas/) | `@x: @x.price > 10` |
@@ -84,7 +84,7 @@ Braces that are empty or hold more than one expression are an error ([`JLT591`](
 
 ## Regex literals
 
-A regex literal is a regular expression between slashes, such as `/^\d{3}$/`, which can be given as the pattern of [`#isRegexMatch`](../../reference/library/isregexmatch/) and [`#regexReplace`](../../reference/library/regexreplace/). Its pattern is written as .NET reads it: unlike in a string literal, braces and quotes are written once and never start an interpolated expression. A backslash still needs writing as `\\` in the transformer's JSON, as it does in any JSON string:
+A regex literal is a regular expression between slashes, such as `/^\d{3}$/`, which can be given as the pattern of [`#isRegexMatch`](../../reference/library/isregexmatch/) and [`#regexReplace`](../../reference/library/regexreplace/), or in a match case's pattern in [`#is`](../pattern-matching/#regex-patterns) to match a string, either as the whole pattern or as part of an array or object pattern. Its pattern is written as .NET reads it: unlike in a string literal, braces and quotes are written once and never start an interpolated expression. A backslash still needs writing as `\\` in the transformer's JSON, as it does in any JSON string:
 
 ```jolt
 {
@@ -108,7 +108,7 @@ The letters after the closing `/` are its flags, in any order:
 | `x` | Ignore whitespace in the pattern, and allow comments after `#` |
 | `n` | Explicit capture: only named groups, such as `(?<year>\d{4})`, capture |
 
-A `/` starts a regex literal only straight after the `(` or `,` before a method's argument, where it can't be a division, so `#valueOf($.total) / 2` still divides. A regex literal isn't a JSON value, so it can only be the argument for a parameter that takes a pattern, which lists `regex` among the types it accepts. Anywhere else, such as in an array literal or as a property's value, it's an error ([`JLT602`](../../reference/errors/jlt602/)). A pattern built from the source as the transformer runs is given as a string instead, such as `#isRegexMatch($.code, $.pattern)`.
+A `/` starts a regex literal only straight after a `(`, `,`, `[` or `:`, where it can't be a division, so `#valueOf($.total) / 2` still divides. A regex literal isn't a JSON value, so it can only be the argument for a parameter that takes a pattern, which lists `regex` among the types it accepts, or part of a pattern in `#is`. Anywhere else, such as an index (`@x[/a/]`), an element of an array literal that isn't a pattern, or a property's value, it's an error ([`JLT602`](../../reference/errors/jlt602/)). A pattern built from the source as the transformer runs is given as a string instead, such as `#isRegexMatch($.code, $.pattern)`.
 
 The pattern is checked when the expression is parsed, so a pattern that isn't valid is reported before the transformer runs ([`JLT601`](../../reference/errors/jlt601/)), as are a literal without its closing `/` ([`JLT599`](../../reference/errors/jlt599/)) and a flag that isn't one of these ([`JLT600`](../../reference/errors/jlt600/)). Matching a pattern, whether a regex literal or a string, stops with [`JLT603`](../../reference/errors/jlt603/) if it takes longer than the [regex match timeout](../../host/options/#regex-match-timeout), which is one second unless the host sets another.
 

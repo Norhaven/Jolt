@@ -43,6 +43,50 @@ namespace Jolt.Evaluation.Matching
         }
 
         /// <summary>
+        /// Finds the values that a pattern in #is is made of: the pattern itself, unless it's an array or object pattern,
+        /// and otherwise each element of an array pattern, the element of a segment, and each property's value in an
+        /// object pattern, at any depth. A part of one of these values, such as an index (e.g. the "/a/" of "@x[/a/]") or
+        /// a method's argument, isn't a part of the pattern.
+        /// </summary>
+        public static IEnumerable<Expression> FindPatternValues(Expression pattern)
+        {
+            IEnumerable<Expression>? parts = pattern switch
+            {
+                ArrayLiteralExpression array => array.Elements,
+                ArrayPatternSegmentExpression segment => new[] { segment.Element },
+                ObjectLiteralExpression obj => obj.Properties.Select(x => x.PropertyValue),
+                _ => null
+            };
+
+            if (parts is null)
+            {
+                yield return pattern;
+
+                yield break;
+            }
+
+            foreach (var part in parts)
+                foreach (var value in FindPatternValues(part))
+                    yield return value;
+        }
+
+        /// <summary>
+        /// Gets whether an expression is a property or index of a variable (e.g. "@x.total", "@x[0]" or "@x[1..3]"), which
+        /// can't be a part of a pattern, with the variable's name. Only a variable on its own can be.
+        /// </summary>
+        public static bool IsVariablePropertyOrIndex(Expression expression, out string variableName)
+        {
+            variableName = expression switch
+            {
+                PropertyDereferenceExpression dereference => dereference.Variable.Name,
+                SlicedVariableExpression sliced => sliced.Variable.Name,
+                _ => string.Empty
+            };
+
+            return variableName.Length > 0;
+        }
+
+        /// <summary>
         /// Finds the segments of an array pattern whose bounds can never match an array, given the parts of the pattern
         /// around them, with why. Only bounds that are written as numbers are checked, and only against those anchored
         /// the same way (from the start, or from the end with "^"), since others depend on the array.

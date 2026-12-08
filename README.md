@@ -596,7 +596,21 @@ For example, you may have an expression like this:
     ]
 }
 ```
-These are various ways of type checking the same path and producing different results depending on what it happens to match to that evaluates to true. If you need more flexibility, you can use the `#given` method instead of (or in combination with) the `#is` method in order to evaluate arbitrary expressions.
+These are various ways of type checking the same path and producing different results depending on what it happens to match to that evaluates to true. A string value can also be matched with a regex literal, which only ever matches a string (convert other values first, such as with `#toString`, if you need to match them as text):
+```json
+{
+    "#match($.code as @c) into 'kind'": [
+        { "#is(/^[A-Z]{3}-\\d{4}$/)": "'Product'" },
+        { "#is(/^order-\\d+$/i)": "'Order'" },
+        { "#default()": "'Unknown'" }
+    ]
+}
+```
+A regex literal can also be an element of an array pattern (including a run of elements, such as `[/^[a-z]+$/ in ..]`) or a property's value in an object pattern, such as `#is({ 'id': /^ORD-\\d+$/ })`. A path that's missing from the source is matched as null, so it's matched by `#is(null)` if there's one, or else by `#default()`.
+
+An undeclared variable can be the whole pattern too, such as `#is(@order)`, which matches any value and sets the variable to it, so that you can test it with `#given` in the same case (`"#is(@order) && #given(@order.total > 100)"`) or use it in a last case that catches everything else. Only a variable on its own can be a pattern: a property or index of one, such as `#is(@x.total)` or `#is(@x[0])`, is an error, so capture the value and test its parts with `#given` instead.
+
+If you need more flexibility, you can use the `#given` method instead of (or in combination with) the `#is` method in order to evaluate arbitrary expressions.
 ```json
 {
     "#match($.somePath as @x) into 'result'": [

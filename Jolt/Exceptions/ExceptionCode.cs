@@ -321,6 +321,8 @@ namespace Jolt.Exceptions
         [Description("JLT602")]
         UnableToUseRegexLiteralOutsideOfPatternParameter,
         [Description("JLT603")]
-        UnableToFinishRegexMatchWithinTimeout
+        UnableToFinishRegexMatchWithinTimeout,
+        [Description("JLT604")]
+        UnableToMatchAgainstVariablePropertyOrIndexInPattern
     }
 }

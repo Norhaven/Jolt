@@ -351,7 +351,7 @@
 		"regex-literal": {
 			"comment": "§12 regex-literal: a pattern between slashes (e.g. /^\\d{3}$/i), which starts straight after the '(' or ',' before a method's argument. A backslash (written \\\\ in JSON) escapes the character after it, and a '/' within a character class is part of it.",
 			"name": "string.regexp.jolt",
-			"match": "(?<=[(,]|[(,]\\s|[(,]\\s\\s)/(?:\\\\\\\\(?:\\\\u[0-9A-Fa-f]{4}|\\\\.|[^\"\\\\])|\\\\(?:u[0-9A-Fa-f]{4}|[\"bfnrt])|\\[\\^?\\]?(?:\\\\\\\\(?:\\\\u[0-9A-Fa-f]{4}|\\\\.|[^\"\\\\])|\\\\(?:u[0-9A-Fa-f]{4}|[\"bfnrt])|[^\"\\\\\\]])*\\]|[^\"\\\\/\\[])+/[imsxn]*"
+			"match": "(?<=[(,\\[:]|[(,\\[:]\\s|[(,\\[:]\\s\\s)/(?:\\\\\\\\(?:\\\\u[0-9A-Fa-f]{4}|\\\\.|[^\"\\\\])|\\\\(?:u[0-9A-Fa-f]{4}|[\"bfnrt])|\\[\\^?\\]?(?:\\\\\\\\(?:\\\\u[0-9A-Fa-f]{4}|\\\\.|[^\"\\\\])|\\\\(?:u[0-9A-Fa-f]{4}|[\"bfnrt])|[^\"\\\\\\]])*\\]|[^\"\\\\/\\[])+/[imsxn]*"
 		},
 		"string-literal-escape": {
 			"comment": "§12 a quote or brace that's text in a string literal, written as two of them ('', {{ or }}).",

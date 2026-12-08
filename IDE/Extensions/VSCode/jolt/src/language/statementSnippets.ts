@@ -1,4 +1,4 @@
-import { getLocation } from 'jsonc-parser';
+import { findNodeAtOffset, getLocation, Node, parseTree } from 'jsonc-parser';
 import { getStringLocation, isPropertyName, StringLocation } from './context';
 
 export interface StatementSnippet {
@@ -52,6 +52,30 @@ export const statementSnippets: readonly StatementSnippet[] = [
 		body: '"@${1:name}": "#valueOf(${2:\\$.path})"'
 	}
 ];
+
+/**
+ * Snippets for the case of a #match block (an object in its array), whose property name is made of #is and/or #given,
+ * offered in place of the statement snippets there.
+ */
+export const matchCaseSnippets: readonly StatementSnippet[] = [
+	{
+		label: '#is',
+		description: 'A case for a value that matches a pattern',
+		body: '"#is(${1:pattern})": "${2:value}"'
+	},
+	{
+		label: '#given',
+		description: 'A case for when a condition is true',
+		body: '"#given(${1:condition})": "${2:value}"'
+	},
+	{
+		label: '#is && #given',
+		description: 'A case for a value that matches a pattern, when a condition is also true',
+		body: '"#is(${1:pattern}) && #given(${2:condition})": "${3:value}"'
+	}
+];
+
+const matchStatement = /^\s*#match\s*\(/;
 
 const partialLabel = /[#@]?\w*$/;
 const wholePartialLabel = /^[#@]\w*$/;
@@ -132,4 +156,84 @@ function findSignificant(text: string, index: number, direction: 1 | -1): number
 	}
 
 	return -1;
+}
+
+/**
+ * Determines whether the given offset of a transformer document is within the case of a #match block (an object in
+ * the array of a #match property) itself, rather than within an object in the value of one, where only #is and #given
+ * can be written as property names, so statement snippets don't belong.
+ */
+export function isInMatchCase(text: string, offset: number): boolean {
+	return findMatchCase(text, offset) !== undefined;
+}
+
+/**
+ * Determines whether the given offset of a transformer document is within the case of a #match block that has no
+ * property other than one being typed there, where a whole case can be written.
+ */
+export function isInEmptyMatchCase(text: string, offset: number): boolean {
+	const matchCase = findMatchCase(text, offset);
+
+	if (!matchCase) {
+		return false;
+	}
+
+	const properties = matchCase.children ?? [];
+
+	// A property name being typed, without a value yet, is replaced by the case.
+	return properties.length === 0
+		|| (properties.length === 1 && properties[0].children!.length === 1 && offset > properties[0].offset
+			&& offset <= properties[0].offset + properties[0].length);
+}
+
+export interface MatchCaseSurroundings {
+	/** The text to insert before the snippet: a space, where there isn't already whitespace before it. */
+	before: string;
+	/**
+	 * The text to insert after the snippet, in VS Code snippet syntax: a space where there isn't already whitespace
+	 * after it, and the case's closing brace with the final tab stop after it, when the brace is replaced too.
+	 */
+	after: string;
+	/** The number of characters after the replaced range that are replaced as well (up to the closing brace). */
+	extraReplaceLength: number;
+}
+
+/**
+ * Gets what to put around a match case snippet inserted in place of the given range of a transformer document. The
+ * snippet is set apart from the braces of its case by a space on either side (e.g. { "#is(object)": "value" } rather
+ * than {"#is(object)": "value"}), where there isn't already whitespace beside it. When the case's closing brace is on
+ * the same line, it's replaced along with whatever is before it, so that the final tab stop can go just after it,
+ * where a comma would be typed to add another case. A completion can only replace text on the line it's on, so a
+ * closing brace on a later line is left where it is.
+ */
+export function getMatchCaseSurroundings(text: string, start: number, end: number): MatchCaseSurroundings {
+	const before = start > 0 && !/\s/.test(text[start - 1]) ? ' ' : '';
+	const closing = /^([ \t]*)\}/.exec(text.slice(end));
+
+	if (closing) {
+		return { before, after: (closing[1] || ' ') + '}$0', extraReplaceLength: closing[0].length };
+	}
+
+	return { before, after: end < text.length && !/\s/.test(text[end]) ? ' ' : '', extraReplaceLength: 0 };
+}
+
+/**
+ * Finds the innermost object containing the given offset, when it is the case of a #match block.
+ */
+function findMatchCase(text: string, offset: number): Node | undefined {
+	const root = parseTree(text);
+	let node: Node | undefined = root && findNodeAtOffset(root, offset);
+
+	while (node && node.type !== 'object') {
+		node = node.parent;
+	}
+
+	const array = node?.parent;
+	const property = array?.parent;
+	const name = property?.children?.[0];
+
+	return array?.type === 'array' && property?.type === 'property' && typeof name?.value === 'string'
+		&& matchStatement.test(name.value)
+		? node
+		: undefined;
 }

@@ -46,6 +46,12 @@ test('commas and parentheses within regex literals do not separate arguments', (
 	assert.deepEqual(getCallContext('#isRegexMatch($.a, /a,b'), { name: 'isRegexMatch', isPiped: false, argumentIndex: 1 }, 'because the regex literal is still being written');
 });
 
+test('regex literals after a [ or : within a pattern are skipped', () => {
+	assert.equal(getCallContext('#f([/a)/], ')?.argumentIndex, 1, 'because the ) is part of the regex literal after the [');
+	assert.equal(getCallContext("#f({ 'a': /(,]/ }, ")?.argumentIndex, 1, 'because the regex literal after the : is skipped');
+	assert.equal(getCallContext('#f([_, /a/ in ..], ')?.argumentIndex, 1);
+});
+
 test('a slash after a value is a division rather than a regex literal', () => {
 	assert.equal(getCallContext('#roundTo($.a / 2, ')?.argumentIndex, 1);
 	assert.equal(getCallContext('#roundTo((@x) / 2, ')?.argumentIndex, 1);

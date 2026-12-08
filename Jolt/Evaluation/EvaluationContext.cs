@@ -42,6 +42,12 @@ namespace Jolt.Evaluation
         public Func<EvaluationToken, IEvaluationScope, IJsonToken> Transform { get; }
 
         /// <summary>
+        /// Gets whether the expression is an array or object literal that's part of a pattern in #is, directly or within
+        /// another such literal, where a regex literal can be an element or a property's value.
+        /// </summary>
+        internal bool IsWithinPattern { get; private set; }
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="EvaluationContext"/> class.
         /// </summary>
         /// <param name="mode">The evaluation mode (e.g. whether this is a property name or value).</param>
@@ -58,6 +64,16 @@ namespace Jolt.Evaluation
             Token = token;
             Scope = scope;
             Transform = transform;
+        }
+
+        /// <summary>
+        /// Gets this context for an expression that is, or isn't, part of a pattern in #is.
+        /// </summary>
+        internal EvaluationContext WithinPattern(bool isWithinPattern)
+        {
+            return isWithinPattern == IsWithinPattern
+                ? this
+                : new EvaluationContext(Mode, Expression, JsonContext, Token, Scope, Transform) { IsWithinPattern = isWithinPattern };
         }
     }
 }

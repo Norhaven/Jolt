@@ -1117,8 +1117,12 @@ codes:
 
   - code: JLT569
     name: MatchCaseBlockMustBeAnObjectWithExactlyOneProperty
-    summary: A case in a `#match` block is an empty object.
-    fix: Give the case a property, whose name is the case's condition and whose value is the result.
+    summary: A case in a `#match` block is an empty object, or has more than one property.
+    details: |
+      Each case is an object with a single property: its name is the case's condition, made of [`#is`](../../library/is/) and/or [`#given`](../../library/given/), and its value is the result. An empty case stops the transformation with this code.
+
+      A case with more than one property, such as `{ "#is(string)": "'text'", "#default()": "'other'" }`, only uses its first property. The ones after it are ignored when the transformer runs, and aren't otherwise validated, so `Validate()` and the VS Code extension report each of them with this code.
+    fix: Give the case a single property, whose name is the case's condition and whose value is the result. Move any other property into a case of its own.
     example:
       source: { "value": "x" }
       transformer: { "#match($.value as @v) into 'kind'": [ {} ] }
@@ -1509,9 +1513,9 @@ codes:
   - code: JLT602
     name: UnableToUseRegexLiteralOutsideOfPatternParameter
     summary: A regex literal was used somewhere other than as the argument for a parameter that takes a pattern.
-    message: "Unable to use the regex literal '…' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace"
+    message: "Unable to use the regex literal '…' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace, or be part of a pattern in #is"
     details: |
-      A regex literal, such as `/^\d{3}$/`, describes a pattern to match, so it isn't a JSON value. It can only be given straight to a parameter that takes a pattern, such as the `pattern` of [`#isRegexMatch`](../../library/isregexmatch/) or [`#regexReplace`](../../library/regexreplace/), and not to any other parameter, or as an element of an array literal, an operand or a property's value. A parameter that takes one shows `regex` among the types it accepts.
+      A regex literal, such as `/^\d{3}$/`, describes a pattern to match, so it isn't a JSON value. It can only be given straight to a parameter that takes a pattern, such as the `pattern` of [`#isRegexMatch`](../../library/isregexmatch/) or [`#regexReplace`](../../library/regexreplace/), or as part of a pattern in [`#is`](../../library/is/) (the whole pattern, an element of an array pattern or a property's value in an object pattern), and not to any other parameter, as an index (such as `@x[/a/]`), as an element of an array literal that isn't a pattern, or as an element of an array literal, an operand or a property's value. A parameter that takes one shows `regex` among the types it accepts.
 
       A pattern that has to be built as the transformer runs, such as from a value in the source, is given as a string instead.
     fix: Give the regex literal to a parameter that takes a pattern, or give the pattern as a string literal, with any braces and quotes in it written twice.
@@ -1534,3 +1538,18 @@ codes:
       expression: "#isRegexMatch($.text, /^(a|aa)+$/)"
       fixedExpression: "#isRegexMatch($.text, /^a+$/)"
     see: [host/options, "#isRegexMatch", "#regexReplace"]
+
+  - code: JLT604
+    name: UnableToMatchAgainstVariablePropertyOrIndexInPattern
+    summary: A property or index of a variable was used as a pattern, or a part of one, in `#is`.
+    message: "Unable to match against a property or index of the variable '…' in #is, since only a variable on its own can be part of a pattern, where it captures the value or stands for its declared value. Capture the value and test it with #given instead (e.g. '#is(@value) && #given(@value.total > 100)')"
+    details: |
+      A variable on its own can be the pattern of [`#is`](../../library/is/), or an element or property's value within an array or object pattern. An undeclared one captures the value there, and a declared one stands for its value. A property or index of a variable, such as `@x.total`, `@x?.total`, `@x[0]` or `@x[1..3]`, can't be either of those, wherever it is in the pattern.
+
+      Testing part of a value is what [`#given`](../../library/given/) is for, so capture the value with `#is` and test it with `#given` in the same case. A property or index within another method's argument, such as `#is([#length(@x[0])])`, isn't part of the pattern, so it's allowed.
+    fix: "Capture the value and test it with `#given`, such as `#is(@order) && #given(@order.total == 150)` rather than `#is(@x.total)`."
+    example:
+      source: { "order": { "total": 150 } }
+      transformer: { "#match($.order as @x) into 'result'": [ { "#is({ 'total': @x.total })": "'matched'" }, { "#default()": "'other'" } ] }
+      fixed: { "#match($.order as @x) into 'result'": [ { "#is(@o) && #given(@o.total == 150)": "'matched'" }, { "#default()": "'other'" } ] }
+    see: [guide/pattern-matching, "#is", "#given"]

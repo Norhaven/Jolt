@@ -388,14 +388,18 @@ namespace Jolt.Parsing
 
         /// <summary>
         /// Checks whether the "/" at the current position starts a regex literal rather than being a division operator.
-        /// A regex literal is only ever the argument of a method, so it's one straight after the "(" or "," before an
-        /// argument, where a division operator could never be, since there's no value before it to divide.
+        /// A regex literal is the argument of a method, or an element or property value of a pattern in #is, so it's one
+        /// straight after a "(", ",", "[" or ":", where a division operator could never be, since there's no value before
+        /// it to divide. Where a regex literal can't be used (e.g. as an index, "@x[/a/]") is reported once it's parsed.
         /// </summary>
         private static bool IsWhereRegexLiteralStarts(ITokenStream<char> stream)
         {
             var previous = (stream as TokenStream<char>)?.LastNonWhitespaceConsumed;
 
-            return previous == ExpressionToken.OpenParentheses || previous == ExpressionToken.Comma;
+            return previous == ExpressionToken.OpenParentheses
+                || previous == ExpressionToken.Comma
+                || previous == ExpressionToken.OpenSquareBracket
+                || previous == ExpressionToken.Colon;
         }
 
         /// <summary>

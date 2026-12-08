@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { getPropertyPosition, statementSnippets } from '../language/statementSnippets';
+import { getMatchCaseSurroundings, getPropertyPosition, isInEmptyMatchCase, isInMatchCase, matchCaseSnippets, statementSnippets } from '../language/statementSnippets';
 
 const cursor = '¦';
 
@@ -69,11 +69,89 @@ test('a comma is added after the snippet when a property follows it', () => {
 });
 
 test('each snippet inserts a single property', () => {
-	for (const snippet of statementSnippets) {
+	for (const snippet of [...statementSnippets, ...matchCaseSnippets]) {
 		const text = snippet.body
 			.replace(/\$\{\d+:((?:[^}\\]|\\.)*)\}/g, '$1')
 			.replace(/\\(.)/g, '$1');
 
 		assert.equal(Object.keys(JSON.parse(`{ ${text} }`)).length, 1, snippet.label);
 	}
+});
+
+function inMatchCase(textWithCursor: string) {
+	return isInEmptyMatchCase(textWithCursor.replace(cursor, ''), textWithCursor.indexOf(cursor));
+}
+
+const match = `"#match($.a as @x) into 'r'"`;
+
+test('match cases are offered in an empty object of a #match block', () => {
+	assert.ok(inMatchCase(`{ ${match}: [ {¦} ] }`));
+	assert.ok(inMatchCase(`{ ${match}: [\n\t{ "#is(1)": "a" },\n\t{ ¦ }\n] }`));
+	assert.ok(inMatchCase(`{ "a": { "#match($.a) into 'r'": [ { ¦ } ] } }`));
+});
+
+test('match cases replace a property name being typed in a #match block', () => {
+	assert.ok(inMatchCase(`{ ${match}: [ { "#i¦" } ] }`));
+	assert.ok(inMatchCase(`{ ${match}: [ { #i¦ } ] }`));
+});
+
+test('match cases are not offered outside of an empty #match case', () => {
+	assert.equal(inMatchCase(`{ ${match}: [ { "#is(1)": "a", ¦ } ] }`), false);
+	assert.equal(inMatchCase(`{ ${match}: [ { "#is(1)": "¦" } ] }`), false);
+	assert.equal(inMatchCase(`{ "#foreach(@x in $.a) into 'r'": [ { ¦ } ] }`), false);
+	assert.equal(inMatchCase(`{ ${match}: { ¦ } }`), false);
+	assert.equal(inMatchCase(`{ ${match}: [ { "#is(1)": { ¦ } } ] }`), false);
+	assert.equal(inMatchCase('{ ¦ }'), false);
+});
+
+test('match case snippets have placeholders in their calls and a string value', () => {
+	for (const snippet of matchCaseSnippets) {
+		assert.match(snippet.body, /": "\$\{\d+:value\}"$/, snippet.label);
+	}
+
+	assert.equal(matchCaseSnippets.find(s => s.label === '#is && #given')!.body,
+		'"#is(${1:pattern}) && #given(${2:condition})": "${3:value}"');
+});
+
+function inAnyMatchCase(textWithCursor: string) {
+	return isInMatchCase(textWithCursor.replace(cursor, ''), textWithCursor.indexOf(cursor));
+}
+
+test('every property name location of a #match case is within it, so statement snippets are hidden there', () => {
+	assert.ok(inAnyMatchCase(`{ ${match}: [ { ¦ } ] }`));
+	assert.ok(inAnyMatchCase(`{ ${match}: [ { "#fo¦" } ] }`));
+	assert.ok(inAnyMatchCase(`{ ${match}: [ { "#is(1)": "a", ¦ } ] }`));
+	assert.ok(inAnyMatchCase(`{ ${match}: [ { "#is(1)": "a", "#fo¦" } ] }`));
+	assert.ok(inAnyMatchCase(`{ ${match}: [ { "#is(1)": "a" ¦ } ] }`));
+	assert.ok(inAnyMatchCase(`{ ${match}: [ { ¦ "#is(1)": "a" } ] }`));
+});
+
+test('objects within the value of a #match case, or elsewhere, are not within a case', () => {
+	assert.equal(inAnyMatchCase(`{ ${match}: [ { "#is(1)": { ¦ } } ] }`), false);
+	assert.equal(inAnyMatchCase(`{ "#foreach(@x in $.a) into 'r'": [ { ¦ } ] }`), false);
+	assert.equal(inAnyMatchCase('{ ¦ }'), false);
+});
+
+function surroundingsAt(textWithCursor: string) {
+	const text = textWithCursor.replace(cursor, '');
+	const offset = textWithCursor.indexOf(cursor);
+	const property = getPropertyPosition(text, offset)!;
+
+	return getMatchCaseSurroundings(text, offset - property.replaceLength, offset + property.replaceAfterLength);
+}
+
+test('a match case is set apart from its braces by a space on either side, ending after its closing brace', () => {
+	assert.deepEqual(surroundingsAt(`{ ${match}: [ {¦} ] }`), { before: ' ', after: ' }$0', extraReplaceLength: 1 });
+	assert.deepEqual(surroundingsAt(`{ ${match}: [ {"#i¦"} ] }`), { before: ' ', after: ' }$0', extraReplaceLength: 1 });
+	assert.deepEqual(surroundingsAt(`{ ${match}: [ {#i¦} ] }`), { before: ' ', after: ' }$0', extraReplaceLength: 1 });
+});
+
+test('the whitespace already beside a match case is kept, rather than another space', () => {
+	assert.deepEqual(surroundingsAt(`{ ${match}: [ { ¦ } ] }`), { before: '', after: ' }$0', extraReplaceLength: 2 });
+	assert.deepEqual(surroundingsAt(`{ ${match}: [ {¦\t } ] }`), { before: ' ', after: '\t }$0', extraReplaceLength: 3 });
+});
+
+test('a closing brace on a later line is left where it is, without a space before the line break', () => {
+	assert.deepEqual(surroundingsAt(`{ ${match}: [\n\t{\n\t\t¦\n\t}\n] }`), { before: '', after: '', extraReplaceLength: 0 });
+	assert.deepEqual(surroundingsAt(`{ ${match}: [\n\t{¦\n\t}\n] }`), { before: ' ', after: '', extraReplaceLength: 0 });
 });

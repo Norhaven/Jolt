@@ -86,10 +86,13 @@ const jsonEscapes: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b:
  * @x.name of 'Hi {@x.name}'), is outside of it, so its characters are passed to the callback, though the braces around
  * it aren't.
  *
- * A regex literal (e.g. /^\d{3}$/i) is skipped as a whole too, as Jolt reads it: a '/' straight after a '(' or ','
- * starts one, which runs to the next '/' that isn't escaped with a backslash or within a character class (e.g. [/]),
+ * A regex literal (e.g. /^\d{3}$/i) is skipped as a whole too, as Jolt reads it: a '/' straight after a '(', ',', '['
+ * or ':' starts one, which runs to the next '/' that isn't escaped with a backslash or within a character class (e.g. [/]),
  * followed by its flags.
  */
+// The characters that a '/' starts a regex literal straight after, where it can't be a division.
+const regexLiteralStartsAfter = new Set(['(', ',', '[', ':']);
+
 export function forEachOutsideLiterals(expression: string, callback: (index: number) => number | void): void {
 	// What the characters are within: a literal, or an expression (the whole one, or one interpolated in a literal),
 	// with how many of the braces of its own object literals are open, so that its closing '}' can be told from theirs.
@@ -103,7 +106,7 @@ export function forEachOutsideLiterals(expression: string, callback: (index: num
 		const current = length === 1 ? expression[i] : decodeJsonEscape(expression.substr(i, length));
 		const innermost = within[within.length - 1];
 
-		if (!innermost.isLiteral && current === '/' && (previous === '(' || previous === ',')) {
+		if (!innermost.isLiteral && current === '/' && regexLiteralStartsAfter.has(previous)) {
 			i = endOfRegexLiteral(expression, i + length);
 			previous = '/';
 			continue;

@@ -290,7 +290,12 @@ namespace Jolt.Testing.Unit
             new object[] { "#isRegexMatch($.a, /a/g)", ExceptionCode.UnableToUseFlagInRegexLiteral },
             new object[] { "#isRegexMatch($.a, /a/ii)", ExceptionCode.UnableToUseFlagInRegexLiteral },
             new object[] { "#isRegexMatch($.a, /[a/)", ExceptionCode.ExpectedForwardSlashToEndRegexLiteralButFoundEndOfExpression },
-            new object[] { "#isRegexMatch($.a, /a{2,1}/)", ExceptionCode.UnableToParseRegexLiteralPattern });
+            new object[] { "#isRegexMatch($.a, /a{2,1}/)", ExceptionCode.UnableToParseRegexLiteralPattern },
+            new object[] { "[/a/]", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "{ 'a': /a/ }", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "#valueOf($.a)[/a/]", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "#valueOf($.a)[1] / 2", null },
+            new object[] { "#select($.a, @x: /a/)", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter });
 
         [Theory]
         [MemberData(nameof(GetRegexLiteralUses))]
@@ -309,6 +314,129 @@ namespace Jolt.Testing.Unit
             {
                 issues.Length.Should().Be(1, "because there's one problem with the regex literal");
                 issues[0].Code.Should().Be(expectedCode.Value, "because that's the problem with the regex literal");
+            }
+        }
+
+        public static IEnumerable<object[]> GetRegexLiteralMatchCases() => ForEachTestType(
+            new object[] { @"#is(/^\d{3}$/i)", null },
+            new object[] { "#is(/^a/) && #is(string)", null },
+            new object[] { "#is(['a', /a/])", null },
+            new object[] { "#is([/a/])", null },
+            new object[] { "#is([ /a/ in .., _])", null },
+            new object[] { "#is({ 'a': /a/ })", null },
+            new object[] { "#is({ 'a': [_, { 'b':/b/i } in ..] })", null },
+            new object[] { "#is([@x[/a/]])", ExceptionCode.UnableToMatchAgainstVariablePropertyOrIndexInPattern },
+            new object[] { "#is([#length(@x[/a/])])", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "#is([#trim(/a/)])", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "#given([/a/] == @x)", ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter },
+            new object[] { "#is([/a/g])", ExceptionCode.UnableToUseFlagInRegexLiteral },
+            new object[] { "#is(/a/g)", ExceptionCode.UnableToUseFlagInRegexLiteral });
+
+        [Theory]
+        [MemberData(nameof(GetRegexLiteralMatchCases))]
+        public void ValidateTransformer_WithRegexLiteralInMatchCase_ShouldOnlyAllowItInThePatternOfIs(TestType testType, string matchCase, ExceptionCode? expectedCode)
+        {
+            var context = CreateContext(testType);
+            var transformer = context.JsonTokenReader.Read($"{{ \"#match($.a as @x) into 'result'\": [ {{ {System.Text.Json.JsonSerializer.Serialize(matchCase)}: \"'matched'\" }}, {{ \"#default()\": \"'other'\" }} ] }}").AsObject();
+
+            var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+
+            if (expectedCode is null)
+            {
+                issues.Length.Should().Be(0, "because a regex literal can be the argument of #is, or an element or property value of its pattern");
+            }
+            else
+            {
+                issues.Length.Should().Be(1, "because there's one problem with the regex literal");
+                issues[0].Code.Should().Be(expectedCode.Value, "because that's the problem with the regex literal");
+            }
+        }
+
+        public static IEnumerable<object[]> GetDirectCaptureMatchCases() => ForEachTestType(
+            new object[] { "#is(@value)", "@value" },
+            new object[] { "#is(@value) && #given(@value.total > 100)", "@value.id" },
+            new object[] { "#is(@value) && #is({ 'id': @id })", "'{@value.total} {@id}'" });
+
+        [Theory]
+        [MemberData(nameof(GetDirectCaptureMatchCases))]
+        public void ValidateTransformer_WithVariableAsWholePatternOfIs_ShouldDeclareItForTheRestOfTheCase(TestType testType, string matchCase, string caseValue)
+        {
+            var context = CreateContext(testType);
+            var transformer = context.JsonTokenReader.Read($"{{ \"#match($.a as @x) into 'result'\": [ {{ {System.Text.Json.JsonSerializer.Serialize(matchCase)}: {System.Text.Json.JsonSerializer.Serialize(caseValue)} }} ] }}").AsObject();
+
+            var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+
+            issues.Length.Should().Be(0, "because a variable that's the whole pattern of #is captures the value, so it's declared after it");
+        }
+
+        public static IEnumerable<object[]> GetVariablePropertiesAndIndexesInPatterns() => ForEachTestType(
+            new object[] { "#is(@x.total)", true },
+            new object[] { "#is(@x?.total)", true },
+            new object[] { "#is(@x[0])", true },
+            new object[] { "#is(@x[1..3])", true },
+            new object[] { "#is([_, @x[0]])", true },
+            new object[] { "#is({ 'a': @x.a })", true },
+            new object[] { "#is({ 'a': [@x.a in ..] })", true },
+            new object[] { "#is(@value) && #given(@value.total > @x.total)", false },
+            new object[] { "#is([#length(@x[0])])", false });
+
+        [Theory]
+        [MemberData(nameof(GetVariablePropertiesAndIndexesInPatterns))]
+        public void ValidateTransformer_WithVariablePropertyOrIndexInPatternOfIs_ShouldReportIssue(TestType testType, string matchCase, bool isReported)
+        {
+            var context = CreateContext(testType);
+            var transformer = context.JsonTokenReader.Read($"{{ \"#match($.a as @x) into 'result'\": [ {{ {System.Text.Json.JsonSerializer.Serialize(matchCase)}: \"'matched'\" }} ] }}").AsObject();
+
+            var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+
+            if (isReported)
+            {
+                issues.Length.Should().Be(1, "because a pattern can only have a variable on its own");
+                issues[0].Code.Should().Be(ExceptionCode.UnableToMatchAgainstVariablePropertyOrIndexInPattern, "because a property or index of a variable can't be part of a pattern");
+                issues[0].Span.Should().NotBeNull("because the issue should point at the property or index");
+            }
+            else
+            {
+                issues.Length.Should().Be(0, "because the property or index isn't part of the pattern");
+            }
+        }
+
+        [Fact]
+        public void ValidateTransformer_WithVariableCapturedInAnotherCase_ShouldReportItAsUndeclared()
+        {
+            var context = CreateContext(TestType.DotNet);
+            var transformer = context.JsonTokenReader.Read("{ \"#match($.a as @x) into 'result'\": [ { \"#is(@value) && #given(#isNull(@value))\": \"'null'\" }, { \"#default()\": \"@value\" } ] }").AsObject();
+
+            var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+
+            issues.Length.Should().Be(1, "because a captured variable is only declared within its own case");
+            issues[0].Code.Should().Be(ExceptionCode.AttemptedToUseUndeclaredVariable, "because the variable was captured by another case");
+        }
+
+        public static IEnumerable<object[]> GetTestTypes() => ForEachTestType(Array.Empty<object>());
+
+        [Theory]
+        [MemberData(nameof(GetTestTypes))]
+        public void ValidateTransformer_WithMoreThanOnePropertyInMatchCase_ShouldReportEachExtraPropertyByName(TestType testType)
+        {
+            var context = CreateContext(testType);
+            var transformer = context.JsonTokenReader.Read("{ \"#match($.a as @x) into 'result'\": [ { \"#is(string)\": \"'text'\", \"#given(@x == 1)\": \"'one'\", \"#default()\": \"'other'\" } ] }").AsObject();
+            var caseProperties = transformer.First().Value.AsArray().First().AsObject().ToArray();
+
+            var issues = new JoltTransformerValidator<IJsonContext>(context).Validate(transformer).ToArray();
+
+            issues.Length.Should().Be(2, "because each property after the first one is reported");
+
+            for (var i = 0; i < issues.Length; i++)
+            {
+                var extraProperty = caseProperties[i + 1];
+
+                issues[i].Type.Should().Be(ValidationIssueType.InvalidMatchCase, "because a case can only have a single property");
+                issues[i].Code.Should().Be(ExceptionCode.MatchCaseBlockMustBeAnObjectWithExactlyOneProperty, "because a case can only have a single property");
+                issues[i].TransformerExpressionPath.Should().Be(extraProperty.FullPath, "because the issue is about the extra property");
+                issues[i].ExpressionText.Should().Be(extraProperty.PropertyName, "because the issue is about the extra property's name");
+                issues[i].IsInPropertyName.Should().Be(true, "because the extra property's name is what should be marked");
+                issues[i].Message.Contains($"'{extraProperty.PropertyName}'").Should().BeTrue("because the message names the extra property");
             }
         }
 

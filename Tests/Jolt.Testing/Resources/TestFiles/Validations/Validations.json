@@ -1,6 +1,34 @@
 {
   "validations": [
     {
+      "name": "A match case with a property after its first one reports the extra property",
+      "transformer": {
+        "#match($.value as @x) into 'resultValue'": [
+          { "#is(string)": "'string'", "#given(@x == 1)": "'one'" },
+          { "#default()": "'defaultValue'" }
+        ]
+      },
+      "expectedIssues": [ "MatchCaseBlockMustBeAnObjectWithExactlyOneProperty" ]
+    },
+    {
+      "name": "A match case reports each property after its first one, without validating them",
+      "transformer": {
+        "#match($.value as @x) into 'resultValue'": [
+          { "#is(@a) && #given(@a > 1)": "@a", "#is(@b)": "@undeclared", "plain": "#valueOf(" }
+        ]
+      },
+      "expectedIssues": [ "MatchCaseBlockMustBeAnObjectWithExactlyOneProperty", "MatchCaseBlockMustBeAnObjectWithExactlyOneProperty" ]
+    },
+    {
+      "name": "A match case with properties after its first one still validates its first property",
+      "transformer": {
+        "#match($.value as @x) into 'resultValue'": [
+          { "#is(integer)": "@undeclared", "#default()": "'other'" }
+        ]
+      },
+      "expectedIssues": [ "AttemptedToUseUndeclaredVariable", "MatchCaseBlockMustBeAnObjectWithExactlyOneProperty" ]
+    },
+    {
       "name": "A match case with an object pattern will capture its variables for the rest of the condition and the case value",
       "transformer": {
         "#match($.singlePropertyObject as @x) into 'resultValue'": [

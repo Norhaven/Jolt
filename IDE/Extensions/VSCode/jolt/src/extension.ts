@@ -8,7 +8,7 @@ import { getMethodReferenceAt } from './language/hover';
 import { formatDocumentation, formatParameters, formatSignature, getMethodCompletions } from './language/methodCompletions';
 import { getCallContext } from './language/signatureHelp';
 import { getSemanticTokens, tokenModifiers, tokenTypes } from './language/semanticTokens';
-import { getPropertyPosition, statementSnippets } from './language/statementSnippets';
+import { getMatchCaseSurroundings, getPropertyPosition, isInEmptyMatchCase, isInMatchCase, matchCaseSnippets, statementSnippets } from './language/statementSnippets';
 import { getDocumentSymbols, JoltSymbol, JoltSymbolKind } from './language/symbols';
 import { LibraryMethod } from './language/library';
 import {
@@ -63,7 +63,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		new WorkspaceValidator(server, methods),
 		vscode.commands.registerCommand(restartCommand, () => server.restart()),
 		vscode.commands.registerCommand(showOutputCommand, () => server.output.show()),
-		vscode.languages.registerCompletionItemProvider(selector, new JoltCompletionProvider(methods), '#', '>', '@'),
+		vscode.languages.registerCompletionItemProvider(selector, new JoltCompletionProvider(methods), '#', '>', '@', '{'),
 		vscode.languages.registerHoverProvider(selector, new JoltHoverProvider(methods)),
 		vscode.languages.registerDefinitionProvider(selector, new JoltDefinitionProvider(methods)),
 		vscode.languages.registerRenameProvider(selector, new JoltRenameProvider()),
@@ -99,7 +99,19 @@ class JoltCompletionProvider implements vscode.CompletionItemProvider {
 	constructor(private readonly methods: CustomMethodsService) {
 	}
 
-	async provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.CompletionItem[] | undefined> {
+	async provideCompletionItems(
+		document: vscode.TextDocument,
+		position: vscode.Position,
+		_token: vscode.CancellationToken,
+		context: vscode.CompletionContext
+	): Promise<vscode.CompletionItem[] | undefined> {
+		// Typing the opening brace of a #match case offers its cases, and nothing else (such as within an expression).
+		if (context.triggerCharacter === '{') {
+			return isInEmptyMatchCase(document.getText(), document.offsetAt(position))
+				? getStatementSnippetCompletions(document, position)
+				: undefined;
+		}
+
 		const variableCompletions = getVariableCompletions(document.getText(), document.offsetAt(position));
 
 		if (variableCompletions) {
@@ -162,12 +174,28 @@ function getStatementSnippetCompletions(document: vscode.TextDocument, position:
 		return undefined;
 	}
 
-	const range = new vscode.Range(position.translate(0, -property.replaceLength), position.translate(0, property.replaceAfterLength));
+	const text = document.getText();
+	const offset = document.offsetAt(position);
 
-	return statementSnippets.map(snippet => {
+	// Within a #match case, only #is and #given can be written, rather than the statements of a transformer, and a
+	// whole case only where the case has no other property.
+	const snippets = !isInMatchCase(text, offset)
+		? statementSnippets
+		: isInEmptyMatchCase(text, offset) ? matchCaseSnippets : [];
+
+	// A match case is set apart from the braces around it by a space on either side, for readability, and ends with
+	// the cursor after its closing brace, where a comma would be typed to add another case.
+	const surroundings = snippets === matchCaseSnippets
+		? getMatchCaseSurroundings(text, offset - property.replaceLength, offset + property.replaceAfterLength)
+		: { before: '', after: '', extraReplaceLength: 0 };
+	const range = new vscode.Range(
+		position.translate(0, -property.replaceLength),
+		position.translate(0, property.replaceAfterLength + surroundings.extraReplaceLength));
+
+	return snippets.map(snippet => {
 		const item = new vscode.CompletionItem({ label: snippet.label, description: snippet.description }, vscode.CompletionItemKind.Snippet);
 
-		item.insertText = new vscode.SnippetString(snippet.body + (property.needsTrailingComma ? ',' : ''));
+		item.insertText = new vscode.SnippetString(surroundings.before + snippet.body + (property.needsTrailingComma ? ',' : '') + surroundings.after);
 		item.range = range;
 		// Completions are filtered by the text from the start of the range, which includes an opening quote when the
 		// snippet replaces a property name being typed.

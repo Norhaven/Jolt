@@ -18,6 +18,8 @@ namespace Jolt.Evaluation
 {
     public sealed class ExpressionEvaluator : IExpressionEvaluator
     {
+        private const string PatternMethodName = "is";
+
         private readonly JoltOptions _options;
 
         public ExpressionEvaluator(JoltOptions options)
@@ -269,7 +271,7 @@ namespace Jolt.Evaluation
             var jsonElements = array.Elements
                 .Select(element => element is ArrayPatternSegmentExpression segment
                     ? EvaluatePatternSegment(segment, context)
-                    : ToPatternToken(EvaluateExpression(element, context), context))
+                    : EvaluatePatternElement(element, context))
                 .ToArray();
 
             return context.CreateArrayFrom(jsonElements);
@@ -279,10 +281,46 @@ namespace Jolt.Evaluation
         {
             var jsonProperties = from property in obj.Properties
                                  let propertyName = property.PropertyName
-                                 let propertyValue = EvaluateExpression(property.PropertyValue, context)
-                                 select new KeyValuePair<string, IJsonToken>(propertyName, ToPatternToken(propertyValue, context)!);
+                                 select new KeyValuePair<string, IJsonToken>(propertyName, EvaluatePatternElement(property.PropertyValue, context)!);
 
             return context.CreateTokenFrom(jsonProperties.ToDictionary(x => x.Key, x => x.Value));
+        }
+
+        /// <summary>
+        /// Evaluates an element of an array literal, a property value of an object literal, or a segment's element. Within
+        /// a pattern in #is, a regex literal there is a marker that matches a string (see <see cref="PatternMarkers"/>),
+        /// and an array or object literal is part of the same pattern. Anything else is a value of its own, so a regex
+        /// literal within it, such as an index (e.g. "@x[/a/]"), isn't part of the pattern.
+        /// </summary>
+        private IJsonToken? EvaluatePatternElement(Expression element, EvaluationContext context)
+        {
+            if (context.IsWithinPattern && element is RegexLiteralExpression regex)
+            {
+                return PatternMarkers.CreateRegex(context.JsonContext.JsonTokenReader, regex.Regex);
+            }
+
+            if (context.IsWithinPattern)
+            {
+                ThrowIfVariablePropertyOrIndex(element, context);
+            }
+
+            var isPartOfPattern = element is ArrayLiteralExpression || element is ObjectLiteralExpression;
+            var elementContext = context.WithinPattern(context.IsWithinPattern && isPartOfPattern);
+
+            return ToPatternToken(EvaluateExpression(element, elementContext), elementContext);
+        }
+
+        /// <summary>
+        /// Raises an error for a property or index of a variable (e.g. "@x.total" or "@x[0]") as a part of a pattern in
+        /// #is, since only a variable on its own can be one. A value's parts are tested with #given instead.
+        /// </summary>
+        private static void ThrowIfVariablePropertyOrIndex(Expression expression, EvaluationContext context)
+        {
+            if (ArrayPatternSegments.IsVariablePropertyOrIndex(expression, out var variableName))
+            {
+                throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToMatchAgainstVariablePropertyOrIndexInPattern, variableName)
+                    .WithSpan(expression.Extent ?? expression.Span);
+            }
         }
 
         /// <summary>
@@ -314,8 +352,8 @@ namespace Jolt.Evaluation
                 throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.UnableToUseArrayPatternSegmentOutsideOfArrayPattern, ArrayPatternSegments.Describe(segment));
             }
 
-            var element = ToPatternToken(EvaluateExpression(segment.Element, context), context);
-            var (left, right) = EvaluateRangeIndexes(segment.Range, context);
+            var element = EvaluatePatternElement(segment.Element, context);
+            var (left, right) = EvaluateRangeIndexes(segment.Range, context.WithinPattern(false));
 
             var start = segment.Range.IsStartOmitted ? SegmentBound.Omitted : new SegmentBound(left, segment.Range.StartIndex.IsOffsetFromEnd);
             var end = segment.Range.IsEndOmitted ? SegmentBound.Omitted : new SegmentBound(right, segment.Range.EndIndex.IsOffsetFromEnd);
@@ -947,6 +985,7 @@ namespace Jolt.Evaluation
 
             var actualParameterValues = new List<object>();
             var variadicParameterValue = new List<object>();
+            var isPatternMethod = call.Signature.IsSystemMethod && call.Signature.Alias == PatternMethodName;
 
             // We could have the last parameter prior to the EvaluationContext be variadic
             // so if that's the case then we need to start collecting those differently
@@ -980,17 +1019,38 @@ namespace Jolt.Evaluation
                     continue;
                 }
 
+                // An array or object literal given to #is is a pattern, where a regex literal can be an element or a
+                // property's value. Anything else given to a method is evaluated as a value.
+
+                var parameterContext = argumentContext.WithinPattern(isPatternMethod && (parameter is ArrayLiteralExpression || parameter is ObjectLiteralExpression));
+
+                if (isPatternMethod)
+                {
+                    ThrowIfVariablePropertyOrIndex(parameter, context);
+                }
+
                 var isPipedValue = i == 0 && call.Pipe != PipeOperator.None && !currentFormalParameter.IsLazyEvaluated;
 
                 // A piped value that is itself a method call is part of the same chain, so it can skip the rest of the chain.
 
-                var value = currentFormalParameter.IsLazyEvaluated
-                    ? parameter
-                    : currentFormalParameter.Type == typeof(DereferencedPath) && parameter is PropertyDereferenceExpression statementPath
-                        ? UnwrapDereferenceChain(statementPath, argumentContext, isStatementPath: true)
-                        : isPipedValue && parameter is MethodCallExpression pipedCall
-                            ? ExecutePipedMethodCall(pipedCall, argumentContext)
-                            : EvaluateExpression(parameter, argumentContext);
+                object? value;
+
+                if (currentFormalParameter.IsLazyEvaluated)
+                {
+                    value = parameter;
+                }
+                else if (currentFormalParameter.Type == typeof(DereferencedPath) && parameter is PropertyDereferenceExpression statementPath)
+                {
+                    value = UnwrapDereferenceChain(statementPath, parameterContext, isStatementPath: true);
+                }
+                else if (isPipedValue && parameter is MethodCallExpression pipedCall)
+                {
+                    value = ExecutePipedMethodCall(pipedCall, parameterContext);
+                }
+                else
+                {
+                    value = EvaluateExpression(parameter, parameterContext);
+                }
 
                 value = value.UnwrapWith(context.JsonContext.JsonTokenReader);
 

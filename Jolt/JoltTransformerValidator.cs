@@ -26,6 +26,8 @@ namespace Jolt
 
         // The segments (e.g. "2 in ..^3") of the array patterns in #is, which are the only places a segment can be used.
         private readonly HashSet<ArrayPatternSegmentExpression> _patternSegments = new HashSet<ArrayPatternSegmentExpression>();
+        private readonly HashSet<RegexLiteralExpression> _patternRegexLiterals = new HashSet<RegexLiteralExpression>();
+        private readonly HashSet<Expression> _patternVariablePropertiesOrIndexes = new HashSet<Expression>();
 
         /// <summary>
         /// Initializes a new instance of the <see cref="JoltTransformerValidator{TContext}"/> class with the specified JSON context.
@@ -166,14 +168,36 @@ namespace Jolt
                     continue;
                 }
 
+                // A case has a single property, whose name is its condition and whose value is its result. As with
+                // #match, which only evaluates the first property, any properties after it are ignored rather than
+                // validated, and each is reported.
+
+                var caseProperties = caseBlock.AsObject().ToArray();
+
+                if (caseProperties.Length == 0)
+                {
+                    continue;
+                }
+
                 // Each case gets its own scope, mirroring the variables layer the #match method adds per case,
                 // so variables captured by one case's patterns don't carry over into the next case.
 
-                foreach (var caseProperty in caseBlock.AsObject())
-                    foreach (var issue in ValidateMatchCase(caseProperty, scope))
-                        yield return issue;
+                foreach (var issue in ValidateMatchCase(caseProperties[0], scope))
+                    yield return issue;
+
+                foreach (var extraProperty in caseProperties.Skip(1))
+                    yield return ExtraMatchCasePropertyIssue(extraProperty);
             }
         }
+
+        private static ValidationIssue ExtraMatchCasePropertyIssue(IJsonProperty property) =>
+            new ValidationIssue(
+                ValidationIssueType.InvalidMatchCase,
+                ExceptionCode.MatchCaseBlockMustBeAnObjectWithExactlyOneProperty,
+                $"Unable to use the property '{property.PropertyName}' in a case of a #match block, since a case can only have a single property, whose name is its condition (using #is and/or #given) and whose value is its result. Only the first property is used, so move this one into a case of its own.",
+                property.FullPath,
+                property.PropertyName,
+                true);
 
         private IEnumerable<ValidationIssue> ValidateMatchCase(IJsonProperty property, ValidationScope scope)
         {
@@ -227,7 +251,7 @@ namespace Jolt
                     var captured = new List<string>();
 
                     foreach (var parameter in methodCall.ParameterValues)
-                        CollectPatternVariables(parameter, caseScope.Scope, captured, isWithinLiteral: false);
+                        CollectPatternVariables(parameter, caseScope.Scope, captured, isPatternPosition: true);
 
                     foreach (var issue in ValidateCapturesWithinSegments(methodCall, caseScope.Scope, path))
                         yield return issue;
@@ -248,30 +272,31 @@ namespace Jolt
             }
         }
 
-        // Mirrors ExpressionEvaluator: within an array or object literal pattern, a bare variable that isn't already
-        // declared captures the matched value at that position rather than being a reference to an existing variable.
+        // Mirrors ExpressionEvaluator and #is: as the whole pattern of #is (e.g. "#is(@value)"), or within an array or
+        // object literal pattern, a bare variable that isn't already declared captures the matched value at that position
+        // rather than being a reference to an existing variable.
 
-        private static void CollectPatternVariables(Expression expression, ValidationScope scope, List<string> captured, bool isWithinLiteral)
+        private static void CollectPatternVariables(Expression expression, ValidationScope scope, List<string> captured, bool isPatternPosition)
         {
             switch (expression)
             {
                 case ArrayLiteralExpression array:
                     foreach (var element in array.Elements)
-                        CollectPatternVariables(element, scope, captured, isWithinLiteral: true);
+                        CollectPatternVariables(element, scope, captured, isPatternPosition: true);
                     break;
 
                 case ObjectLiteralExpression obj:
                     foreach (var property in obj.Properties)
-                        CollectPatternVariables(property.PropertyValue, scope, captured, isWithinLiteral: true);
+                        CollectPatternVariables(property.PropertyValue, scope, captured, isPatternPosition: true);
                     break;
 
                 // A segment's variable (e.g. "@rest in ..") captures the run of elements that the segment matches.
 
-                case ArrayPatternSegmentExpression segment when isWithinLiteral:
-                    CollectPatternVariables(segment.Element, scope, captured, isWithinLiteral: true);
+                case ArrayPatternSegmentExpression segment:
+                    CollectPatternVariables(segment.Element, scope, captured, isPatternPosition: true);
                     break;
 
-                case RangeVariableExpression variable when isWithinLiteral && variable.GetType() == typeof(RangeVariableExpression):
+                case RangeVariableExpression variable when isPatternPosition && variable.GetType() == typeof(RangeVariableExpression):
                     if (!scope.IsVariableDeclared(variable.Name) && !captured.Contains(variable.Name))
                         captured.Add(variable.Name);
                     break;
@@ -562,6 +587,17 @@ namespace Jolt
                 // SlicedVariableExpression and PropertyDereferenceExpression must precede RangeVariableExpression
                 // since they both extend it.
 
+                case Expression variableAccess when _patternVariablePropertiesOrIndexes.Contains(variableAccess) && ArrayPatternSegments.IsVariablePropertyOrIndex(variableAccess, out var accessedVariableName):
+                    yield return new ValidationIssue(
+                        ValidationIssueType.InvalidPattern,
+                        ExceptionCode.UnableToMatchAgainstVariablePropertyOrIndexInPattern,
+                        $"Unable to match against a property or index of the variable '{accessedVariableName}' in #is, since only a variable on its own can be part of a pattern, where it captures the value or stands for its declared value. Capture the value and test it with #given instead (e.g. '#is(@value) && #given(@value.total > 100)').",
+                        path,
+                        accessedVariableName,
+                        mode == EvaluationMode.PropertyName,
+                        variableAccess.Extent ?? variableAccess.Span);
+                    break;
+
                 case SlicedVariableExpression sliced:
                     if (!scope.IsVariableDeclared(sliced.Variable.Name))
                         yield return UndeclaredVariableIssue(sliced.Variable, path, mode);
@@ -629,7 +665,8 @@ namespace Jolt
                     break;
 
                 case RegexLiteralExpression regexLiteral:
-                    yield return RegexLiteralOutsideOfPatternParameterIssue(regexLiteral, path, mode);
+                    if (!_patternRegexLiterals.Contains(regexLiteral))
+                        yield return RegexLiteralOutsideOfPatternParameterIssue(regexLiteral, path, mode);
                     break;
 
                 case ArrayPatternSegmentExpression segment:
@@ -654,12 +691,23 @@ namespace Jolt
         }
 
         /// <summary>
-        /// Notes the segments of the array patterns in an #is call as allowed where they are, and reports any whose bounds
-        /// can never match an array, given the parts of the pattern around them (e.g. "[_, 2 in 3..5, 7]", where the 2s
-        /// would start at index 1).
+        /// Notes the segments of the array patterns in an #is call, and the regex literals within its patterns, as allowed
+        /// where they are, and reports any segments whose bounds can never match an array, given the parts of the pattern
+        /// around them (e.g. "[_, 2 in 3..5, 7]", where the 2s would start at index 1).
         /// </summary>
         private IEnumerable<ValidationIssue> ValidateArrayPatterns(MethodCallExpression isCall, string path)
         {
+            // A regex literal within a pattern matches a string there, so it's allowed where it is. A property or index of
+            // a variable isn't, which is reported where it's found, since a pattern can only have a variable on its own.
+
+            foreach (var value in isCall.ParameterValues.Where(x => x != null).SelectMany(x => ArrayPatternSegments.FindPatternValues(x!)))
+            {
+                if (value is RegexLiteralExpression regex)
+                    _patternRegexLiterals.Add(regex);
+                else if (ArrayPatternSegments.IsVariablePropertyOrIndex(value, out _))
+                    _patternVariablePropertiesOrIndexes.Add(value);
+            }
+
             foreach (var pattern in isCall.ParameterValues.Where(x => x != null).SelectMany(x => ArrayPatternSegments.FindArrayPatterns(x!)))
             {
                 foreach (var segment in pattern.Elements.OfType<ArrayPatternSegmentExpression>())
@@ -907,7 +955,7 @@ namespace Jolt
             new ValidationIssue(
                 ValidationIssueType.InvalidArgument,
                 ExceptionCode.UnableToUseRegexLiteralOutsideOfPatternParameter,
-                $"Unable to use the regex literal '{regexLiteral.Text}' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace.",
+                $"Unable to use the regex literal '{regexLiteral.Text}' here, since a regex literal can only be the argument for a parameter that takes a pattern, such as the pattern of #isRegexMatch or #regexReplace, or be part of a pattern in #is.",
                 path,
                 regexLiteral.Text,
                 mode == EvaluationMode.PropertyName,

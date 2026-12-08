@@ -19,6 +19,7 @@ namespace Jolt.Structure
         MissingTransformerReference,
         InvalidLambdaShape,
         InvalidPattern, // For example, an array pattern segment whose bounds can never match an array.
-        InvalidArgument // For example, a regex literal given to a parameter that doesn't take a pattern.
+        InvalidArgument, // For example, a regex literal given to a parameter that doesn't take a pattern.
+        InvalidMatchCase // For example, a case of a #match block with more than one property.
     }
 }

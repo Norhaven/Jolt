@@ -7,7 +7,7 @@ sidebar:
 
 Most transformations need only what's covered so far and the library methods. When you need to decide what to output based on the **shape** of your data, use a [`#match`](../../reference/library/match/) expression.
 
-A `#match` binds a value to a variable, then tries each case from top to bottom. The value of the **first** case that matches becomes the result.
+A `#match` binds a value to a variable, then tries each case from top to bottom. Each case is an object with a single property: its name is the case's condition, made of `#is` and/or `#given`, and its value is the result. The value of the **first** case that matches becomes the result, or null if none of them do. A path that's missing from the source is matched as null, so it's matched by `#is(null)` if there's one, or else by `#default()`.
 
 ## Type patterns
 
@@ -42,6 +42,45 @@ A `#match` binds a value to a variable, then tries each case from top to bottom.
     ]
 }
 ```
+
+## Regex patterns
+
+`#is` with a [regex literal](../syntax/#regex-literals) matches a string that the regular expression finds a match in, with any of its flags:
+
+```jolt
+{
+    "#match($.code as @c) into 'kind'": [
+        { "#is(/^[A-Z]{3}-\\d{4}$/)": "'Product'" },
+        { "#is(/^order-\\d+$/i)": "'Order'" },
+        { "#default()": "'Unknown'" }
+    ]
+}
+```
+
+Only a string can match. A number, boolean, null, array or object never does, and isn't converted to text first, so `#is(/^\\d+$/)` doesn't match the number `1234`. To match a value as text, convert it before matching on it, such as with a variable:
+
+```jolt
+{
+    "@code": "#toString($.code)",
+    "#match(@code as @c) into 'kind'": [
+        { "#is(/^\\d+$/)": "'Digits'" },
+        { "#default()": "'Other'" }
+    ]
+}
+```
+
+A regex literal can also be part of an [array pattern](#array-patterns) or [object pattern](#object-patterns), where it matches one string in the same way: as an element, as a [segment's](#segment-ranges) element to match each element of a run, or as a property's value:
+
+```jolt
+{
+    "#match($.order as @o) into 'kind'": [
+        { "#is({ 'id': /^ORD-\\d+$/, 'tags': [/^[a-z]+$/ in ..] })": "'Tagged order'" },
+        { "#default()": "'Other'" }
+    ]
+}
+```
+
+It's only part of the pattern where it's written in place of a value, so it's an error ([`JLT602`](../../reference/errors/jlt602/)) anywhere else, such as an argument of another method within the pattern (`#is([#length(@x[/a/])])`). Like `#isRegexMatch`, a match stops with [`JLT603`](../../reference/errors/jlt603/) if it takes longer than the [regex match timeout](../../host/options/#regex-match-timeout).
 
 ## Arbitrary conditions
 
@@ -139,6 +178,22 @@ An undeclared variable inside an array or object pattern is set to the value at 
     ]
 }
 ```
+
+An undeclared variable can also be the whole pattern, such as `#is(@order)`, which matches any value, including null, and sets the variable to it. That gives a name to the value for a [`#given`](#arbitrary-conditions) later in the same case to test, or to use in a last case that catches everything else:
+
+```jolt
+{
+    "#match($.order as @x) into 'size'": [
+        { "#is(@order) && #given(@order.total > 100)": "'Large order {@order.id}'" },
+        { "#is(string)": "'An order number'" },
+        { "#is(@other)": "'Something else: {@other}'" }
+    ]
+}
+```
+
+A variable that's already declared, whether outside the `#match` or earlier in the case, isn't set again. It stands for its value instead, which is matched as that value would be if it were written in its place, as it is within an array or object pattern. For example, `#is(@limit)` matches a value equal to the number in `@limit`.
+
+Only a variable on its own can be a pattern or part of one. A property or index of a variable, such as `#is(@x.total)`, `#is(@limits[0])` or `#is({ 'total': @x.total })`, is an error ([`JLT604`](../../reference/errors/jlt604/)). To test part of a value, capture it and test it with `#given`, as `#is(@order) && #given(@order.total > 100)` does above.
 
 <!--
   TODO(docs): The README doesn't specify:
