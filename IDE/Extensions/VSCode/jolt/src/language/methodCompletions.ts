@@ -4,8 +4,8 @@ import { formatJoltTypes, getQualifiedName, LibraryMethod, LibraryParameter, lib
 export interface MethodCompletion {
 	method: LibraryMethod;
 	/**
-	 * The name that the snippet calls the method by: its name alone, or its qualified name (e.g. "acme.reverse") when
-	 * it's in a namespace and its name alone calls another method or doesn't say which, or a namespace is being typed.
+	 * The name that the snippet calls the method by: its qualified name (e.g. "acme.reverse") when its namespace is
+	 * being typed (e.g. "#acme."), or otherwise its name alone.
 	 */
 	name: string;
 	/** The text to insert, in VS Code snippet syntax. */
@@ -22,6 +22,15 @@ export interface MethodCompletionOptions {
 
 const methodAfterHash = /(->\s*)?#([\w.]*)$/;
 const afterPipe = /->\s*$/;
+const namespaceQualifierEnd = /#[\w.]*\.$/;
+
+/**
+ * Determines whether the text before the cursor ends with a namespace and the dot after it (e.g. "#acme." or
+ * "#acme.orders."), where the methods in that namespace are offered.
+ */
+export function isAfterNamespaceQualifier(textBeforeCursor: string): boolean {
+	return namespaceQualifierEnd.test(textBeforeCursor);
+}
 
 const targetDisplayNames: Record<MethodTarget, string> = {
 	propertyName: 'Property name',
@@ -39,6 +48,99 @@ export function getMethodCompletions(
 	methods: readonly LibraryMethod[],
 	options: MethodCompletionOptions): MethodCompletion[] | undefined {
 
+	const scope = getCompletionScope(context);
+
+	if (!scope) {
+		return undefined;
+	}
+
+	const { qualifier, isPiped, isAfterPipeOnly, replaceLength } = scope;
+
+	// Once a namespace is being typed, up to its last dot (e.g. the "acme" of "#acme.sh"), only the methods directly in it
+	// are offered, by their qualified names (a namespace within it is offered as a namespace to choose next). Otherwise,
+	// methods are offered by their names alone, so a method in a namespace is only offered when its name alone calls it.
+	return getAvailableMethods(methods, context, isPiped, options)
+		.filter(x => qualifier !== undefined
+			? x.namespace !== undefined && `${x.namespace}.` === qualifier
+			: !x.namespace || resolveMethod(methods, x.name) === x)
+		.map(x => {
+			const name = qualifier !== undefined ? getQualifiedName(x) : x.name;
+
+			return {
+				method: x,
+				name,
+				snippet: buildSnippet(x, name, context.target, isPiped, isAfterPipeOnly),
+				replaceLength,
+				isPiped
+			};
+		});
+}
+
+export interface NamespaceCompletion {
+	/**
+	 * The namespace offered, as it's inserted (e.g. "acme" where no namespace is being typed, or "acme.orders" after
+	 * "#acme."): a root namespace, or one directly within the namespace being typed.
+	 */
+	namespace: string;
+	/** The text to insert: the namespace and the dot after it, so that the namespaces and methods within it come next. */
+	insertText: string;
+	/** The number of characters before the cursor that the insert text replaces (the partially typed name). */
+	replaceLength: number;
+	/** The number of methods that can be called here in the namespace, including those in namespaces within it. */
+	methodCount: number;
+}
+
+/**
+ * Gets the namespaces of custom methods to offer alongside the method completions for the given expression context,
+ * so the namespaces in use can be seen and chosen one level at a time: the root namespaces (e.g. "acme") where no
+ * namespace is being typed, or the namespaces directly within the one being typed (e.g. "acme.orders" after "#acme.").
+ * Only namespaces with a method that can be called here are offered. Undefined when the cursor is not at a position
+ * where a method name is being written.
+ */
+export function getNamespaceCompletions(
+	context: ExpressionContext,
+	methods: readonly LibraryMethod[],
+	options: MethodCompletionOptions): NamespaceCompletion[] | undefined {
+
+	const scope = getCompletionScope(context);
+
+	if (!scope) {
+		return undefined;
+	}
+
+	const { qualifier = '', isPiped, isAfterPipeOnly, replaceLength } = scope;
+	const counts = new Map<string, number>();
+
+	for (const method of getAvailableMethods(methods, context, isPiped, options)) {
+		const namespace = method.namespace;
+
+		// A namespace within the one being typed (or any namespace, when none is), named down to its next level.
+		if (namespace && `${namespace}.`.startsWith(qualifier) && namespace.length >= qualifier.length) {
+			const next = namespace.slice(qualifier.length).split('.')[0];
+			const offered = qualifier + next;
+
+			counts.set(offered, (counts.get(offered) ?? 0) + 1);
+		}
+	}
+
+	return [...counts].map(([namespace, methodCount]) => ({
+		namespace,
+		insertText: `${isAfterPipeOnly ? '#' : ''}${namespace}.`,
+		replaceLength,
+		methodCount
+	}));
+}
+
+interface CompletionScope {
+	/** The namespace being typed and the dot after it (e.g. "acme." for "#acme.sh"), when one is. */
+	qualifier: string | undefined;
+	isPiped: boolean;
+	/** Whether only the pipe operator has been typed, without the "#" of the method name. */
+	isAfterPipeOnly: boolean;
+	replaceLength: number;
+}
+
+function getCompletionScope(context: ExpressionContext): CompletionScope | undefined {
 	const afterHash = methodAfterHash.exec(context.textBeforeCursor);
 	const isAfterPipeOnly = !afterHash && afterPipe.test(context.textBeforeCursor);
 
@@ -46,26 +148,25 @@ export function getMethodCompletions(
 		return undefined;
 	}
 
-	const isPiped = isAfterPipeOnly || afterHash?.[1] !== undefined;
+	const typedName = afterHash?.[2] ?? '';
 
-	// Once a namespace is being typed (e.g. "#acme."), only methods in a namespace are offered, by their qualified names.
-	const isQualified = afterHash?.[2].includes('.') === true;
+	return {
+		qualifier: typedName.includes('.') ? typedName.slice(0, typedName.lastIndexOf('.') + 1) : undefined,
+		isPiped: isAfterPipeOnly || afterHash?.[1] !== undefined,
+		isAfterPipeOnly,
+		replaceLength: typedName.length
+	};
+}
+
+function getAvailableMethods(
+	methods: readonly LibraryMethod[],
+	context: ExpressionContext,
+	isPiped: boolean,
+	options: MethodCompletionOptions): LibraryMethod[] {
 
 	return methods
 		.filter(x => options.includeUnsafeMethods || !x.isUnsafe)
-		.filter(x => isValidAt(x, context.target, isPiped))
-		.filter(x => !isQualified || x.namespace)
-		.map(x => {
-			const name = isQualified || (x.namespace && resolveMethod(methods, x.name) !== x) ? getQualifiedName(x) : x.name;
-
-			return {
-				method: x,
-				name,
-				snippet: buildSnippet(x, name, context.target, isPiped, isAfterPipeOnly),
-				replaceLength: afterHash?.[2].length ?? 0,
-				isPiped
-			};
-		});
+		.filter(x => isValidAt(x, context.target, isPiped));
 }
 
 export interface SignatureOptions {

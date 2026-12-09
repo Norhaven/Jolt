@@ -2,15 +2,15 @@ import * as vscode from 'vscode';
 import { JoltCodeActionProvider } from './codeActions';
 import { CustomMethodsService } from './customMethodsService';
 import { InputPathsController } from './inputPaths';
-import { getExpressionContext, getStringLocation } from './language/context';
+import { ExpressionContext, getExpressionContext, getStringLocation } from './language/context';
 import { getFormattingEdits, OffsetRange } from './language/formatting';
 import { getMethodReferenceAt } from './language/hover';
-import { formatDocumentation, formatParameters, formatSignature, getMethodCompletions } from './language/methodCompletions';
+import { formatDocumentation, formatParameters, formatSignature, getMethodCompletions, getNamespaceCompletions, isAfterNamespaceQualifier } from './language/methodCompletions';
 import { getCallContext } from './language/signatureHelp';
 import { getSemanticTokens, tokenModifiers, tokenTypes } from './language/semanticTokens';
 import { getMatchCaseSurroundings, getPropertyPosition, isInEmptyMatchCase, isInMatchCase, matchCaseSnippets, statementSnippets } from './language/statementSnippets';
 import { getDocumentSymbols, JoltSymbol, JoltSymbolKind } from './language/symbols';
-import { getQualifiedName, LibraryMethod, resolveMethod } from './language/library';
+import { LibraryMethod, resolveMethod } from './language/library';
 import {
 	formatVariableDocumentation,
 	getVariableCompletions,
@@ -63,7 +63,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		new WorkspaceValidator(server, methods),
 		vscode.commands.registerCommand(restartCommand, () => server.restart()),
 		vscode.commands.registerCommand(showOutputCommand, () => server.output.show()),
-		vscode.languages.registerCompletionItemProvider(selector, new JoltCompletionProvider(methods), '#', '>', '@', '{'),
+		vscode.languages.registerCompletionItemProvider(selector, new JoltCompletionProvider(methods), '#', '>', '@', '{', '.'),
 		vscode.languages.registerHoverProvider(selector, new JoltHoverProvider(methods)),
 		vscode.languages.registerDefinitionProvider(selector, new JoltDefinitionProvider(methods)),
 		vscode.languages.registerRenameProvider(selector, new JoltRenameProvider()),
@@ -112,6 +112,19 @@ class JoltCompletionProvider implements vscode.CompletionItemProvider {
 				: undefined;
 		}
 
+		const text = document.getText();
+		const offset = document.offsetAt(position);
+
+		// Typing the dot after a namespace (e.g. "#acme.") offers the methods in it, and a dot anywhere else (such as
+		// within a path) offers nothing.
+		if (context.triggerCharacter === '.') {
+			const dotContext = getExpressionContext(text, offset);
+
+			return dotContext && isAfterNamespaceQualifier(dotContext.textBeforeCursor)
+				? this.getMethodCompletionItems(document, position, dotContext)
+				: undefined;
+		}
+
 		const variableCompletions = getVariableCompletions(document.getText(), document.offsetAt(position));
 
 		if (variableCompletions) {
@@ -138,6 +151,19 @@ class JoltCompletionProvider implements vscode.CompletionItemProvider {
 			return getStatementSnippetCompletions(document, position);
 		}
 
+		const methodCompletions = await this.getMethodCompletionItems(document, position, expressionContext);
+
+		// A property name being typed (e.g. "#fore") can also be replaced by a whole statement, value included.
+		const statementCompletions = getStatementSnippetCompletions(document, position) ?? [];
+
+		return methodCompletions && [...statementCompletions, ...methodCompletions];
+	}
+
+	private async getMethodCompletionItems(
+		document: vscode.TextDocument,
+		position: vscode.Position,
+		expressionContext: ExpressionContext
+	): Promise<vscode.CompletionItem[] | undefined> {
 		const includeUnsafeMethods = vscode.workspace
 			.getConfiguration('jolt', document)
 			.get<boolean>('completion.includeUnsafeMethods', false);
@@ -145,10 +171,28 @@ class JoltCompletionProvider implements vscode.CompletionItemProvider {
 		const methods = await this.methods.getMethodsFor(document);
 		const completions = getMethodCompletions(expressionContext, methods, { includeUnsafeMethods });
 
-		// A property name being typed (e.g. "#fore") can also be replaced by a whole statement, value included.
-		const statementCompletions = getStatementSnippetCompletions(document, position) ?? [];
+		if (!completions) {
+			return undefined;
+		}
 
-		return completions && [...statementCompletions, ...completions.map(completion => {
+		// The namespaces in use, one level at a time, which insert their dot and open completions again for what's in them.
+		const namespaceItems = (getNamespaceCompletions(expressionContext, methods, { includeUnsafeMethods }) ?? []).map(completion => {
+			const item = new vscode.CompletionItem(
+				{
+					label: completion.namespace,
+					description: `namespace (${completion.methodCount} ${completion.methodCount === 1 ? 'method' : 'methods'})`
+				},
+				vscode.CompletionItemKind.Module);
+
+			item.filterText = completion.namespace;
+			item.insertText = completion.insertText;
+			item.range = new vscode.Range(position.translate(0, -completion.replaceLength), position);
+			item.command = { title: 'Show the namespaces and methods within it', command: 'editor.action.triggerSuggest' };
+
+			return item;
+		});
+
+		return [...namespaceItems, ...completions.map(completion => {
 			const signature = formatSignature(completion.method, completion.isPiped);
 			const item = new vscode.CompletionItem(
 				{
@@ -158,11 +202,8 @@ class JoltCompletionProvider implements vscode.CompletionItemProvider {
 				},
 				vscode.CompletionItemKind.Function);
 
-			// A method in a namespace is found by either of its names (e.g. "reverse" or "acme.reverse").
-			if (completion.method.namespace) {
-				item.filterText = getQualifiedName(completion.method);
-			}
-
+			// Filtered by the name it's offered by, which is what's typed: qualified only once a namespace is being typed.
+			item.filterText = completion.name;
 			item.insertText = new vscode.SnippetString(completion.snippet);
 			item.range = new vscode.Range(position.translate(0, -completion.replaceLength), position);
 			item.documentation = new vscode.MarkdownString(formatDocumentation(completion.method));

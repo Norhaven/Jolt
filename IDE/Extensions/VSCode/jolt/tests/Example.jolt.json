@@ -3,7 +3,7 @@
         {
             "name": "@value->#substring(2..10)",
             "i": "('Index is {@index}!')",
-            "x": "#padEnd('value', 1)->#test.exampleCustomMethod(@x: 1)"
+            "x": "#padEnd('value', 1)->#exampleCustomMethod(@x: 1)"
         }
     ],
     "#match(@results as @item) into 'result'": [

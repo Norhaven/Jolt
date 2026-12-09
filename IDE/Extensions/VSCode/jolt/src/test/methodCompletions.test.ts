@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { ExpressionContext } from '../language/context';
 import { formatJoltTypes, LibraryMethod, libraryMethods, libraryVersion, MethodTarget } from '../language/library';
-import { formatDocumentation, formatSignature, getMethodCompletions } from '../language/methodCompletions';
+import { formatDocumentation, formatSignature, getMethodCompletions, getNamespaceCompletions, isAfterNamespaceQualifier } from '../language/methodCompletions';
 
 function complete(target: MethodTarget, textBeforeCursor: string, includeUnsafeMethods = false) {
 	const context: ExpressionContext = { target, textBeforeCursor };
@@ -191,22 +191,100 @@ function custom(name: string, namespace?: string): LibraryMethod {
 	return { name, ...(namespace ? { namespace } : {}), validOn: ['propertyValue'], isValueGenerator: false, isUnsafe: false, parameters: [{ name: 'value', kind: 'value', isOptional: false, isVariadic: false, isLazy: false }], source: '.jolt/methods.json' };
 }
 
-test('a method in a namespace is offered by its name alone, unless that calls another method', () => {
-	const methods = [...libraryMethods, custom('shout', 'acme'), custom('trim', 'acme')];
-	const completions = getMethodCompletions({ target: 'propertyValue', textBeforeCursor: '#' }, methods, { includeUnsafeMethods: false })!;
-	const byName = (name: string) => completions.filter(x => x.method.name === name).map(x => [x.name, x.snippet]);
+function completionsFor(textBeforeCursor: string, methods: readonly LibraryMethod[]) {
+	return getMethodCompletions({ target: 'propertyValue', textBeforeCursor }, methods, { includeUnsafeMethods: false })!;
+}
 
-	assert.deepEqual(byName('shout'), [['shout', 'shout(${1:value})$0']]);
-	assert.deepEqual(byName('trim').map(x => x[0]), ['trim', 'acme.trim']);
-	assert.equal(completions.find(x => x.name === 'acme.trim')?.snippet, 'acme.trim(${1:value})$0');
+test('without a namespace being typed, a method in a namespace is offered and inserted by its name alone', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme')];
+	const completions = completionsFor('#sh', methods).filter(x => x.method.name === 'shout');
+
+	assert.deepEqual(completions.map(x => [x.name, x.snippet, x.replaceLength]), [['shout', 'shout(${1:value})$0', 2]]);
 });
 
-test('once a namespace is being typed, only methods in a namespace are offered, by their qualified names', () => {
+test('without a namespace being typed, a method in a namespace whose name alone calls another method is not offered', () => {
+	// "trim" alone calls the standard library's #trim, and "format" alone doesn't say which namespace's method it calls.
+	const methods = [...libraryMethods, custom('trim', 'acme'), custom('format', 'acme'), custom('format', 'other')];
+	const completions = completionsFor('#', methods);
+
+	assert.deepEqual(completions.filter(x => x.method.name === 'trim').map(x => x.method.namespace), [undefined]);
+	assert.deepEqual(completions.filter(x => x.method.name === 'format'), []);
+	assert.ok(completions.every(x => !x.name.includes('.')), 'because nothing is qualified without a namespace being typed');
+});
+
+test('after a namespace and a dot, only the methods directly in that namespace are offered, by their qualified names', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme'), custom('trim', 'acme'), custom('cancel', 'acme.orders'), custom('shout', 'other'), custom('region')];
+	const completions = completionsFor('#acme.', methods);
+
+	assert.deepEqual(completions.map(x => [x.name, x.replaceLength]), [['acme.shout', 5], ['acme.trim', 5]]);
+	assert.equal(completions[0].snippet, 'acme.shout(${1:value})$0');
+});
+
+test('a partly typed method name after a namespace keeps to that namespace, and replaces the namespace too', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme'), custom('cancel', 'acme.orders'), custom('shout', 'other')];
+
+	assert.deepEqual(completionsFor('#acme.sh', methods).map(x => [x.name, x.replaceLength]), [['acme.shout', 7]]);
+	assert.deepEqual(completionsFor('#acme.orders.', methods).map(x => x.name), ['acme.orders.cancel']);
+	assert.deepEqual(completionsFor('#unknown.', methods), []);
+});
+
+test('a piped method after a namespace is offered by its qualified name', () => {
 	const methods = [...libraryMethods, custom('shout', 'acme'), custom('region')];
-	const completions = getMethodCompletions({ target: 'propertyValue', textBeforeCursor: '#valueOf($.a)->#acme.s' }, methods, { includeUnsafeMethods: false })!;
+	const completions = completionsFor('#valueOf($.a)->#acme.s', methods);
 
 	assert.deepEqual(completions.map(x => [x.name, x.replaceLength, x.isPiped]), [['acme.shout', 'acme.s'.length, true]]);
 	assert.equal(completions[0].snippet, 'acme.shout()$0');
+});
+
+function namespacesFor(textBeforeCursor: string, methods: readonly LibraryMethod[], target: MethodTarget = 'propertyValue') {
+	return getNamespaceCompletions({ target, textBeforeCursor }, methods, { includeUnsafeMethods: false });
+}
+
+test('without a namespace being typed, the root namespaces are offered, each inserting its dot', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme'), custom('cancel', 'acme.orders'), custom('ship', 'acme.orders.items'), custom('format', 'other'), custom('region')];
+
+	assert.deepEqual(namespacesFor('#', methods), [
+		{ namespace: 'acme', insertText: 'acme.', replaceLength: 0, methodCount: 3 },
+		{ namespace: 'other', insertText: 'other.', replaceLength: 0, methodCount: 1 }
+	]);
+	assert.deepEqual(namespacesFor('#ac', methods)!.map(x => [x.namespace, x.replaceLength]), [['acme', 2], ['other', 2]]);
+});
+
+test('after a namespace and a dot, the namespaces directly within it are offered by their qualified names', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme'), custom('cancel', 'acme.orders'), custom('ship', 'acme.orders.items'), custom('list', 'acme.users'), custom('cancel', 'acmex.orders')];
+
+	assert.deepEqual(namespacesFor('#acme.', methods)!.map(x => [x.namespace, x.insertText, x.replaceLength, x.methodCount]), [
+		['acme.orders', 'acme.orders.', 5, 2],
+		['acme.users', 'acme.users.', 5, 1]
+	]);
+	assert.deepEqual(namespacesFor('#acme.orders.', methods)!.map(x => x.namespace), ['acme.orders.items']);
+	assert.deepEqual(namespacesFor('#acme.orders.items.', methods), []);
+	assert.deepEqual(namespacesFor('#acme.ord', methods)!.map(x => [x.namespace, x.replaceLength]), [['acme.orders', 8], ['acme.users', 8]]);
+});
+
+test('only namespaces with a method that can be called where the cursor is are offered', () => {
+	const statement: LibraryMethod = { ...custom('reset', 'tools'), validOn: ['statementBlock'] };
+	const unsafe: LibraryMethod = { ...custom('wipe', 'danger'), isUnsafe: true };
+	const methods = [...libraryMethods, custom('shout', 'acme'), statement, unsafe];
+
+	assert.deepEqual(namespacesFor('#', methods)!.map(x => x.namespace), ['acme']);
+	assert.equal(namespacesFor('$.a', methods), undefined);
+});
+
+test('a namespace after the pipe operator alone inserts the hash of the method name too', () => {
+	const methods = [...libraryMethods, custom('shout', 'acme')];
+
+	assert.deepEqual(namespacesFor('#valueOf($.a)->', methods)!.map(x => x.insertText), ['#acme.']);
+	assert.deepEqual(namespacesFor('#valueOf($.a)->#', methods)!.map(x => x.insertText), ['acme.']);
+});
+
+test('the methods of a namespace are offered when its dot is typed, but not after a dot elsewhere', () => {
+	assert.ok(isAfterNamespaceQualifier('#acme.'));
+	assert.ok(isAfterNamespaceQualifier('#valueOf($.a)->#acme.orders.'));
+	assert.ok(!isAfterNamespaceQualifier('#valueOf($.'));
+	assert.ok(!isAfterNamespaceQualifier('#valueOf($.a.'));
+	assert.ok(!isAfterNamespaceQualifier('@x.'));
+	assert.ok(!isAfterNamespaceQualifier('#acme.sh'));
 });
 
 test('the documentation of a method in a namespace gives its qualified name', () => {
