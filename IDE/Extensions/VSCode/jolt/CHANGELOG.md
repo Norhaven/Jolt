@@ -2,7 +2,7 @@
 
 All notable changes to the Jolt Language extension will be documented in this file.
 
-### Unreleased
+### 3.0.0
 
 - Method completions list the root namespaces of custom methods (e.g. `acme`), with how many methods each has. Choosing one inserts it and its dot and opens completions again, showing the methods directly in it and the namespaces within it (e.g. `acme.orders`), one level at a time, until a method is chosen by its qualified name. Only namespaces with a method that can be called there are listed
 - Typing a namespace and a dot in a method call (e.g. `#acme.`) offers the methods directly in that namespace and the namespaces within it, and inserts the method chosen by its qualified name (e.g. `#acme.shout(...)`), where completions used to offer the methods in every namespace once a dot was typed. Without a namespace typed, completions offer and insert methods by their names alone, so a method in a namespace is only offered when its name alone calls it, rather than also by its qualified name
