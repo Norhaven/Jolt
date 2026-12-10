@@ -64,6 +64,8 @@ A value is only an expression when it starts with something like `#`, `@` or `(`
 
 As a quick note before we move on, each property name or value that contains an expression must hold exactly one complete expression. Anything left over after it, such as an extra closing parenthesis (`#valueOf($.a))`) or a second expression without an operator between them (`#valueOf($.a) @b`), is a parsing error, as is an operator with nothing after it (`#valueOf($.a) == `).
 
+Learn more: [Syntax](https://joltlang.com/guide/syntax/) on the Jolt docs site.
+
 ## Methods
 
 All method calls begin with a `#` symbol and are case-sensitive. Open and close parentheses surround the method arguments, which are comma-separated. Let's take a look at an example from the library.
@@ -86,6 +88,8 @@ You can also optionally use the piped method syntax with an arrow in order to us
 }
 ```
 If you are familiar with C# extension methods, this is the same sort of concept. We can interchangeably use any method (including your own external methods) as either standalone or piped and pretend that a method call is an instance method for a little while to help with readability. We'll go into the available library methods further down, but let's talk first about how you'd possibly go about implementing your own method to use in a transformer.
+
+Learn more: [Methods and piping](https://joltlang.com/guide/methods-and-piping/) on the Jolt docs site.
 
 ## External Methods
 
@@ -159,6 +163,8 @@ This will create the following output when used to transform the same source JSO
 }
 ```
 
+Learn more: [External methods](https://joltlang.com/host/external-methods/) on the Jolt docs site.
+
 # Math And Equality
 
 The usual basic math operators are implemented, namely addition, subtraction, multiplication, division, and modulo (the remainder after division), using `+`, `-`, `*`, `/`, and `%` respectively, along with comparison and equality as `==`, `!=`, `>`, `>=`, `<`, and `<=`. Operations can be parenthesized as well. These are all used much like you're used to and can take the results of methods as operands. For example, assuming the following source JSON:
@@ -202,6 +208,8 @@ The output would look like this:
 }
 ```
 
+Learn more: [Operators](https://joltlang.com/guide/operators/#math-and-equality) on the Jolt docs site.
+
 # Logical Operations
 
 The logical operators `&&` and `||` are also implemented for use in your transformers. They take boolean operands and return a boolean result. For example, assuming the following source JSON:
@@ -236,6 +244,8 @@ And lastly, as you may be used to, you can also use a logical NOT operator `!` t
 }
 ```
 
+Learn more: [Operators](https://joltlang.com/guide/operators/#logical-operators) on the Jolt docs site.
+
 # Conditional Logic
 
 The library also provides a few ways to approach conditional logic in your transformers. The first is the `#if` method, which takes three parameters: a boolean condition, an expression to evaluate when that condition is true, and an expression to evaluate when false. For example:
@@ -255,6 +265,8 @@ Secondly, there is the `#includeIf` method, which takes a path or boolean condit
 }
 ```
 This will include the `result` property with the nested `message` property if the value of `$.someValue` is greater than 5, and will return null for `result` otherwise.
+
+Learn more: [Conditional logic](https://joltlang.com/guide/conditionals/) on the Jolt docs site.
 
 # Range Variables
 
@@ -320,6 +332,8 @@ If you hardcode the property name like that, however, you will overwrite the sam
     ]
 }
 ```
+
+Learn more: [Range variables](https://joltlang.com/guide/variables/) on the Jolt docs site.
 
 ### Range Variables: Lambda Expressions
 
@@ -437,6 +451,9 @@ You might get something like this as a result:
 ```
 
 You may also notice that your custom data types are serialized to JSON with the *camel-case naming convention*. This is both to standardize on a style and make it easier to reason about styles, no context-specific changes needed.
+
+Learn more: [Lambdas](https://joltlang.com/guide/lambdas/) on the Jolt docs site.
+
 ### Range Variables: Indexing and Slicing
 
 You are also welcome to use a range expression to index into a string or array at a specific point or range as shorthand for calling the `substring` or `slice` library methods. Let's say we have the following source JSON:
@@ -477,6 +494,8 @@ And that will create the resulting JSON:
 Range expressions immediately follow a variable and are enclosed in square brackets `[` and `]` which indicate indexing. They behave much the same as C# range expressions that you may already be used to, where a literal integer, range variable, or method return result indicates an offset index from the beginning of the string or array and the caret `^` indicates an index that is offset from the end of it. It's important to note that there are some standard library methods that take a range as a parameter, such as `substring` or `slice`, and in those cases you don't need to use square brackets and can specify the range expression as a first class citizen of the method call parameter, such as `#substring($.some.text, 2..5)` or `#slice($.some.array, ^3..)`.
 
 It's also worth noting that you can directly index into a string or array result of a method without going through variables at all. For example, `#valueOf($.someString)[..2]` would give the first two characters of the string retrieved by the `valueOf` method.
+
+Learn more: [Indexing and slicing](https://joltlang.com/guide/indexing-and-slicing/) on the Jolt docs site.
 
 ### Range Variables: Using Blocks and Statements
 
@@ -552,6 +571,8 @@ And lastly, the `#setAt` method can take a value that's derived from an outer-sc
 }
 ```
 
+Learn more: [Using blocks and statements](https://joltlang.com/guide/using-blocks/) on the Jolt docs site.
+
 # Error Handling
 
 By default, if an error is encountered during the transformation process then the entire transformation will fail and an exception will be thrown. However, there are a few ways that you can handle errors within your transformers to allow for more graceful degradation of results in the case of unexpected input or other issues.
@@ -562,6 +583,8 @@ By default, if an error is encountered during the transformation process then th
 }
 ```
 The `#try` method takes two parameters: the first is the expression to evaluate and the second is a lambda that takes an exception parameter and returns the value to use in the case of an error. In the example above, the `default` property will attempt to convert a string value to an integer and if it fails it will return the value of `$.defaultValue` instead, while the `nullOnError` property will return null in the case of any error.
+
+Learn more: [Error handling](https://joltlang.com/guide/error-handling/) on the Jolt docs site.
 
 # Creating Complex Literals
 
@@ -581,6 +604,9 @@ Creating complex objects directly within the transformer is also possible by usi
 }
 ```
 These features allow you to construct complex JSON structures directly within your transformer without needing to rely on the shape of the input JSON document. These are available anywhere an expression in a property value is supported.
+
+Learn more: [Array and object literals](https://joltlang.com/guide/complex-literals/) on the Jolt docs site.
+
 # Pattern Matching
 You can handle most of your typical data transformations  with what we've talked about above and the standard library methods below, but you may want to make decisions based on the shape of your data or other factors in order to conditionally populate your JSON. Let's talk about the `#match` expression and see how we can expand upon your choices.
 
@@ -665,6 +691,8 @@ If you put an undeclared variable in either an array pattern or an object patter
 }
 ```
 
+Learn more: [Pattern matching](https://joltlang.com/guide/pattern-matching/) on the Jolt docs site.
+
 # Additional Operations
 
 As a final note, there are a few additional operations that you can take advantage of in your transformers that don't necessarily fit into the previous categories. The first is the null-coalescing operator `??` which returns the left-hand operand if it is not null, otherwise it returns the right-hand operand. For example:
@@ -687,6 +715,8 @@ Similarly, the null-conditional pipe operator `?->` pipes a value into a method 
     "safePipe": "@x.nullableValue?->#trim()->#toUpperCase() ?? 'default value'"
 }
 ```
+
+Learn more: [Null handling](https://joltlang.com/guide/null-handling/) on the Jolt docs site.
 
 # Library Methods
 
@@ -810,6 +840,8 @@ Additionally, keep in mind that you can pass range variables as parameters into 
 
 <h6>** I'd also like to call out the summarizeWith method, which on its surface can be a little confusing, so let's break it apart a little bit in the next section.</h6>
 
+Learn more: [Library reference](https://joltlang.com/reference/library/) on the Jolt docs site.
+
 # SummarizeWith
 
 The `summarizeWith` method is a powerful tool that allows you to perform aggregation operations on a grouped array of objects. It takes a path or value to the group, and a lambda function that defines how to summarize the group. Let's take a look at some objects in an array that could be grouped.
@@ -910,6 +942,8 @@ It doesn't need to be an object, you could just directly apply some method to th
 ```
 It's also worth noting that the `summarizeWith` method does not explicitly need to be called off of a `groupBy` method, as long as what you are feeding it is in the shape of what the `groupBy` method outputs (namely a key and a results array). The `groupBy` method just takes some of that work out of the process for you.
 
+Learn more: [summarizeWith](https://joltlang.com/reference/library/summarizewith/) on the Jolt docs site.
+
 # Operator Precedence And Grammar
 
 Also, here is a small table of how Jolt regards levels of operator precedence to help you understand how your expressions may be evaluated at runtime. The higher the precedence level, the tighter it binds (e.g. `*` binds tighter than `+` and so multiplication is performed first). The unary logical NOT `!` binds tighter than any binary operator, so it only negates the operand immediately following it (e.g. `!a && b` is evaluated as `(!a) && b`); use parentheses to negate a larger expression, such as `!(a && b)`.
@@ -934,6 +968,8 @@ Also, here is a small table of how Jolt regards levels of operator precedence to
 
 For reference, the full EBNF grammar lives [over here.](Jolt-EBNF-Grammar.md)
 
+Learn more: [Operator precedence](https://joltlang.com/reference/operator-precedence/) on the Jolt docs site.
+
 # Alternate External Method Registrations
 
 There are additional ways available to register your external methods, let's take a look at another one.
@@ -954,6 +990,8 @@ var transformer = JoltJsonTransformer.DefaultWith(transformerJson, new Transform
 ```
 That's it! You can pass in your source JSON document to the `Transform` method call just like before and collect the transformed result.
 
+Learn more: [Manual registration](https://joltlang.com/host/manual-registration/) on the Jolt docs site.
+
 ## Delegate Registration
 
 If you'd rather not create a class to hold your methods, you can register a delegate instead with `MethodRegistration.FromDelegate`, giving it the name that the transformer calls it by. Its parameters are those of the delegate, so it works the same way as a method on a class, lambda parameters included, and it can use any state that it captures.
@@ -965,6 +1003,8 @@ var sum = MethodRegistration.FromDelegate("sumOf", (IEnumerable<long> values, Fu
 var transformer = JoltJsonTransformer.DefaultWith(transformerJson, null, new[] { greet, sum });
 ```
 Your transformer could then use `#greet(#valueOf($.name))` or `#sumOf(#valueOf($.numbers), @x: @x * 2)`. A delegate whose last parameter is a `params` array accepts any number of arguments for it, and when that array (or any parameter) is of type `object`, a lambda argument is passed to it as the `LambdaMethod` itself rather than being rejected.
+
+Learn more: [Manual registration](https://joltlang.com/host/manual-registration/#delegates) on the Jolt docs site.
 
 ## Transformer Registration
 
@@ -1008,6 +1048,8 @@ Here's a final pattern that may prove useful. Last example and we'll move on!
 }
 ```
 
+Learn more: [Composing transformers](https://joltlang.com/host/transformer-composition/) on the Jolt docs site.
+
 # Validating Your Transformer Syntax
 
 Additionally, transformers may prove difficult to test for correctness without actually obtaining a source document and running through it, which can take time and be specific to a source document. There is a way, however, to get a quick sanity check on your syntax and expression shapes and that's through the `Validate()` method on the `JoltTransformer`. First, you create the `JoltJsonTransformer` instance, using the `IJsonContext` that contains the transformer string you'd like to validate, and then call `Validate()` and iterate through the issues that come back, if any. This will not execute any evaluations against a source document and so you won't get errors (such as an incorrect variable value) that would appear at runtime, rather it would identify issues (such as syntax misuse) in how you've constructed your transformer. It will also verify that any calls to `#transformWith` will resolve to registered transformers.
@@ -1027,6 +1069,8 @@ public sealed class ValidationIssue
 ```
 
 The `TransformerExpressionPath` is the path to the property (or array element) containing the expression with the issue. A property's name and value share the same path, so `IsInPropertyName` indicates whether the issue is within the expression in the property's name rather than its value. When known, `Span` gives the location of the issue within that expression as a `Start` index and `Length`: the method name (e.g. `#valueOf`) for an issue with a method call, the variable (e.g. `@x`) for an undeclared variable, the quoted name for an unregistered transformer, and the token where parsing failed for a syntax error. A syntax error found at the end of an expression, such as a missing closing parenthesis, has an empty span at the end.
+
+Learn more: [Validation](https://joltlang.com/host/validation/) on the Jolt docs site.
 
 # Streaming Large Amounts Of Documents
 
@@ -1053,6 +1097,8 @@ And that's great, but what about when you have a different format than just a si
 The `TransformSequence` methods will try to automatically determine the format you're using. They support, in order: RFC7464 JSON Sequences (JSON objects separated by a 0x1E Record Separator byte), JSON objects separated by newlines/whitespace (prettified or not), or a JSON array of JSON objects. The last one will degrade to reading the entire array into memory before processing, so using one of the previous methods that are better supported by streaming would generally be more ideal to preserve application memory.
 
 By default, the output will use the same output format and delimiter as the incoming stream uses. For more control, though, see the `StreamingOptions` class which allows you to choose how the output format is written (e.g. single line per object, multi-line, and others) and which delimiter to use (e.g. RFC7464, newline, and so on).
+
+Learn more: [Streaming documents](https://joltlang.com/host/streaming/) on the Jolt docs site.
 
 # Verifying Performance
 
@@ -1094,6 +1140,8 @@ Calling `ToString` on a given `ExecutionTraceEntry` instance will provide a more
   [Checkpoint: Method invocation completed with 'test.source.path'] at 00:00:00.0006045
 ```
 
+Learn more: [Execution tracing](https://joltlang.com/host/execution-tracing/) on the Jolt docs site.
+
 # Sharing Transformers Between Threads
 
 A transformer can be created once and shared, such as in a static field or as a singleton, and used from several threads or tasks at once. Each transformation reads the transformer and its source document afresh and keeps its own state, so transformations running at the same time don't affect each other. A few things need some care:
@@ -1102,6 +1150,8 @@ A transformer can be created once and shared, such as in a static field or as a 
 * An evaluation observer (`JoltOptions.WithEvaluationObserver()`) is called on the thread running each transformation, so with a shared transformer it must be safe to call from several threads at once.
 * The method context, whose instance methods a transformer calls, is the same object for every transformation, so its methods must be safe to call from several threads at once if the transformer is shared.
 * A `JoltContext` you create yourself should only be used to create one transformer, and options and registrations should be set before the transformer is created rather than while it's in use.
+
+Learn more: [Thread safety](https://joltlang.com/host/thread-safety/) on the Jolt docs site.
 
 # How To Contribute To This Project
 
