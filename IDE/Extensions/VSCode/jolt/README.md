@@ -48,8 +48,6 @@ In addition, some of the method and variable completions include more help, such
 
 You may forget what a particular method is for and need a quick refresher on the documented method information. It also slows down your development if you have to continually refer to the README file, so the documented definition for a given method is available when hovering over it.
 
-![Method Information](images/method-information-on-hover.png)
-
 ### Variable Navigation
 
 Hovering over a variable shows what kind of variable it is (e.g. a `#foreach` loop item, a lambda parameter, or a `#match` pattern capture) and the property name or expression that declares it. **Go to Definition** (`F12`) on a variable jumps to its declaration, and on a custom method it opens the `methods.json` file that defines it.
@@ -210,6 +208,8 @@ The called transformers are given the data that the transformer passes to them, 
 #### Intermediate Values and Timings
 
 While a transformer's preview is open, each of its expressions shows what it evaluated to in the latest run, and how long it took, after it in the editor (e.g. `= 42 · 0.3 ms`). An expression evaluated more than once, such as in a `#foreach` loop's template or a lambda, shows how many times (e.g. `×12 = 10, … · 3.1 ms`), and one that failed shows its error code (e.g. `⚠ JLT587`).
+
+![Transformer Preview With Execution Flow](images/transformer-preview-input-with-mocks-and-introspection.gif)
 
 Hover over an expression to see more: its values (the first few distinct ones, when it ran more than once), how long it took in all and of its own (leaving out its parts), the longest single run, and any error. Hovering over part of an expression, such as a method call, variable, path or operator within it, shows that part as well. The preview's header lists the expressions that took the most time of their own, with their lines.
 

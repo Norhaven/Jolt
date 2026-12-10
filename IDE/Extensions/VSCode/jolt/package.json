@@ -2,7 +2,7 @@
   "name": "jolt",
   "displayName": "Jolt Language",
   "description": "A friendly way of transforming JSON into different JSON.",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "icon": "./JoltLogo.png",
   "publisher": "Norhaven",
   "license": "BSD-3-Clause",

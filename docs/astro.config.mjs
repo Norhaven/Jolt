@@ -28,6 +28,15 @@ const hasLogo = fs.existsSync('./src/assets/jolt-logo.png');
 export default defineConfig({
 	site,
 	base,
+	image: {
+		service: {
+			entrypoint: 'astro/assets/services/sharp',
+			// Sharp counts every frame of an animated image towards its pixel limit, which the VS Code extension's
+			// longer screen recordings (src/assets/vscode/*.gif) exceed. Over the limit, Astro silently copies the GIF
+			// as it is under a .webp name instead of converting it.
+			config: { limitInputPixels: false },
+		},
+	},
 	vite: {
 		optimizeDeps: {
 			// Only the playground imports CodeMirror, so Vite's dev server wouldn't find these until the playground

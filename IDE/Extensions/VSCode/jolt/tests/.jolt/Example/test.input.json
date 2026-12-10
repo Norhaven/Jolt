@@ -1,4 +1,6 @@
 {
     "input": { "path": [ "MrBobIsThePerson's Name", "ThisPerson'sNameIsJohn"] },
-    "mocks": {}
+    "mocks": {
+        "exampleCustomMethod": { "returns": { "someProperty": "mocked value", "count": 3 } }
+    }
 }

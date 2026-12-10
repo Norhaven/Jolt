@@ -7,11 +7,11 @@
         }
     ],
     "#match(@results as @item) into 'result'": [
-        { "#is(array)": "@item->#where(@x: @x.name->#contains('Bob'))" },
         { "#is([{ 'a': @val } in 0..1]) && #given(@val == true) ": "@val" },
-        { "#is(/\\d+/)": "number" },
+        { "#is(/\\d+/)": "number in a string" },
         { "#is(object)": "other" },
+        { "#is(array)": "@item->#where(@x: @x.name->#contains('Bob'))" },
         { "#is(@capture)": "value" },
-        { "#default()": "nothing" }
+        { "#default()": "never hit" }
     ]
 }
