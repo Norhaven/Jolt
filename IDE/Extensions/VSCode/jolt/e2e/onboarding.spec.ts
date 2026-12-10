@@ -16,7 +16,11 @@ test.describe('Getting started', () => {
 			await vscode.page.keyboard.press('Enter');
 
 			await expect(vscode.page.locator('.tab', { hasText: 'e2e-orders.jolt.json' }).first()).toBeVisible();
-			await expect(vscode.page.locator('.editor-instance .view-lines', { hasText: 'ADA LOVELACE' })).toBeVisible({ timeout: 30000 });
+			// The preview is found by the input file named in its header, since the transformer's editor also shows its
+			// output values as inlay hints once the preview has run.
+			const preview = vscode.page.locator('.editor-instance .view-lines', { hasText: 'example.input.json' });
+
+			await expect(preview).toContainText('ADA LOVELACE', { timeout: 30000 });
 		} finally {
 			await vscode.closeAllEditors();
 			fs.rmSync(transformer, { force: true });
