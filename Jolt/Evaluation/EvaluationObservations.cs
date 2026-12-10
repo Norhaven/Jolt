@@ -1,8 +1,9 @@
-using Jolt.Expressions;
+﻿using Jolt.Expressions;
 using Jolt.Parsing;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 
 namespace Jolt.Evaluation
 {
@@ -15,12 +16,10 @@ namespace Jolt.Evaluation
     {
         private readonly IEvaluationObserver _observer;
 
-        // The JSON strings being evaluated, innermost last, e.g. a loop's template within the property that calls #foreach.
-        // A null origin is text that isn't in the transformer (e.g. what #eval() is given), whose parts aren't observed.
-        private readonly Stack<(EvaluationOrigin? Origin, bool IsPropertyName)> _strings = new Stack<(EvaluationOrigin?, bool)>();
-
-        // The time spent in each expression being evaluated that was observed separately, innermost last.
-        private readonly Stack<long> _childTicks = new Stack<long>();
+        // What's being evaluated in the transformation running in the current flow of execution (which follows a call
+        // through async code), so that transformations running at the same time on a shared transformer each have their
+        // own. It's set when the transformation's first JSON string starts being evaluated, and cleared when it ends.
+        private readonly AsyncLocal<Evaluating?> _evaluating = new AsyncLocal<Evaluating?>();
 
         public EvaluationObservations(IEvaluationObserver observer)
         {
@@ -30,7 +29,7 @@ namespace Jolt.Evaluation
         /// <summary>
         /// Gets whether the expressions being evaluated now are observed, which they are within a JSON string of the transformer.
         /// </summary>
-        public bool IsObserving => _strings.Count > 0 && _strings.Peek().Origin != null;
+        public bool IsObserving => _evaluating.Value is Evaluating evaluating && evaluating.Strings.Count > 0 && evaluating.Strings.Peek().Origin != null;
 
         /// <summary>
         /// Notes that the JSON string at an origin is being evaluated until the result is disposed. With a null origin, the
@@ -38,9 +37,26 @@ namespace Jolt.Evaluation
         /// </summary>
         public IDisposable EvaluatingString(EvaluationOrigin? origin, bool isPropertyName)
         {
-            _strings.Push((origin, isPropertyName));
+            var evaluating = _evaluating.Value;
 
-            return new Ending(() => _strings.Pop());
+            if (evaluating is null)
+            {
+                _evaluating.Value = evaluating = new Evaluating();
+            }
+
+            evaluating.Strings.Push((origin, isPropertyName));
+
+            return new Ending(() =>
+            {
+                evaluating.Strings.Pop();
+
+                // Nothing is kept once the transformation's outermost string ends, so a flow that later runs another
+                // transformation, or starts tasks that do, never shares this one's state.
+                if (evaluating.Strings.Count == 0)
+                {
+                    _evaluating.Value = null;
+                }
+            });
         }
 
         /// <summary>
@@ -82,7 +98,7 @@ namespace Jolt.Evaluation
         /// </summary>
         public long Begin()
         {
-            _childTicks.Push(0L);
+            _evaluating.Value!.ChildTicks.Push(0L);
 
             return Stopwatch.GetTimestamp();
         }
@@ -90,14 +106,15 @@ namespace Jolt.Evaluation
         public void End(long startedAt, EvaluationObservationKind kind, ExpressionSpan? span, object? value, Exception? error, bool report = true)
         {
             var elapsedTicks = Stopwatch.GetTimestamp() - startedAt;
-            var childTicks = _childTicks.Pop();
+            var evaluating = _evaluating.Value!;
+            var childTicks = evaluating.ChildTicks.Pop();
 
-            if (_childTicks.Count > 0)
+            if (evaluating.ChildTicks.Count > 0)
             {
-                _childTicks.Push(_childTicks.Pop() + elapsedTicks);
+                evaluating.ChildTicks.Push(evaluating.ChildTicks.Pop() + elapsedTicks);
             }
 
-            var (origin, isPropertyName) = _strings.Peek();
+            var (origin, isPropertyName) = evaluating.Strings.Peek();
 
             if (origin is null || !report)
             {
@@ -153,6 +170,17 @@ namespace Jolt.Evaluation
 
         private static TimeSpan ToTimeSpan(long stopwatchTicks) =>
             TimeSpan.FromTicks((long)(stopwatchTicks * ((double)TimeSpan.TicksPerSecond / Stopwatch.Frequency)));
+
+        private sealed class Evaluating
+        {
+            // The JSON strings being evaluated, innermost last, e.g. a loop's template within the property that calls
+            // #foreach. A null origin is text that isn't in the transformer (e.g. what #eval() is given), whose parts
+            // aren't observed.
+            public Stack<(EvaluationOrigin? Origin, bool IsPropertyName)> Strings { get; } = new Stack<(EvaluationOrigin?, bool)>();
+
+            // The time spent in each expression being evaluated that was observed separately, innermost last.
+            public Stack<long> ChildTicks { get; } = new Stack<long>();
+        }
 
         private sealed class Ending : IDisposable
         {

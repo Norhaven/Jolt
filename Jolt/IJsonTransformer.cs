@@ -12,6 +12,13 @@ namespace Jolt
     /// <summary>
     /// Represents a JSON transformer.
     /// </summary>
+    /// <remarks>
+    /// A transformer can be shared and used from several threads at once, since each transformation reads the transformer
+    /// and its source afresh and keeps its own state, including its execution trace scopes and what an evaluation observer
+    /// is told. What the host provides is shared, though: a method context's instance methods, and an evaluation observer
+    /// (see <see cref="JoltOptions.WithEvaluationObserver"/>), must be safe to call from several threads at once when the
+    /// transformer is shared.
+    /// </remarks>
     /// <typeparam name="TContext"></typeparam>
     public interface IJsonTransformer<out TContext> where TContext : IJsonContext
     {

@@ -16,6 +16,15 @@ namespace Jolt.Exceptions
         public ExecutionTraceEntry[] ExecutionTraces { get; }
 
         /// <summary>
+        /// Gets the execution trace messages that have been recorded so far, as <see cref="ExecutionTraces"/> does, and
+        /// clears them, so that they aren't kept for as long as the transformer is, and the next call gets only those
+        /// recorded after this one. A trace recorded while this is called, by a transformation running at the same time,
+        /// is either returned by this call or kept for the next one.
+        /// </summary>
+        /// <returns>The execution trace messages recorded since they were last taken, if any.</returns>
+        public ExecutionTraceEntry[] TakeExecutionTraces();
+
+        /// <summary>
         /// Gets the current execution trace scope, if any.
         /// </summary>
         public ExecutionTraceScope? CurrentScope { get; }

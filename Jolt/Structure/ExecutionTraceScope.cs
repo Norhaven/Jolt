@@ -80,7 +80,12 @@ namespace Jolt.Structure
                     _messageProvider.WriteExecutionTraceFor(scopeClosedEntry);
                     ParentScope?._traceEntries.Enqueue(scopeClosedEntry);
 
-                    _scopeTimeTracker.Stop();
+                    // A scope within another shares its stopwatch, which keeps running for the scopes around it.
+                    if (ParentScope is null)
+                    {
+                        _scopeTimeTracker.Stop();
+                    }
+
                     _messageProvider.RemoveCurrentScope();
                 }
 

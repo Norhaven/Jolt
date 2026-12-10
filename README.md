@@ -1058,7 +1058,7 @@ By default, the output will use the same output format and delimiter as the inco
 
 As a part of the `JoltOptions` instance passed into the transformer when creating it, you can call the `WithExecutionTracing` method on it to enable performance measuring. Each transformer method call will be timed and checkpointed, giving you an opportunity to monitor how performant your transformation operations are.
 
-Performance results will be available after a given transformer run as a part of the `IMessageProvider` instance that's accessible through the `JoltContext` instance, specifically through the `ExecutionTraces` property. Every trace entry will be in this collection, no matter where or when it occurred to give a complete overview of all trace operations, but you can also drill into a given trace entry using the `ChildEntries` property and obtain a tree-style view instead. The overall results will be ordered by the time that an entry's scope (or root-level enclosing scope) started and go from there.
+Performance results will be available after a given transformer run as a part of the `IMessageProvider` instance that's accessible through the `JoltContext` instance, specifically through the `ExecutionTraces` property. Every trace entry will be in this collection, no matter where or when it occurred to give a complete overview of all trace operations, but you can also drill into a given trace entry using the `ChildEntries` property and obtain a tree-style view instead. The overall results will be ordered by the time that an entry's scope (or root-level enclosing scope) started and go from there. The traces are kept for as long as the transformer is, so to get only those recorded since the last time and clear them, call `TakeExecutionTraces()` instead, such as after each run.
 
 Speaking of scopes, you should know that each entry has its own scope, which marks when that particular trace entry started, any checkpoints that occurred within it, and when it completed.
 ```csharp
@@ -1093,6 +1093,15 @@ Calling `ToString` on a given `ExecutionTraceEntry` instance will provide a more
   [Checkpoint: Method input '$.sourcePath,Jolt.Evaluation.EvaluationContext'] at 00:00:00.0000006
   [Checkpoint: Method invocation completed with 'test.source.path'] at 00:00:00.0006045
 ```
+
+# Sharing Transformers Between Threads
+
+A transformer can be created once and shared, such as in a static field or as a singleton, and used from several threads or tasks at once. Each transformation reads the transformer and its source document afresh and keeps its own state, so transformations running at the same time don't affect each other. A few things need some care:
+
+* Execution tracing (`JoltOptions.WithExecutionTracing()`) keeps the traces of every transformation together, so those of transformations running at the same time are interleaved, though each trace entry and those within it belong to one transformation. The traces build up with each transformation until they're taken with `TakeExecutionTraces()`, which gives each trace once even while transformations are running.
+* An evaluation observer (`JoltOptions.WithEvaluationObserver()`) is called on the thread running each transformation, so with a shared transformer it must be safe to call from several threads at once.
+* The method context, whose instance methods a transformer calls, is the same object for every transformation, so its methods must be safe to call from several threads at once if the transformer is shared.
+* A `JoltContext` you create yourself should only be used to create one transformer, and options and registrations should be set before the transformer is created rather than while it's in use.
 
 # How To Contribute To This Project
 

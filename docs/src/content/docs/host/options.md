@@ -117,7 +117,7 @@ The timeout is for each match, so `#isRegexMatch` called for each element of an 
 
 ## Execution tracing
 
-`WithExecutionTracing()` times every method call and records checkpoints within it. After a run, the traces are in the `ExecutionTraces` property of the `IMessageProvider` exposed by the `JoltContext`. See [execution tracing](../execution-tracing/) for how to read them.
+`WithExecutionTracing()` times every method call and records checkpoints within it. After a run, the traces are in the `ExecutionTraces` property of the `IMessageProvider` exposed by the `JoltContext`, and `TakeExecutionTraces()` gives them and clears them. See [execution tracing](../execution-tracing/) for how to read them.
 
 ## Evaluation observers
 
@@ -150,4 +150,4 @@ Each `EvaluationObservation` has:
 | `Elapsed`, `SelfElapsed` | How long it took, with and without the parts of it that were observed separately. |
 | `Error`, `ErrorCode` | The exception that it failed with, and its Jolt code (e.g. `JLT587`), or null. |
 
-The observer is called on the thread that runs the transformation, as each part finishes, so a method call's arguments come before the call. An expression that's evaluated more than once, such as in a loop's template or a lambda, is observed each time. The parts of text that `#eval()` evaluates aren't observed, since that text isn't in the transformer, though the `#eval()` call is.
+The observer is called on the thread that runs the transformation, so when the transformer is shared between threads, the observer must be safe to call from several of them at once (see [thread safety](../thread-safety/)). It's called as each part finishes, so a method call's arguments come before the call. An expression that's evaluated more than once, such as in a loop's template or a lambda, is observed each time. The parts of text that `#eval()` evaluates aren't observed, since that text isn't in the transformer, though the `#eval()` call is.

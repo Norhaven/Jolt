@@ -7,6 +7,10 @@ sidebar:
 
 Call `WithExecutionTracing` on the [`JoltOptions`](../options/) you pass when creating the transformer to turn on performance measurement. Every method call is timed and checkpointed.
 
+:::caution
+A transformer's traces build up with each transformation it runs, until they're [taken](#taking-traces). A traced transformer can be used from several threads at once, in which case the traces of transformations running at the same time are interleaved in `ExecutionTraces`, though each entry and those within it belong to one transformation. See [thread safety](../thread-safety/).
+:::
+
 ## Reading traces
 
 After a run, traces are available on the `IMessageProvider` exposed by the `JoltContext`, through its `ExecutionTraces` property.
@@ -38,6 +42,21 @@ public sealed class ExecutionTraceCheckpoint
     public string? OutputValue { get; }
 }
 ```
+
+## Taking traces
+
+`ExecutionTraces` keeps every trace for as long as the transformer lives. `TakeExecutionTraces()` gives the same traces and clears them, so the next call gives only those recorded since. Taking them after each run, or every so often, keeps a traced transformer from holding on to more and more of them:
+
+```csharp
+var output = transformer.Transform(sourceJson);
+
+foreach (var trace in context.MessageProvider.TakeExecutionTraces())
+{
+    logger.LogDebug("{Trace}", trace);
+}
+```
+
+When a transformer is used from several threads at once, the traces taken can include those of other transformations that were running at the same time, and a trace that's recorded while they're being taken is either in what's taken or kept for the next call, so each one is taken once.
 
 ## Formatted output
 

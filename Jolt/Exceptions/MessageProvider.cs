@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Linq;
+using System.Threading;
 
 namespace Jolt.Exceptions
 {
@@ -11,10 +12,36 @@ namespace Jolt.Exceptions
     {
         private readonly JoltOptions _options;
         private readonly List<ExecutionTraceEntry> _executionTraces = new List<ExecutionTraceEntry>();
-        private readonly Stack<ExecutionTraceScope> _executionTraceScopes = new Stack<ExecutionTraceScope>();
 
-        public ExecutionTraceScope? CurrentScope => _executionTraceScopes.Count > 0 ? _executionTraceScopes.Peek() : default;
-        public ExecutionTraceEntry[] ExecutionTraces => _executionTraces.OrderBy(x => x.ExecutionStartedAtTicks).ToArray();
+        // The open trace scopes, innermost first, of the transformation running in the current flow of execution (which
+        // follows a call through async code), so that transformations running at the same time on a shared transformer
+        // each have their own. A new list is set for each change, rather than changing a shared one.
+        private readonly AsyncLocal<OpenScope?> _openScopes = new AsyncLocal<OpenScope?>();
+
+        public ExecutionTraceScope? CurrentScope => _openScopes.Value?.Scope;
+
+        public ExecutionTraceEntry[] ExecutionTraces
+        {
+            get
+            {
+                lock (_executionTraces)
+                {
+                    return _executionTraces.OrderBy(x => x.ExecutionStartedAtTicks).ToArray();
+                }
+            }
+        }
+
+        public ExecutionTraceEntry[] TakeExecutionTraces()
+        {
+            lock (_executionTraces)
+            {
+                var traces = _executionTraces.OrderBy(x => x.ExecutionStartedAtTicks).ToArray();
+
+                _executionTraces.Clear();
+
+                return traces;
+            }
+        }
 
         public MessageProvider(JoltOptions options)
         {
@@ -97,7 +124,10 @@ namespace Jolt.Exceptions
                 return;
             }
 
-            _executionTraces.Add(traceEntry);
+            lock (_executionTraces)
+            {
+                _executionTraces.Add(traceEntry);
+            }
         }
 
         public ExecutionTraceScope CreateExecutionTraceScope(string? transformerName = default)
@@ -108,26 +138,39 @@ namespace Jolt.Exceptions
                 var x => x.OpenTransformerScopeFor(transformerName)
             };
 
-            _executionTraceScopes.Push(scope);
-            
+            _openScopes.Value = new OpenScope(scope, _openScopes.Value);
+
             return scope;
         }
 
         public ExecutionTraceScope CreateRootExecutionTraceScope()
         {
             var scope = ExecutionTraceScope.CreateRootScopeWith(this);
-            
-            _executionTraceScopes.Push(scope);
-            
+
+            _openScopes.Value = new OpenScope(scope, _openScopes.Value);
+
             return scope;
         }
 
         public void RemoveCurrentScope()
         {
-            if (_executionTraceScopes.Count > 0)
+            if (_openScopes.Value != null)
             {
-                _executionTraceScopes.Pop();
+                _openScopes.Value = _openScopes.Value.Outer;
             }
+        }
+
+        private sealed class OpenScope
+        {
+            public OpenScope(ExecutionTraceScope scope, OpenScope? outer)
+            {
+                Scope = scope;
+                Outer = outer;
+            }
+
+            public ExecutionTraceScope Scope { get; }
+
+            public OpenScope? Outer { get; }
         }
     }
 }

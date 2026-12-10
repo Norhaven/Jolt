@@ -1200,13 +1200,24 @@ namespace Jolt.Evaluation
                 throw context.CreateExecutionErrorFor<ExpressionEvaluator>(ExceptionCode.MethodCallActualParameterCountExceedsFormalParameterCount, call.Signature.Name, call.Signature.Parameters.Length);
             }
 
-            using var traceScope = call.Signature.Name == nameof(TransformationMethods.Transform) ? context.JsonContext.CreateExecutionTraceScope(actualParameterValues[1]?.ToString()) : context.JsonContext.CreateExecutionTraceScope();
+            // A trace scope is kept on the context's message provider, which every transformation using the context shares, so
+            // one is only opened when tracing is enabled. That keeps a transformer safe to use from several threads at once
+            // otherwise, and avoids writing out each argument and result as text just to discard it.
 
-            var parameterStrings = actualParameterValues.Select(v => v?.ToString() ?? "null").ToArray();
-            var input = string.Join(",", parameterStrings);
+            using var traceScope = !_options.IsExecutionTracingEnabled
+                ? null
+                : call.Signature.Name == nameof(TransformationMethods.Transform)
+                    ? context.JsonContext.CreateExecutionTraceScope(actualParameterValues[1]?.ToString())
+                    : context.JsonContext.CreateExecutionTraceScope();
 
-            traceScope.WriteMethodInvocationCheckpoint($"Invoking method '{call.Signature.Name}'");
-            traceScope.WriteInputCheckpoint($"Method input '{input}'", parameterStrings);
+            if (traceScope != null)
+            {
+                var parameterStrings = actualParameterValues.Select(v => v?.ToString() ?? "null").ToArray();
+                var input = string.Join(",", parameterStrings);
+
+                traceScope.WriteMethodInvocationCheckpoint($"Invoking method '{call.Signature.Name}'");
+                traceScope.WriteInputCheckpoint($"Method input '{input}'", parameterStrings);
+            }
 
             var resultValue = InvokeMethod(call.Signature, actualParameterValues, context);
 
@@ -1240,9 +1251,12 @@ namespace Jolt.Evaluation
                 resultValue = context.JsonContext.JsonTokenReader.CreateArrayFrom(tokenSequence);
             }
             
-            var resultString = resultValue?.ToString();
+            if (traceScope != null)
+            {
+                var resultString = resultValue?.ToString();
 
-            traceScope.WriteOutputCheckpoint($"Method invocation completed with '{resultString}'", resultString);
+                traceScope.WriteOutputCheckpoint($"Method invocation completed with '{resultString}'", resultString);
+            }
 
             if (context.Mode == EvaluationMode.PropertyName)
             {
