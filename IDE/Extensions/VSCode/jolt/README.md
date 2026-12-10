@@ -20,6 +20,8 @@ This is _not_ part of the much older and unrelated Java-based JSON transformatio
 
 The **Get Started with Jolt** walkthrough (also in **Help > Welcome**) goes through creating a transformer, previewing it, describing your application's custom methods, validating all of your transformers, writing and refactoring expressions, and matching your application's Jolt version. Each step's **Learn more** link opens its page beside the walkthrough, which is otherwise only shown when the walkthrough is wide enough for a second column.
 
+Learn more: [Getting started](https://joltlang.com/getting-started/vscode-extension/#getting-started) on the Jolt docs site.
+
 ## Features
 
 ### Syntax Coloring
@@ -32,11 +34,15 @@ Coloring also takes into account what each name refers to (semantic highlighting
 
 ![Foreach Loop Expression](images/foreach-test-colorization.png)
 
+Learn more: [Syntax coloring](https://joltlang.com/getting-started/vscode-extension/#syntax-coloring) on the Jolt docs site.
+
 ### Method & Variable Completion
 
 It can be a bit difficult to know at a glance what the available Jolt Library methods are and their signatures without some help, especially when trying to understand which methods are valid in which areas of your transformer. When you type either a method start symbol `#` or a piped method symbol `->`, you will get a list of available methods with their signatures. Selecting one will provide a snippet to help get you going.
 
 The same holds true for variables and understanding which are currently in scope for you to use and which are not. This extension also provides context-sensitive method and variable completions to help speed up your development and maintenance abilities.
+
+Learn more: [Completions and snippets](https://joltlang.com/getting-started/vscode-extension/#completions-and-snippets) on the Jolt docs site.
 
 ### Code Snippets
 
@@ -44,9 +50,13 @@ In addition, some of the method and variable completions include more help, such
 
 ![Method And Variable Completions/Snippets](images/method-and-variable-completions.gif)
 
+Learn more: [Completions and snippets](https://joltlang.com/getting-started/vscode-extension/#completions-and-snippets) on the Jolt docs site.
+
 ### Method Information On Hover
 
 You may forget what a particular method is for and need a quick refresher on the documented method information. It also slows down your development if you have to continually refer to the README file, so the documented definition for a given method is available when hovering over it.
+
+Learn more: [Hover documentation](https://joltlang.com/getting-started/vscode-extension/#hover-documentation) on the Jolt docs site.
 
 ### Variable Navigation
 
@@ -54,9 +64,13 @@ Hovering over a variable shows what kind of variable it is (e.g. a `#foreach` lo
 
 You can also **Rename** (`F2`) a variable or **Find All References** (`Shift+F12`) to it, which cover its declaration and every reference to it, while leaving other variables that happen to share its name (such as a lambda parameter shadowing an outer variable) alone. Placing the cursor on a variable highlights its other occurrences in the same way.
 
+Learn more: [Navigating variables](https://joltlang.com/getting-started/vscode-extension/#variables) on the Jolt docs site.
+
 ### Signature Help
 
 While you're writing a method's arguments, its signature is shown with the current parameter highlighted, including any optional parameters that the completion snippet left out. This also works for piped methods (where the pipe supplies the first parameter) and for your custom methods. To bring it back up within a method's arguments, press `Ctrl+Space`, which also shows completions, or `Ctrl+Shift+Space` for the signature alone.
+
+Learn more: [Signature help](https://joltlang.com/getting-started/vscode-extension/#signature-help) on the Jolt docs site.
 
 ### Comments
 
@@ -73,9 +87,13 @@ Both kinds of file are found by name in the same way, e.g. `#transformWith($.add
 
 Preview input files may be written as JSONC too (`.input.jsonc`), and the output expected from one is saved as `.expected.jsonc`. To have **Jolt: New Transformer** and **New Input** create these JSONC files, turn on `jolt.files.createAsJsonc`.
 
+Learn more: [Comments](https://joltlang.com/getting-started/vscode-extension/#comments) on the Jolt docs site.
+
 ### Formatting & Outline
 
 Transformers can be formatted with **Format Document** and **Format Selection**, which lay out the JSON while leaving your Jolt expressions untouched. The Outline view and breadcrumbs show the structure of your transformer, with properties that call a method (e.g. `#foreach(...)`) or declare a variable (e.g. `@total`) marked as such.
+
+Learn more: [Formatting and the Outline view](https://joltlang.com/getting-started/vscode-extension/#formatting-and-the-outline-view) on the Jolt docs site.
 
 ### Custom Method Completions
 
@@ -96,6 +114,8 @@ After creating the file, it would then be accessible to a transformer within tha
 ![Custom Methods Completion](images/custom-method-completions.gif)
 
 It's also important to note that any updates to the `methods.json` file will only be picked up by this extension when the file is saved. Unsaved definitions will not be loaded. Additionally, transformers opened from outside the workspace will only check their own folder and that file isn't watched for changes, meaning that any changes there will need to reload the VSCode window to be applied. As a last caveat, any custom methods outside of a namespace whose name collides with a defined Jolt standard library method will be ignored (as per Jolt's execution rules) and will not be available in your transformer completions or on-hover behavior. Give such a method its `namespace` instead.
+
+Learn more: [Custom methods](https://joltlang.com/getting-started/vscode-extension/#custom-methods) on the Jolt docs site.
 
 ### Validation
 
@@ -118,6 +138,8 @@ Only open transformers are validated as you edit them. To find the problems in e
 
 Transformer names from all of the applicable `methods.json` files are combined, and when none of them have a `transformers` property, `#transformWith()` calls aren't checked.
 
+Learn more: [Validation](https://joltlang.com/getting-started/vscode-extension/#validation) on the Jolt docs site.
+
 ### Transformer Navigation
 
 **Go to Definition** (`F12`) on the transformer name in a `#transformWith()` call, such as `'address'` in `#transformWith($.address, 'address')`, opens that transformer. The name is also a link (`Ctrl+Click`), and hovering over it shows the file it goes to. By default, it goes to the transformers in the workspace named after it (`address.jolt.json`), closest to the current transformer first. If your application registers a transformer under a name that isn't its file's name, give its file in the `methods.json` file that lists it, relative to the folder that has the `.jolt` folder:
@@ -133,6 +155,8 @@ Transformer names from all of the applicable `methods.json` files are combined, 
 
 When no file is found, Go to Definition opens the `methods.json` entry that lists the name instead. Only names written as string literals can be followed, since others aren't known until the transformer runs. The [preview](#calling-other-transformers) finds the transformers that a transformer calls in the same way, to run them along with it.
 
+Learn more: [Navigating transformers](https://joltlang.com/getting-started/vscode-extension/#transformers) on the Jolt docs site.
+
 ### Quick Fixes
 
 Some validation problems come with quick fixes (`Ctrl+.`, or the light bulb):
@@ -144,6 +168,8 @@ On a call to a custom method in a namespace, the light bulb also offers to add o
 * **Qualify with its namespace:** `#shout(...)` becomes `#acme.shout(...)`.
 * **Remove the namespace:** `#acme.shout(...)` becomes `#shout(...)`, when the name alone calls the same method.
 * **Call the method in a namespace instead:** when a name alone calls a standard library method or a custom method outside of any namespace, but a method in a namespace has it too, the call can be changed to the qualified name (e.g. `#padStart(...)` to `#acme.padStart(...)`). This is how a transformer gets back to calling your method after a new version of Jolt adds a standard library method with its name.
+
+Learn more: [Quick fixes](https://joltlang.com/getting-started/vscode-extension/#quick-fixes) on the Jolt docs site.
 
 ### Refactorings
 
@@ -161,6 +187,8 @@ A refactoring that would change what the transformer does is shown in the **Refa
 * an expression after `??`, `&&`, or `||`, which is only evaluated when needed;
 * an expression that uses a variable that isn't available before its property, such as a loop item or a lambda parameter;
 * a variable whose value means something else where it's used.
+
+Learn more: [Refactorings](https://joltlang.com/getting-started/vscode-extension/#refactorings) on the Jolt docs site.
 
 ### Preview
 
@@ -199,11 +227,15 @@ New input files include a mock to fill in for each custom method that the transf
 
 The preview runs transformers with the language server, so it needs validation to be turned on. If it's off when you open a preview, you'll be asked whether to turn it on. Transformers that take longer than 10 seconds to run are reported as timed out, and Jolt test files (with a `testGroups` array) can't be previewed.
 
+Learn more: [Preview](https://joltlang.com/getting-started/vscode-extension/#preview) on the Jolt docs site.
+
 #### Calling Other Transformers
 
 When a transformer calls others with `#transformWith()`, the preview runs them too. It finds each one the way [Go to Definition](#transformer-navigation) does: the file that a `methods.json` file gives for its name, or else the transformer named after it, closest first. It then follows the calls in those transformers in turn. They run with their current text, saved or not, and the preview runs again as you edit them.
 
 The called transformers are given the data that the transformer passes to them, so they use the previewed transformer's input file, including its `mocks`. Add a mock there for each custom method that a called transformer uses; new input files include these as well. Each name is run from a single file, since Jolt calls a transformer by its name alone. The preview tells you when a name has no file, when it could be any of several files (and which one it runs), and when a called transformer has errors.
+
+Learn more: [Calling other transformers](https://joltlang.com/getting-started/vscode-extension/#calling-other-transformers) on the Jolt docs site.
 
 #### Intermediate Values and Timings
 
@@ -215,9 +247,13 @@ Hover over an expression to see more: its values (the first few distinct ones, w
 
 The values and times are for the text that ran, so they go as soon as you edit the transformer, and come back when the preview runs it again. Those of transformers that `#transformWith()` calls are shown in them as well. The `jolt.preview.intermediateValues` setting chooses which are shown: `expressions` (the default) for each whole expression, `all` for each part of one as well, or `off` for none. Times are approximate, and include the time taken to record them, so they're best for comparing expressions with each other.
 
+Learn more: [Intermediate values and timings](https://joltlang.com/getting-started/vscode-extension/#intermediate-values-and-timings) on the Jolt docs site.
+
 #### Expected Outputs
 
 Once the output for an input file looks right, click **Save as Expected** above the preview to keep it beside the input file, e.g. `.jolt/orders/multi-item-order.expected.json` for `multi-item-order.input.json`. From then on, the preview compares each run's output with it and says whether it **Matches Expected** or **Differs from Expected**. Click the latter to see the differences side by side, or **Update Expected** when the new output is the right one. Outputs are compared as JSON, so formatting and the order of properties don't matter, and numbers match by value. The expected file is an ordinary JSON file, so you can also write or edit it yourself, and the preview compares again as you do.
+
+Learn more: [Expected outputs](https://joltlang.com/getting-started/vscode-extension/#expected-outputs) on the Jolt docs site.
 
 #### Paths From Input Files
 
@@ -228,11 +264,15 @@ A transformer's input files also help you write its JSON Paths:
 
 Paths are looked up the way that Jolt does: a `#foreach` source is looked for in the elements of the enclosing loops first, and any other path starts from the source document. Paths with a filter, slice, union, or recursive descent (`..`) aren't worked out, and neither are paths within a loop over something other than a path, such as a variable.
 
+Learn more: [Paths from input files](https://joltlang.com/getting-started/vscode-extension/#paths-from-input-files) on the Jolt docs site.
+
 ### Language Status
 
 The language status area of the status bar (the `{ }` next to "Jolt") shows whether validation is running, starting, turned off, or has failed (and why), along with the `methods.json` files that apply to the current transformer, which you can open from there. It also shows the version of Jolt that this extension's completions, hover and validation are based on.
 
 If the language server can't be started, the warning offers to show its output, retry, or turn validation off. The included Jolt version is also shown at the end of each standard library method's hover documentation (see [Known Issues](#known-issues)).
+
+Learn more: [Language status](https://joltlang.com/getting-started/vscode-extension/#language-status) on the Jolt docs site.
 
 ### Matching Your Application's Jolt Version
 
@@ -241,6 +281,8 @@ This extension includes its own copy of the Jolt library, which may not be the v
 To validate and preview transformers with your application's version, click **Use 3.1.0** there (or run **Jolt: Use the Jolt Version of Your Projects**). That finds the package in your NuGet package cache (restore or build your project first) and sets `jolt.library.path` for the workspace. You can also set `jolt.library.path` yourself to any `Jolt.dll`, or a folder that has one. **Jolt: Use the Included Jolt Library** switches back.
 
 The language server is built for one major version of Jolt (the included one's), so `jolt.library.path` must be the same major version, and no older than the included version. A library that can't be used is reported, and the included one is used instead. Completions and hover are always based on the included library. Since the server runs the library's code, `jolt.library.path` is only read from workspace settings in a trusted workspace. To stop checking your projects' version, turn off `jolt.library.checkProjectVersion`.
+
+Learn more: [Matching your application's Jolt version](https://joltlang.com/getting-started/vscode-extension/#matching-your-applications-jolt-version) on the Jolt docs site.
 
 ## Commands
 
@@ -262,9 +304,13 @@ The following commands are available from the Command Palette:
 * **Jolt: Restart Language Server**: stops and restarts validation, e.g. after installing .NET.
 * **Jolt: Show Language Server Output**: shows the language server's log, which is kept across restarts.
 
+Learn more: [Commands](https://joltlang.com/getting-started/vscode-extension/#commands) on the Jolt docs site.
+
 ## Requirements
 
 Validation uses the Jolt language server, which needs .NET 8 or later. If a suitable .NET runtime isn't already installed, the [.NET Install Tool](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.vscode-dotnet-runtime) extension (installed along with this one) downloads one for this extension's use. Everything else works without .NET, and validation can be turned off with the `jolt.validation.enabled` setting.
+
+Learn more: [Requirements](https://joltlang.com/getting-started/vscode-extension/#requirements) on the Jolt docs site.
 
 ## Extension Settings
 
@@ -283,6 +329,8 @@ It also contributes the following settings:
 * `jolt.preview.reportMissingPaths`: point out the paths that none of a transformer's input files have a value at. Defaults to true.
 * `jolt.library.path`: a Jolt library (`Jolt.dll`, or a folder that has one) to validate and preview transformers with instead of the included one. It must have the same major version as the included one. Empty by default.
 * `jolt.library.checkProjectVersion`: point out when your projects use another version of the Jolt package than transformers are validated with. Defaults to true.
+
+Learn more: [Settings](https://joltlang.com/getting-started/vscode-extension/#settings) on the Jolt docs site.
 
 ### Customizing Colors
 
@@ -342,6 +390,8 @@ Only methods that are known to be available are given semantic tokens, so method
 
 > NOTE: Your rules are combined with this extension's defaults, but a `textMateRules` list that isn't inside a theme's brackets replaces this extension's own (which underlines unsafe methods). If you add one, include the `support.function.unsafe.jolt` rule from above in it to keep that underline.
 
+Learn more: [Customizing colors](https://joltlang.com/getting-started/vscode-extension/#customizing-colors) on the Jolt docs site.
+
 ## Known Issues
 
 * This extension includes its own copy of the Jolt library, so if your application uses a different version of the Jolt NuGet package, its standard library methods may not match what's offered here. You're told when your projects use another version, and validation and the preview can use your projects' version if it has the same major version (see [Matching Your Application's Jolt Version](#matching-your-applications-jolt-version)). Completions and hover are always based on the included version, which is shown in the [language status](#language-status) and at the end of each standard library method's hover documentation.
@@ -360,4 +410,4 @@ See the [CHANGELOG](CHANGELOG.md) for the changes in each version.
 
 ## For more information
 
-* Please visit the [Jolt GitHub page](https://github.com/Norhaven/Jolt) for complete documentation on the Jolt language.
+* Please visit the [Jolt Docs site](https://joltlang.com) for complete documentation on the Jolt language.

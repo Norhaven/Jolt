@@ -6,7 +6,7 @@
   "icon": "./JoltLogo.png",
   "publisher": "Norhaven",
   "license": "BSD-3-Clause",
-  "homepage": "https://github.com/Norhaven/Jolt",
+  "homepage": "https://joltlang.com",
   "bugs": {
     "url": "https://github.com/Norhaven/Jolt/issues"
   },
