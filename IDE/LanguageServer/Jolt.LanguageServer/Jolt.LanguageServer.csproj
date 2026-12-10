@@ -14,7 +14,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="StreamJsonRpc" Version="2.25.29" />
+    <PackageReference Include="StreamJsonRpc" Version="2.26.154" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Jolt\Jolt.csproj" />
